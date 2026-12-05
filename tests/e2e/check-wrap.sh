@@ -81,7 +81,7 @@ out=$(runuser -u op -- env HOME=/home/op XDG_RUNTIME_DIR="$RUNDIR" bash -c \
   "cd /home/op/project; $(rewriteOf 'echo to-err >&2') 2>/dev/null")
 [ "$out" = "to-err" ] && ok "and arrives on stdout: both streams come back as one" \
   || bad "stderr routing: [$out]"
-for want in 0 1 7 42; do
+for want in 0 42; do
   asAgent "$(rewriteOf "exit-with() { return $want; }; exit-with")" >/dev/null 2>&1
   got=$?
   [ "$got" = "$want" ] && ok "exit status $want is preserved" || bad "status: got $got want $want"

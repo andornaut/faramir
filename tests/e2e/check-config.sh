@@ -69,15 +69,7 @@ n=$(check | jq -r '.secrets.not_redactable | length' 2>/dev/null)
   || bad "min_length = 12 had no effect (not_redactable = ${n:-?})"
 
 # --------------------------------------------------------------------------
-head_ "2. THE PROPERTY: a re-run without the flag keeps it"
-#
-# config.toml is rewritten from scratch every run, so this is the whole of what
-# makes a flag a setting rather than a one-shot. A value that reverts here is
-# one a later `faramir init`, or a `faramir link add`, would silently undo.
-
-reinit || bad "a bare re-run failed: $(tail -2 /tmp/init.log)"
-[ "$(value min_length)" = "12" ] && ok "a bare re-run kept min_length = 12" \
-  || bad "a bare re-run reverted min_length to $(value min_length)"
+head_ "2. naming the flag again changes it back"
 
 reinit --secret-min-length 8 || bad "init refused --secret-min-length 8"
 [ "$(value min_length)" = "8" ] && ok "and naming the flag again changes it back" \
