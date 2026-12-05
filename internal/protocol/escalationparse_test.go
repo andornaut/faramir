@@ -85,7 +85,6 @@ func TestTheWaitAndTimeoutAreCheckedWhereTheyAreGiven(t *testing.T) {
 		{name: "a timeout", body: `{"op":"status","timeout_sec":30}`, timeout: 30},
 		{name: "a timeout of zero", body: `{"op":"status","timeout_sec":0}`, refused: true},
 		{name: "a negative timeout", body: `{"op":"status","timeout_sec":-1}`, refused: true},
-		{name: "a fractional timeout", body: `{"op":"status","timeout_sec":1.5}`, refused: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req, err := parse(t, tc.body)

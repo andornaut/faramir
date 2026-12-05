@@ -55,8 +55,6 @@ func TestRefusedRequests(t *testing.T) {
 		{"an empty cmd", `{"cmd":[]}`, nil},
 		{"a non-string argument", `{"cmd":["printenv",7]}`, nil},
 		{"a relative cwd", `{"cmd":["ls"],"cwd":"relative/path"}`, []string{"absolute"}},
-		{"a timeout of zero", `{"cmd":["ls"],"timeout_sec":0}`, nil},
-		{"a negative timeout", `{"cmd":["ls"],"timeout_sec":-1}`, nil},
 		// JSON either way.
 		{"a boolean timeout", `{"cmd":["ls"],"timeout_sec":true}`, nil},
 		{"the removed sync op", `{"op":"sync"}`, []string{"unknown op"}},

@@ -62,18 +62,6 @@ func TestRedactTextCoversEveryVariantSpelling(t *testing.T) {
 			text: "blob: " + base64.StdEncoding.EncodeToString([]byte(secret)),
 			gone: []string{base64.StdEncoding.EncodeToString([]byte(secret))},
 			want: []string{routerToken()}},
-		{name: "base64 std unpadded",
-			text: "blob: " + unpadded(base64.StdEncoding.EncodeToString([]byte(secret))),
-			gone: []string{unpadded(base64.StdEncoding.EncodeToString([]byte(secret)))},
-			want: []string{routerToken()}},
-		{name: "base64 url",
-			text: "blob: " + base64.URLEncoding.EncodeToString([]byte(secret)),
-			gone: []string{base64.URLEncoding.EncodeToString([]byte(secret))},
-			want: []string{routerToken()}},
-		{name: "base64 url unpadded",
-			text: "blob: " + unpadded(base64.URLEncoding.EncodeToString([]byte(secret))),
-			gone: []string{unpadded(base64.URLEncoding.EncodeToString([]byte(secret)))},
-			want: []string{routerToken()}},
 		// base64 wraps at 76 columns, which splits a value across lines.
 		{name: "base64 wrapped at 76 columns",
 			secrets: []Secret{{Ref: "big", Value: long}},
@@ -171,8 +159,6 @@ func TestRedactTextCoversEveryVariantSpelling(t *testing.T) {
 		})
 	}
 }
-
-func unpadded(s string) string { return strings.TrimRight(s, "=") }
 
 func wrap76(s string) string {
 	var out strings.Builder

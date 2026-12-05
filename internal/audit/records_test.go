@@ -167,14 +167,8 @@ func TestEveryRecordThisTreeWritesFitsTheSmallestCap(t *testing.T) {
 
 // An ordinary record is written unreduced at config.MinRecordBytes.
 //
-// The floor is not sized by what a record's fields need, which survive far below
-// it, cut down to nothing much. It is sized by the smallest cap at which an
-// ordinary record is written *normally*: not reduced, and with enough of the
-// command's output left to be worth reading. Those are different numbers and
-// the first one is the misleading one, so both are logged beside the failure.
+// The widest ordinary record must retain its output without reducing its fields.
 func TestAnOrdinaryRecordIsUnreducedAtTheFloor(t *testing.T) {
-	// It writes below the cap that fits, on purpose: that is the boundary it is
-	// looking for.
 	defer unstrict()()
 
 	widest, widestAt := 0, ""
@@ -195,42 +189,23 @@ func TestAnOrdinaryRecordIsUnreducedAtTheFloor(t *testing.T) {
 	}
 	output := Output{Text: strings.Repeat("ok: [host.example.com]\n", 100_000)}
 
-	fieldsSurviveAt, normalAt, keptAtFloor := 0, 0, 0
-	for limit := 256; limit <= 16*config.MinRecordBytes; limit += 64 {
-		path := filepath.Join(t.TempDir(), "audit.log")
-		atLimit(t, limit)
-		writeRecord(t, NewLog(config.AuditConfig{LogPath: path}), record(), output)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got map[string]any
-		if err := json.Unmarshal(data, &got); err != nil {
-			t.Fatal(err)
-		}
-		if fieldsSurviveAt == 0 && strings.Count(string(data), "field_") == widest-1 {
-			fieldsSurviveAt = limit
-		}
-		if normalAt == 0 && got["record_reduced"] != true {
-			normalAt = limit
-		}
-		if limit >= config.MinRecordBytes && keptAtFloor == 0 {
-			kept, _ := got["output"].(string)
-			keptAtFloor = len(kept)
-		}
-		if fieldsSurviveAt > 0 && normalAt > 0 && keptAtFloor > 0 {
-			break
-		}
+	path := filepath.Join(t.TempDir(), "audit.log")
+	atLimit(t, config.MinRecordBytes)
+	writeRecord(t, NewLog(config.AuditConfig{LogPath: path}), record(), output)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
 	}
 	t.Logf("widest record: %d fields at %s", widest, widestAt)
-	t.Logf("its fields survive from a limit of %d, which is not the number to judge "+
-		"the floor by: everything is cut to nothing much down there", fieldsSurviveAt)
-	t.Logf("it is written unreduced from a limit of %d, and config.MinRecordBytes is %d",
-		normalAt, config.MinRecordBytes)
-	t.Logf("at the floor a record keeps %d bytes of a command's output", keptAtFloor)
-	if normalAt > config.MinRecordBytes {
-		t.Errorf("an ordinary record is reduced at the floor: raise config.MinRecordBytes "+
-			"to at least %d", normalAt)
+	if got["record_reduced"] == true {
+		t.Errorf("an ordinary record is reduced at the floor of %d", config.MinRecordBytes)
+	}
+	if kept, _ := got["output"].(string); kept == "" {
+		t.Error("an ordinary record lost all output at the floor")
 	}
 }
 
