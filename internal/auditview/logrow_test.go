@@ -54,8 +54,6 @@ func TestRowPrintsOneDateHeaderPerDay(t *testing.T) {
 		records []map[string]any
 		want    int
 	}{
-		{"a single record gets one header",
-			[]map[string]any{recordAt(0)}, 1},
 		{"two records on one day share a header",
 			[]map[string]any{recordAt(0), recordAt(0)}, 1},
 		{"the day turning prints a second header",

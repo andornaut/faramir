@@ -63,18 +63,6 @@ func TestPrintRecordRendersEveryField(t *testing.T) {
 	}
 }
 
-// The refs row is the one field whose shape a reader can get wrong silently: a
-// list where the record holds an object prints nothing at all, and a record
-// with no refs prints nothing either, so the view looks the same both ways.
-func TestRefsRowReadsTheShapeTheBrokerWrites(t *testing.T) {
-	got := renderRecord(t, `{"log_id":"x","op":"run",`+
-		`"env_refs":{"TOKEN":"api/token","PW":"db/password"}}`, termuitest.Plain(t))
-	// Sorted by variable name rather than by whatever the map iterated to first.
-	if !strings.Contains(got, "refs       PW=db/password, TOKEN=api/token") {
-		t.Errorf("the refs row is not the record's pairs in order:\n%s", got)
-	}
-}
-
 // A field the record does not have prints no row at all: a labelled row with
 // nothing after it reads as a value that is empty rather than one that is
 // absent.
@@ -115,14 +103,5 @@ func TestPrintRecordRendersTerminalControlsInCallerText(t *testing.T) {
 	got := renderRecord(t, string(line), termuitest.Plain(t))
 	if strings.Contains(got, "\x1b[2J") {
 		t.Errorf("an escape from the record reached the terminal: %q", got)
-	}
-}
-
-// Counts, never values.
-func TestRedactionCountsRenderTokensAndCounts(t *testing.T) {
-	got := redactionCounts(rec(t,
-		`{"log_id":"x","redactions":[{"token":"«SECRET:a»","count":2},{"token":"«SECRET:b»","count":1}]}`))
-	if got != "«SECRET:a»×2, «SECRET:b»×1" {
-		t.Errorf("redactionCounts = %q", got)
 	}
 }

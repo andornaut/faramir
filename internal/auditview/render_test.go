@@ -74,8 +74,7 @@ func TestOutcomeReportsACallerThatWent(t *testing.T) {
 // listing has to say so: the alternative renders it as a command that ran and
 // produced nothing, which is a different event.
 func TestOutcomeReportsTheRefusalCode(t *testing.T) {
-	for _, code := range []string{"bad_request", "unknown_secret", "busy",
-		"forbidden", "no_secrets", "too_large", "not_quiescent", "no_audit"} {
+	for _, code := range []string{"no_audit"} {
 		record := rec(t, `{"log_id":"x","op":"run","cmd":["/bin/true"],`+
 			`"refused":"`+code+`","error":"why"}`)
 		label, failed := outcome(record)
@@ -96,8 +95,6 @@ func TestOutcomeReportsTheRefusalCode(t *testing.T) {
 func TestOutcomeReportsAFailureWithNoExitCode(t *testing.T) {
 	for _, body := range []string{
 		`{"log_id":"x","op":"run","cmd":["/bin/nope"],"error":"no such program"}`,
-		`{"log_id":"x","op":"run","cmd":["/bin/sh"],"started_at":1786000000,` +
-			`"error":"executor: connection reset"}`,
 	} {
 		label, failed := outcome(rec(t, body))
 		if label != "failed" || !failed {

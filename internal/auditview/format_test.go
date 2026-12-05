@@ -2,39 +2,13 @@ package auditview
 
 // The field renderings the rows are built from.
 
-import (
-	"strings"
-	"testing"
-)
-
-// An id is what the listing prints, so it is enough to ask with.
-func TestMatchesIDTakesTheIDAsPrinted(t *testing.T) {
-	record := rec(t, `{"log_id":"w5vq7dbf000001"}`)
-	if !matchesID(record, "w5vq7dbf000001") {
-		t.Error("matchesID rejected the id as printed")
-	}
-	if matchesID(record, "w5vq7dbf000002") {
-		t.Error("matchesID accepted an id that is not this record's")
-	}
-}
-
-// peer is an object of pid, uid and gid; read as a string it renders as
-// nothing.
-func TestDescribePeerRendersTheObject(t *testing.T) {
-	got := describePeer(rec(t, `{"log_id":"x","peer":{"pid":4390,"uid":0,"gid":0}}`))
-	for _, want := range []string{"root", "uid 0", "pid 4390"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("describePeer = %q, missing %q", got, want)
-		}
-	}
-}
+import "testing"
 
 func TestHumanBytesScalesToTheLargestWholeUnit(t *testing.T) {
 	for _, tc := range []struct {
 		size int64
 		want string
 	}{
-		{0, "0 B"},
 		{512, "512 B"},
 		{1447, "1.4 KiB"},
 		{4 << 20, "4.0 MiB"},

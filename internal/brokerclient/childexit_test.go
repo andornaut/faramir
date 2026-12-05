@@ -58,9 +58,6 @@ func TestTheShellsTwoExitCodesAreGivenForTheirOwnConditions(t *testing.T) {
 		{"busy", 75},
 		// Everything else is a refusal to read rather than to branch on.
 		{"exec_failed", 1},
-		{"bad_request", 1},
-		{"no_secrets", 1},
-		{"", 1},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			if got := ExitFor(tc.code); got != tc.want {

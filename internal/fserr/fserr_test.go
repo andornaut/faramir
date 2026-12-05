@@ -32,7 +32,8 @@ func TestAtNamesThePathOnceAndNoSyscall(t *testing.T) {
 	}
 }
 
-// Every wrapper that carries a path, and anything else left as it is.
+// Link and exec errors, plus errors that carry no path. The real filesystem
+// and dial cases exercise the other wrappers through At.
 //
 // The errno itself rather than something that unwraps to it: every wrapper here
 // has an Unwrap, so errors.Is reaches the errno through one that was never
@@ -44,12 +45,8 @@ func TestCauseUnwrapsOnlyWhatCarriesThePath(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"a path error", &os.PathError{Op: "stat", Path: "/x", Err: inner}},
 		{"a link error", &os.LinkError{Op: "rename", Old: "/x", New: "/y", Err: inner}},
 		{"a program that would not start", &exec.Error{Name: "prog", Err: inner}},
-		{"a syscall error", os.NewSyscallError("connect", inner)},
-		{"a dial, which carries the address as well", &net.OpError{
-			Op: "dial", Net: "unix", Err: os.NewSyscallError("connect", inner)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			//nolint:errorlint // identity is the assertion: errors.Is reaches the

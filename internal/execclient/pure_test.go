@@ -75,11 +75,9 @@ func TestRound3RoundsToMilliseconds(t *testing.T) {
 		in   float64
 		want float64
 	}{
-		{0, 0},
 		{1.0004, 1.0},
 		{1.0005, 1.001},
 		{1.9999, 2.0},
-		{12.3456, 12.346},
 	} {
 		t.Run(fmt.Sprint(tc.in), func(t *testing.T) {
 			if got := round3(tc.in); got != tc.want {

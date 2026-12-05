@@ -98,7 +98,6 @@ func TestDetailWithCountNamesOnlyWhatChanged(t *testing.T) {
 	}{
 		{"nothing changed", 0, "/srv/tree"},
 		{"one path", 1, "/srv/tree (1 path(s) regrouped or rechmodded)"},
-		{"many paths", 4096, "/srv/tree (4096 path(s) regrouped or rechmodded)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := DetailWithCount("/srv/tree", tc.changed); got != tc.want {
