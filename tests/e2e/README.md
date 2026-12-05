@@ -8,7 +8,7 @@ Run them by hand as well, against a tree you are about to release or while chang
 
 ## Prerequisites
 
-Three binaries must be beside `e2e.sh` before the first `up`. The image has no network, so it installs what it finds in the build context.
+Three binaries must be beside `e2e.sh` before the first `up`. The image copies them from the build context rather than downloading them during its build. Package installation still needs network access.
 
 ```sh
 ./e2e.sh fetch              # downloads all three on x86_64 and arm64

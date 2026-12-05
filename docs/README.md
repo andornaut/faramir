@@ -17,4 +17,4 @@ For the broker's purpose, security boundary, and quick start, see the [project R
 - [Design overview](design.md) explains the account boundaries and shell rewrite.
 - [Output handling](design/output-handling/redaction-failures.md) describes the rule for redaction failures and where it is enforced.
 - [Redaction](redaction.md) documents the matching pipeline and its coverage.
-- [Protocol](protocol.md) specifies the broker socket messages.
+- [Protocol](protocol.md) specifies messages on the broker, keeper and executor sockets.
