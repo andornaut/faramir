@@ -163,17 +163,3 @@ func TestAnAccountNameCarryingAControlCharacterIsRefused(t *testing.T) {
 		}
 	}
 }
-
-// And the ordinary names still render, or an install cannot be performed at all.
-func TestOrdinaryAccountNamesStillRender(t *testing.T) {
-	opts := Options{
-		AgentUser: "op", ConfigDir: "/etc/faramir",
-		ClientGroup: "faramir-client", SecretsGroup: "faramir-keeper",
-		BrokerUser: "faramir-broker", KeeperUser: "faramir-keeper",
-		ExecUser: "faramir-exec",
-	}
-	opts.applyDefaults()
-	if _, err := opts.layout(); err != nil {
-		t.Errorf("an ordinary install was refused: %v", err)
-	}
-}

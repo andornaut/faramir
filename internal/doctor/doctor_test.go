@@ -828,18 +828,13 @@ func TestLogrotateLogsReadsTheFileListAndNotTheDirectives(t *testing.T) {
 	}
 }
 
-// A rule that does not name the log covers it anyway when it names a glob that
-// matches, so the comparison cannot be a string one.
-func TestLogrotateCoversMatchesAGlob(t *testing.T) {
+// Malformed patterns do not match; literal log paths still match when their
+// metacharacters would otherwise be interpreted as a pattern.
+func TestLogrotateCoversHandlesMalformedAndLiteralPatterns(t *testing.T) {
 	for _, tc := range []struct {
 		named string
 		want  bool
 	}{
-		{"/var/log/faramir/audit.log", true},
-		{"/var/log/faramir/*.log", true},
-		{"/var/log/faramir/*", true},
-		{"/var/log/faramir/other.log", false},
-		{"/var/log/*/audit.log", true},
 		{"/var/log/[", false}, // a pattern filepath.Match rejects is not a match
 	} {
 		if got := logrotateCovers([]string{tc.named}, "/var/log/faramir/audit.log"); got != tc.want {

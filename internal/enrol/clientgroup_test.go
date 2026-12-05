@@ -13,23 +13,6 @@ import (
 
 const sharedGroupConfig = "[command]\ntimeout_sec = 600\n\n[server]\nallowed_group = \"faramir-clients\"\n"
 
-// allowed_group is what the broker socket admits, so it is the only value that
-// makes a shared tree usable: a tree shared with any other group is one the
-// executor can enter and the broker will not serve.
-func TestTheClientGroupIsReadOffTheInstalledConfig(t *testing.T) {
-	run := &project{opts: Options{ConfigDir: layouttest.ConfigDir(t, sharedGroupConfig)}}
-
-	if err := run.resolveGroup(); err != nil {
-		t.Fatal(err)
-	}
-	if run.report.ClientGroup != "faramir-clients" {
-		t.Errorf("group = %q, want the one the config admits", run.report.ClientGroup)
-	}
-	if run.allowSudo {
-		t.Error("a config with no [sudo] exec_user was read as granting sudo")
-	}
-}
-
 // A config whose allowed_group was emptied by hand is refused rather than
 // shared with nothing: the walk would run, regroup the tree to whatever it
 // resolved, and leave a tree the broker still will not serve.

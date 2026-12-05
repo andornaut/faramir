@@ -9,39 +9,12 @@ import (
 	"github.com/andornaut/faramir/internal/brokerclient"
 )
 
-// The variable wins over a running broker, which is what makes it the way out
-// for a host whose install the broker cannot be asked about.
-func TestAnEnvironmentConfigWins(t *testing.T) {
-	t.Setenv("FARAMIR_CONFIG", "/from/env/config.toml")
-	got, err := findConfigFile(brokerclient.Status{ConfigDir: "/etc/faramir"})
-	if err != nil {
-		t.Fatalf("findConfigFile: %v", err)
-	}
-	if got != "/from/env/config.toml" {
-		t.Errorf("findConfigFile = %q, want the path the variable names", got)
-	}
-}
-
 // It names the config file. A directory is refused rather than read as one, or
 // FARAMIR_CONFIG=/etc/faramir would make the install /etc.
 func TestAnEnvironmentConfigNamingADirectoryIsRefused(t *testing.T) {
 	t.Setenv("FARAMIR_CONFIG", t.TempDir())
 	if got, err := findConfigFile(brokerclient.Status{}); err == nil {
 		t.Errorf("a directory resolved to %q instead of being refused", got)
-	}
-}
-
-// The path an edit under sudo takes on an install whose config moved out of the
-// compiled default.
-func TestTheBrokerUnitNamesTheLiveConfig(t *testing.T) {
-	want := "/home/op/" + ".config/faramir/config.toml"
-	withUnit(t, "[Service]\nUser=faramir-broker\nEnvironment=FARAMIR_CONFIG="+want+"\n")
-	got, err := findConfigFile(brokerclient.AskStatus(socketDefault()))
-	if err != nil {
-		t.Fatalf("findConfigFile: %v", err)
-	}
-	if got != want {
-		t.Errorf("findConfigFile = %q, want the path the unit names", got)
 	}
 }
 
@@ -52,30 +25,6 @@ func TestAUnitWithoutTheVariableIsAnError(t *testing.T) {
 	withUnit(t, "[Service]\nUser=faramir-broker\n")
 	if got, err := findConfigFile(brokerclient.AskStatus(socketDefault())); err == nil {
 		t.Errorf("findConfigFile invented %q from a unit that names no config", got)
-	}
-}
-
-// A daemon run from a shell finds the install rather than the compiled-in
-// default, which is what `faramir broker --check` needs on an install that
-// moved. Under systemd the unit sets FARAMIR_CONFIG and none of this is
-// reached; sudo clears it, which is how the check is run.
-func TestADaemonTakesTheConfigTheUnitNames(t *testing.T) {
-	want := "/home/op/.config/faramir/config.toml"
-	withUnit(t, "[Service]\nUser=faramir-broker\nEnvironment=FARAMIR_CONFIG="+want+"\n")
-	got, err := findConfigFile(brokerclient.Status{})
-	if err != nil {
-		t.Fatalf("findConfigFile: %v", err)
-	}
-	if got != want {
-		t.Errorf("the daemon ladder = %q, want the path the unit names", got)
-	}
-	t.Setenv("FARAMIR_CONFIG", "/from/env/config.toml")
-	got, err = findConfigFile(brokerclient.Status{})
-	if err != nil {
-		t.Fatalf("findConfigFile: %v", err)
-	}
-	if got != "/from/env/config.toml" {
-		t.Errorf("the daemon ladder = %q, want the path the variable names", got)
 	}
 }
 

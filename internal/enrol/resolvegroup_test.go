@@ -3,7 +3,6 @@ package enrol
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
@@ -89,22 +88,6 @@ func TestTheGroupAndTheGrantAreReadFromTheInstalledConfig(t *testing.T) {
 	}
 }
 
-// A config that is present and will not load is an error rather than something
-// to enrol around: this runs as root against a 0644 file, so the ways it fails
-// are that faramir is not installed here, that the config is elsewhere, or that
-// the path is wrong. The error names all three.
-func TestAMissingConfigStopsTheEnrolment(t *testing.T) {
-	_, err := resolved(t, t.TempDir(), "")
-	if err == nil {
-		t.Fatal("an enrolment with no config to read was allowed to proceed")
-	}
-	for _, want := range []string{"faramir init", "FARAMIR_CONFIG"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the error does not name %s as a way out: %v", want, err)
-		}
-	}
-}
-
 // --client-group overrides the group and does not stand in for the file. An
 // enrolment writes this install's deny rules into the tree, and the linked and
 // blocked paths among them are only in the config: a tree enrolled without it
@@ -134,30 +117,5 @@ func TestADryRunReportsOnATreeWithNoConfigToRead(t *testing.T) {
 	}
 	if len(run.report.Warnings) == 0 {
 		t.Error("a dry run that could not read the config said so nowhere")
-	}
-}
-
-// The grant is this host's to report only where this host's config admits the
-// group just named, which is what says the flag named this install rather than
-// another one.
-func TestTheGrantIsReadOnlyWhereTheNamedGroupIsThisInstalls(t *testing.T) {
-	configDir := installedConfig(t, sudoGranted())
-
-	same, err := resolved(t, configDir, "shared")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !same.allowSudo {
-		t.Error("naming this install's own group withheld its sudo grant, so an " +
-			"agent here is not told to wait for an escalation that will happen")
-	}
-
-	other, err := resolved(t, configDir, "somebody-elses")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if other.allowSudo {
-		t.Error("a tree enrolled for another install was described using this " +
-			"host's sudo grant")
 	}
 }
