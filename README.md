@@ -1,6 +1,7 @@
 # faramir
 
 [![CI](https://github.com/andornaut/faramir/actions/workflows/test.yml/badge.svg)](https://github.com/andornaut/faramir/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/andornaut/faramir)](https://github.com/andornaut/faramir/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/license/MIT)
 
 A secrets broker for AI coding agents. Commands that need credentials run as a separate uid with the values in their environment, and their output is redacted before the agent sees it.
