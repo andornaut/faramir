@@ -157,30 +157,6 @@ func TestADeclaredCommandIsRefusedThroughTheBroker(t *testing.T) {
 	}
 }
 
-func TestADeclaredCommandInLiteralInputIsData(t *testing.T) {
-	check := blocking(config.BlockedPath{Command: "mrs"},
-		config.BlockedPath{Path: "/srv/private/input.txt", Strict: true})
-	for _, argv := range [][]string{
-		{"rg", "-n", "(github.com/andornaut/mrs)", "."},
-		{"sh", "-c", "rg -n '(github.com/andornaut/mrs)' ."},
-		{"sh", "-c", "apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: main.go\n@@\n+import (\"github.com/andornaut/mrs\")\n*** End Patch\nPATCH"},
-	} {
-		if _, refused := check.refuses(argv, "/tmp"); refused {
-			t.Errorf("literal input was refused: %q", argv)
-		}
-	}
-
-	for _, argv := range [][]string{
-		{"mrs"}, {"/usr/local/bin/mrs"}, {"env", "mrs"}, {"sh", "-c", "mrs"},
-		{"rg", "-n", "(github.com/andornaut/mrs)", "/srv/private/input.txt"},
-		{"sh", "-c", "rg -n '(github.com/andornaut/mrs)' .\nmrs"},
-	} {
-		if _, refused := check.refuses(argv, "/tmp"); !refused {
-			t.Errorf("execution or protected path was allowed: %q", argv)
-		}
-	}
-}
-
 // A host that declares nothing refuses nothing. Worth holding: the rules are
 // built from an alternation, and an empty one matches the empty string beside
 // any reader, which would refuse every command on every host that never ran

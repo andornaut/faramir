@@ -101,17 +101,8 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 	if len(d.rules) == 0 || len(cmd) == 0 {
 		return declaredRule{}, false
 	}
-	spellings, commandSpellings, literals := declaredSpellings(cmd, cwd)
+	spellings := declaredSpellings(cmd, cwd)
 	for _, rule := range d.rules {
-		if rule.Kind == denyrules.KindCommand {
-			if slices.ContainsFunc(commandSpellings, rule.re.MatchString) ||
-				slices.ContainsFunc(literals, func(line string) bool {
-					return denyrules.CommandAtStart(rule.re, line)
-				}) {
-				return rule, true
-			}
-			continue
-		}
 		if slices.ContainsFunc(spellings, rule.re.MatchString) {
 			return rule, true
 		}
@@ -137,35 +128,19 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 // The string a shell is handed is the one place a command list does arrive, so
 // that is what is split per command, as the guard splits one: a reader in the
 // first command must not reach a path named in the second.
-//
-// Command rules also get a separate view of confirmed literal input. There
-// they only match at the start of the command. All other rules still read the
-// full spellings, including the literal data.
-func declaredSpellings(cmd []string, cwd string) (paths, commands, literals []string) {
+func declaredSpellings(cmd []string, cwd string) []string {
 	words, scripts := shellScripts(cmd)
-	line := strings.Join(words, " ")
-	paths = appendSpelling(paths, line)
+	out := make([]string, 0, 4+len(scripts)*4)
+	out = appendSpelling(out, strings.Join(words, " "))
 	if resolved := resolveArgs(words, cwd); resolved != "" {
-		paths = appendSpelling(paths, resolved)
+		out = appendSpelling(out, resolved)
 	}
-	if len(scripts) == 0 && denyrules.LiteralSearchArgv(words) {
-		return paths, nil, []string{line}
-	}
-	commands = slices.Clip(paths)
 	for _, script := range scripts {
-		segments := denyrules.Segments(script)
-		for _, segment := range segments {
-			paths = appendSpelling(paths, segment)
-		}
-		if literal, ok := denyrules.LiteralCommand(script); ok {
-			literals = append(literals, literal)
-			continue
-		}
-		for _, segment := range segments {
-			commands = appendSpelling(commands, segment)
+		for _, segment := range denyrules.Segments(script) {
+			out = appendSpelling(out, segment)
 		}
 	}
-	return paths, commands, literals
+	return out
 }
 
 // appendSpelling adds one reading and its shortest-form twin, where they differ.
