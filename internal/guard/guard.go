@@ -25,6 +25,7 @@ import (
 
 func decide(command string) (string, bool) {
 	stripped := stripFaramirCalls(command)
+	literal, isLiteral := denyrules.LiteralCommand(command)
 	// Per command rather than per line. A pattern matched against the whole
 	// string cannot tell one command from the next, so a reader in the first
 	// reached a path named in the second; quoting is what decides where one
@@ -47,6 +48,12 @@ func decide(command string) (string, bool) {
 		}
 	}
 	for _, p := range loadPatterns() {
+		if isLiteral && isCommandRule(p.source) {
+			if denyrules.CommandAtStart(p.re, literal) {
+				return p.source, true
+			}
+			continue
+		}
 		for _, spelling := range spellings {
 			if !p.re.MatchString(spelling) {
 				continue
@@ -63,6 +70,10 @@ func decide(command string) (string, bool) {
 	return "", false
 }
 
+func isCommandRule(pattern string) bool {
+	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindCommand))
+}
+
 // matchingSegment returns the one command in a line that the reported pattern
 // matched. A hook answers for the whole tool call, so a single refused segment
 // refuses the batch, and a message naming only the pattern leaves the agent to
@@ -75,6 +86,9 @@ func decide(command string) (string, bool) {
 // spelling that normalisation produced rather than anything that was written,
 // and a message quoting a command the agent did not type is worse than none.
 func matchingSegment(command, pattern string) string {
+	if _, literal := denyrules.LiteralCommand(command); literal && isCommandRule(pattern) {
+		return ""
+	}
 	segments := denyrules.Segments(stripFaramirCalls(command))
 	if len(segments) < 2 {
 		return ""

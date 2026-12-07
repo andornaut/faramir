@@ -8,9 +8,43 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/denyrules"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
+
+func TestLiteralInputStillUsesTheProtectedPathRules(t *testing.T) {
+	layout := hostlayout.Layout{Blocked: []config.BlockedPath{
+		{Command: "mrs"}, {Path: "/srv/private/input.txt", Strict: true},
+	}}
+	path := filepath.Join(t.TempDir(), "patterns")
+	rules, err := agentcfg.RenderDenyPatterns(layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, rules, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FARAMIR_DENY_PATTERNS", path)
+
+	const search = "rg -n '(github.com/andornaut/mrs)'"
+	const patch = "apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: main.go\n@@\n+import (\"github.com/andornaut/mrs\")\n*** End Patch\nPATCH"
+	for _, command := range []string{search + " .", patch} {
+		if pattern, denied := decide(command); denied {
+			t.Errorf("literal input was refused by %q: %q", pattern, command)
+		}
+	}
+	for _, command := range []string{
+		"mrs", "/usr/local/bin/mrs", "env mrs", "sh -c 'mrs'",
+		search + " /srv/private/input.txt",
+		search + " . && mrs", patch + "\nmrs", "sh <<'EOF'\nmrs\nEOF",
+		patch + "\n\u00a0",
+	} {
+		if _, denied := decide(command); !denied {
+			t.Errorf("execution or protected path was allowed: %q", command)
+		}
+	}
+}
 
 // The shipped file is a template, so the paths it refuses are the ones an
 // install writes into it. Rendered against the compiled defaults.
