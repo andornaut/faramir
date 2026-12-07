@@ -151,7 +151,7 @@ func declaredSpellings(cmd []string, cwd string) (paths, commands, literals []st
 	if len(scripts) == 0 && denyrules.LiteralSearchArgv(words) {
 		return paths, nil, []string{line}
 	}
-	commands = paths[:len(paths):len(paths)]
+	commands = slices.Clip(paths)
 	for _, script := range scripts {
 		segments := denyrules.Segments(script)
 		for _, segment := range segments {
