@@ -293,21 +293,17 @@ func TestIsWrappedRequiresASingleSegment(t *testing.T) {
 	}
 }
 
-// An argv element is a literal word to the program, so a separator inside one is
-// not a command break. Joined raw it would split cat from its path into two
-// segments and slip the read past the rule; quoted, the read stays in one
-// segment and is refused.
-func TestArgvArrayCannotSmuggleAReadPastSegmentation(t *testing.T) {
+// Both spellings trigger the path rule, so check the argument boundary too.
+func TestArgvSeparatorStaysLiteralAndTheProtectedReadIsDenied(t *testing.T) {
+	const path = "/etc/faramir/age.key"
 	p := &payload{}
-	p.ToolInput.Args = []any{"cat", ";", "/etc/faramir/age.key"}
+	p.ToolInput.Args = []any{"cat", ";", path}
 	command := commandOf(p)
+	if want := "'cat' ';' '" + path + "'"; command != want {
+		t.Errorf("commandOf = %q, want %q", command, want)
+	}
 	if _, denied := decide(command); !denied {
 		t.Errorf("argv read not denied: commandOf = %q", command)
-	}
-	// The raw join this quoting replaces evaded the rule, so the fix is load
-	// bearing rather than incidental.
-	if _, denied := decide("cat ; /etc/faramir/age.key"); denied {
-		t.Skip("the two-segment raw form is denied here; the quoted form still holds")
 	}
 }
 

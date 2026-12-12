@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -287,20 +288,27 @@ func TestARefusalIsNotCarried(t *testing.T) {
 
 // A question nobody answers is refused rather than held open.
 func TestAnUnansweredQuestionExpires(t *testing.T) {
-	cfg := baseConfig()
-	cfg.TimeoutSec = 1
-	s := started(t, cfg)
+	synctest.Test(t, func(t *testing.T) {
+		cfg := baseConfig()
+		cfg.TimeoutSec = 1
+		s := started(t, cfg)
 
-	approved, _, reason := s.Ask(procsFor(mustRegister(s, run())))
-	if approved {
-		t.Error("a question nobody answered approved an escalation")
-	}
-	if !strings.Contains(reason, "nobody answered") {
-		t.Errorf("reason = %q, want the timeout named", reason)
-	}
-	if len(s.Questions()) != 0 {
-		t.Error("an expired question is still waiting to be answered")
-	}
+		token := mustRegister(s, run())
+		start := time.Now()
+		approved, _, reason := s.Ask(procsFor(token))
+		if elapsed := time.Since(start); elapsed != time.Duration(cfg.TimeoutSec)*time.Second {
+			t.Errorf("question expired after %v, want %ds", elapsed, cfg.TimeoutSec)
+		}
+		if approved {
+			t.Error("a question nobody answered approved an escalation")
+		}
+		if !strings.Contains(reason, "nobody answered") {
+			t.Errorf("reason = %q, want the timeout named", reason)
+		}
+		if len(s.Questions()) != 0 {
+			t.Error("an expired question is still waiting to be answered")
+		}
+	})
 }
 
 // Concurrent requests from one command share its question rather than each

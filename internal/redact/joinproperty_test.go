@@ -126,6 +126,7 @@ func checkJoinOutput(t *testing.T, label string, input []byte, out string) {
 // the value, which puts the request boundary inside it.
 func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 	seed, iterations := propertyRun(t, 300)
+	values := NewValues([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
 	for i := range iterations {
 		rng := propertyRand(seed, i)
 		input := make([]byte, 0, clientChunkBytes+len(joinValue)+2000)
@@ -140,7 +141,7 @@ func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 		for range 2000 {
 			input = append(input, byte(rng.UintN(256)))
 		}
-		r := New([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
+		r := values.Redactor()
 		checkJoinOutput(t, fmt.Sprintf("iteration %d", i), input, feedAll(r, clientChunks(input)))
 	}
 }
@@ -151,6 +152,7 @@ func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 // value about once in a thousand inputs; this meets one in most.
 func TestAValueAmongEscapeBytesIsTokenizedHoweverTheStreamIsCut(t *testing.T) {
 	seed, iterations := propertyRun(t, 20000)
+	values := NewValues([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
 	alphabet := []byte("\x1b\x1b\x1b\x1b[[]]]PX^_()B0\\\\\x07\x07\r\r\n\n\x00\x01\x7f;;0123 !-mhHaz\xc3\xa9")
 	for i := range iterations {
 		rng := propertyRand(seed, i)
@@ -174,12 +176,12 @@ func TestAValueAmongEscapeBytesIsTokenizedHoweverTheStreamIsCut(t *testing.T) {
 		for range rng.UintN(5) {
 			cuts = append(cuts, int(rng.UintN(uint(len(input)))))
 		}
-		r := New([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
+		r := values.Redactor()
 		out := feedAll(r, cutAt(input, cuts))
 		checkJoinOutput(t, fmt.Sprintf("iteration %d, cuts %v", i, cuts), input, out)
 		// And the one-shot answer, which has no join to blame.
 		checkJoinOutput(t, fmt.Sprintf("iteration %d, one shot", i), input,
-			New([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8}).RedactText(string(input)))
+			values.Redactor().RedactText(string(input)))
 	}
 }
 

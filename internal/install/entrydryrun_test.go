@@ -106,13 +106,7 @@ func TestADryRunBlockEditReportsTheChangeAndWritesNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			entryEditable(t)
 			dir := layouttest.BlockConfigDir(t, tc.entry)
-			selected := filepath.Join(dir, "alternate.toml")
-			if err := os.Rename(config.FileIn(dir), selected); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(config.FileIn(dir), []byte("invalid TOML"), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			selected := selectAlternateConfig(t, dir)
 			before := dirContents(t, dir)
 
 			report, err := tc.edit(Options{ConfigFile: selected, AgentUser: currentUserName(t), DryRun: true})
@@ -120,17 +114,7 @@ func TestADryRunBlockEditReportsTheChangeAndWritesNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if !slices.ContainsFunc(report.Steps, func(step steps.Step) bool {
-				return step.Name == steps.LabelConfig && step.Detail == selected
-			}) {
-				t.Errorf("missing config write to %s", selected)
-			}
-			if !report.DryRun || !report.Changed {
-				t.Errorf("dry_run = %v, changed = %v, want both true", report.DryRun, report.Changed)
-			}
-			if !sameContents(before, dirContents(t, dir)) {
-				t.Error("a dry run wrote into the install directory")
-			}
+			checkDryRun(t, selected, before, report)
 		})
 	}
 }
@@ -145,9 +129,10 @@ func TestADryRunLinkRemovalReportsTheChangeAndWritesNothing(t *testing.T) {
 	}
 	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\npath = \""+present+"\"\n"+
 		"type = \"yaml\"\nkey = \"token\"\n")
+	selected := selectAlternateConfig(t, dir)
 	before := dirContents(t, dir)
 
-	report, removed, err := RemoveLink(Options{ConfigFile: config.FileIn(dir), AgentUser: currentUserName(t),
+	report, removed, err := RemoveLink(Options{ConfigFile: selected, AgentUser: currentUserName(t),
 		DryRun: true}, "gh/token")
 	if err != nil {
 		t.Fatal(err)
@@ -156,10 +141,33 @@ func TestADryRunLinkRemovalReportsTheChangeAndWritesNothing(t *testing.T) {
 	if removed.Ref != "gh/token" {
 		t.Errorf("removed = %+v, want the declared entry", removed)
 	}
+	checkDryRun(t, selected, before, report)
+}
+
+func selectAlternateConfig(t *testing.T, dir string) string {
+	t.Helper()
+	selected := filepath.Join(dir, "alternate.toml")
+	if err := os.Rename(config.FileIn(dir), selected); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.FileIn(dir), []byte("invalid TOML"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return selected
+}
+
+func checkDryRun(t *testing.T, selected string, before map[string]string, report Report) {
+	t.Helper()
+	if !slices.ContainsFunc(report.Steps, func(step steps.Step) bool {
+		return step.Name == steps.LabelConfig && step.Detail == selected
+	}) {
+		t.Errorf("missing config write to %s", selected)
+	}
 	if !report.DryRun || !report.Changed {
 		t.Errorf("dry_run = %v, changed = %v, want both true", report.DryRun, report.Changed)
 	}
-	if !sameContents(before, dirContents(t, dir)) {
+	if !sameContents(before, dirContents(t, filepath.Dir(selected))) {
 		t.Error("a dry run wrote into the install directory")
 	}
 }
