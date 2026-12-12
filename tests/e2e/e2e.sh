@@ -76,19 +76,19 @@ SUITES=(init project config disclose plugin guard wrap leak stream exec logs ssh
 # says it about a tool named here. Bumping one means changing its digest too,
 # which `fetch` prints when it refuses.
 SOPS_VERSION=3.13.3
-AGE_VERSION=1.1.1
+AGE_VERSION=1.4.0
 case "$(uname -m)" in
   x86_64)
     TOOL_ARCH=amd64
     SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
-    AGE_SHA256=0c6ddc31c276f55e9414fe27af4aada4579ce2fb824c1ec3f207873a77a49752
-    AGE_KEYGEN_SHA256=e279f64ccd11347e57b8d28304e3e358ae1a5ef4f19107e7a1f9c9156fdcad91
+    AGE_SHA256=6626cb0c408c915ed7a0142e07a372407b7026acc851ae9850bdfed17f5707af
+    AGE_KEYGEN_SHA256=bcc001aa922dd062ebc8a83385abac101737e3cab7e7efc316097c374fabb7e3
     ;;
   aarch64)
     TOOL_ARCH=arm64
     SOPS_SHA256=53b0abacd38ef1b12a66d6c100956691b9cefce018d91f81e73ddf7438b94d77
-    AGE_SHA256=ed2e7ea49aaf9192fe7972cbcac6b866b5df776a1e48c671ae102513404908f1
-    AGE_KEYGEN_SHA256=5376e684ffbbc1596e6e6386531102e809ae2c98aaded8055866959d9c4c0881
+    AGE_SHA256=e4421cf4609c8a83ed592883e4db33e52749652dd112278acadd86af89cbebec
+    AGE_KEYGEN_SHA256=d39bd4691bbde42d45650bde691c672ee01fae0462fe719a6ed223441622a523
     ;;
   *) TOOL_ARCH=;;
 esac

@@ -133,7 +133,7 @@ func TestARekeyAddsARecipientAndKeepsThePlaintext(t *testing.T) {
 	keyPath, keeper := sopstest.NewIdentity(t, dir)
 	// A second reader, which is what an operator adds to .sops.yaml so a backup of
 	// the ciphertext opens without the keeper's key.
-	backup, err := age.GenerateX25519Identity()
+	backup, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}

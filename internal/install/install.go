@@ -115,6 +115,9 @@ func Run(opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	if err := run.checkFreshAgeKey(); err != nil {
+		return run.report, err
+	}
 	return run.apply(run.steps())
 }
 

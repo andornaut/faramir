@@ -3,11 +3,14 @@ package keygen
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"filippo.io/age"
+
+	"github.com/andornaut/faramir/internal/sopstest"
 )
 
 // The identity this package writes is the only thing that opens the managed
@@ -91,8 +94,8 @@ func TestTheRecipientReadsBackFromTheFile(t *testing.T) {
 	if read != minted {
 		t.Errorf("Recipient = %q, want the minted %q", read, minted)
 	}
-	if !strings.HasPrefix(read, "age1") {
-		t.Errorf("recipient %q is not an age recipient", read)
+	if !strings.HasPrefix(read, "age1pq1") {
+		t.Errorf("recipient %q is not a hybrid age recipient", read)
 	}
 }
 
@@ -115,16 +118,16 @@ func TestRecipientReturnsThePublicHalfOnly(t *testing.T) {
 // The last match wins, so a file with more than one entry resolves
 // deterministically.
 func TestRecipientTakesTheLast(t *testing.T) {
-	first, err := age.GenerateX25519Identity()
+	first, err := age.GenerateX25519Identity() //nolint:staticcheck // Generate an identity from an existing classic install.
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := age.GenerateX25519Identity()
+	second, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "keys.txt")
-	if err := os.WriteFile(path, []byte(formatAge(first)+formatAge(second)), 0o400); err != nil {
+	if err := os.WriteFile(path, []byte(formatAge(first, first.Recipient().String())+second.String()+"\n"), 0o400); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,7 +181,7 @@ func TestARefusalDoesNotEchoTheWholePaste(t *testing.T) {
 // .sops.yaml is written once, kept, and 0644 by design. Everything below is a
 // string that must never reach it, or one that must.
 func TestValidateRecipient(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // Exercise a classic recipient.
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +278,7 @@ func TestValidateRecipient(t *testing.T) {
 // Errors are printed, logged and pasted into issues, so a refusal that repeats
 // the key back has published it.
 func TestValidateRecipientDoesNotEchoAPrivateKey(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +294,7 @@ func TestValidateRecipientDoesNotEchoAPrivateKey(t *testing.T) {
 // A caller whose file already holds a private key has a key to rotate, and asks
 // errors.Is rather than reading the message.
 func TestAPrivateHalfIsTellableApart(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,5 +306,55 @@ func TestAPrivateHalfIsTellableApart(t *testing.T) {
 	}
 	if err := ValidateRecipient("not-a-key"); errors.Is(err, ErrPrivateHalf) {
 		t.Errorf("an unknown recipient reads as a private key: %v", err)
+	}
+}
+
+func TestAgeReusesAClassicIdentity(t *testing.T) {
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // Simulate a pre-upgrade install.
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "age.key")
+	before := id.String() + "\n"
+	if err := os.WriteFile(path, []byte(before), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	recipient, created, err := Age(path)
+	if err != nil || created || recipient != id.Recipient().String() {
+		t.Fatalf("existing classic identity: created = %v, correct recipient = %v, err = %v",
+			created, recipient == id.Recipient().String(), err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != before {
+		t.Fatal("an existing classic identity was changed")
+	}
+}
+
+func TestSopsReadsAStoreSealedToTheFreshHybridKey(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "age.key")
+	recipient, created, err := Age(path)
+	if err != nil || !created || !strings.HasPrefix(recipient, "age1pq1") {
+		t.Fatalf("mint hybrid keeper key: created = %v, err = %v", created, err)
+	}
+	store := filepath.Join(dir, "store.sops.yml")
+	sopstest.WriteEncrypted(t, store, recipient, sopstest.Branch{{Key: "value", Value: "fixture"}})
+
+	// Reopen the keeper identity from disk as init does on rerun. SOPS runs
+	// in a new process with only the identity file to open the ciphertext.
+	reused, created, err := Age(path)
+	if err != nil || created || reused != recipient {
+		t.Fatalf("reuse hybrid keeper key: created = %v, err = %v", created, err)
+	}
+	argv := sopstest.DecryptCommand(t)
+	argv[len(argv)-1] = store
+	cmd := exec.CommandContext(t.Context(), argv[0], argv[1:]...)
+	cmd.Env = []string{"HOME=" + dir, "SOPS_AGE_KEY_FILE=" + path}
+	out, err := cmd.Output()
+	if err != nil || !strings.Contains(string(out), "\"fixture\"") {
+		t.Fatalf("SOPS did not recover the fixture: %v", err)
 	}
 }

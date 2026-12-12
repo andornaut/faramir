@@ -7,6 +7,8 @@ make build
 sudo ./bin/faramir init
 ```
 
+New installs generate a hybrid age identity and require SOPS 3.12.1 or newer. An existing install keeps its identity, recipient configuration and encrypted files.
+
 ## A re-run keeps what the install already uses
 
 A flag you leave out is read from the install, not from the compiled-in default:

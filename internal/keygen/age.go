@@ -26,8 +26,8 @@ import (
 var recipientPattern = regexp.MustCompile(`age1[0-9a-z]+`)
 
 // Format renders an identity as the file's contents.
-func formatAge(id *age.X25519Identity) string {
-	return fmt.Sprintf("# public key: %s\n%s\n", id.Recipient(), id)
+func formatAge(id fmt.Stringer, recipient string) string {
+	return fmt.Sprintf("# public key: %s\n%s\n", recipient, id)
 }
 
 // Age mints an age identity at path and returns its recipient. created is
@@ -43,13 +43,13 @@ func Age(path string) (recipient string, created bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		_ = handle.Close()
 		_ = os.Remove(path)
 		return "", false, err
 	}
-	if _, err := handle.WriteString(formatAge(id)); err != nil {
+	if _, err := handle.WriteString(formatAge(id, id.Recipient().String())); err != nil {
 		_ = handle.Close()
 		return "", false, err
 	}
@@ -124,11 +124,11 @@ func validateRecipient(s string) error {
 	case strings.HasPrefix(s, "age1") && strings.Count(s, "1") > 1:
 		return nil
 	case strings.HasPrefix(s, "age1"):
-		if _, err := age.ParseX25519Recipient(s); err != nil {
+		if _, err := age.ParseX25519Recipient(s); err != nil { //nolint:staticcheck // Keep existing X25519 recipients valid.
 			return fmt.Errorf("not an age recipient: %w", err)
 		}
 	case strings.HasPrefix(s, "ssh-"):
-		if _, err := agessh.ParseRecipient(s); err != nil {
+		if _, err := agessh.ParseRecipient(s); err != nil { //nolint:staticcheck // Keep SSH recipients supported by SOPS valid.
 			return fmt.Errorf("not an ssh public key: %w", err)
 		}
 	default:
@@ -179,6 +179,10 @@ func AgeRecipient(path string) (string, error) {
 	scanner := bufio.NewScanner(handle)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
+		if id, err := age.ParseHybridIdentity(line); err == nil {
+			derived = id.Recipient().String()
+			continue
+		}
 		if id, err := age.ParseX25519Identity(line); err == nil {
 			derived = id.Recipient().String()
 			continue

@@ -38,7 +38,7 @@ type Item struct {
 // NewIdentity mints an age keypair and writes the identity into dir.
 func NewIdentity(t *testing.T, dir string) (keyPath, recipient string) {
 	t.Helper()
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // Retain coverage of stores encrypted to an existing classic key.
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -144,7 +144,9 @@ echo "$out" | grep -q 'hunter2' && ok "the replaced value is no longer in the se
 # --------------------------------------------------------------------------
 head_ "4. reseal --dry-run writes nothing"
 KEEPER=$(age-keygen -y /etc/faramir/age.key 2>/dev/null)
-SECOND=$(age-keygen 2>/dev/null | tee /tmp/second.key | grep -o 'age1[a-z0-9]*' | head -1)
+[[ "$KEEPER" == age1pq1* ]] && ok "init minted a hybrid keeper identity" \
+  || bad "init did not mint a hybrid keeper identity"
+SECOND=$(age-keygen -pq=false 2>/dev/null | tee /tmp/second.key | grep -o 'age1[a-z0-9]*' | head -1)
 [ -n "$KEEPER" ] && ok "the keeper's recipient: ${KEEPER:0:20}..." || bad "could not read the keeper's public half"
 cat > /etc/faramir/.sops.yaml <<YAML
 creation_rules:
@@ -586,10 +588,14 @@ faramir doctor --json >/tmp/doc-drift2.json 2>/dev/null
 
 # THE REFUSAL: the private half, where .sops.yaml is world-readable.
 identity=$(grep -o 'AGE-SECRET-KEY-[A-Z0-9]*' /tmp/second.key | head -1)
-if faramir reader add "$identity" >/tmp/identity.log 2>&1; then
+if [ -z "$identity" ]; then
+  bad "the classic age identity fixture is missing"
+elif faramir reader add "$identity" >/tmp/identity.log 2>&1; then
   bad "an age IDENTITY was written into a 0644 rule file"
+elif grep -q "private half" /tmp/identity.log; then
+  ok "refused an identity where a recipient belongs"
 else
-  ok "refused an identity where a recipient belongs: $(grep -oE 'private half' /tmp/identity.log | head -1)"
+  bad "the refusal did not identify the private half"
 fi
 grep -q 'AGE-SECRET-KEY' /etc/faramir/.sops.yaml && bad "the identity reached the rule file" \
   || ok "and nothing was written to the rule"
