@@ -180,16 +180,21 @@ generated.
 
 ### One list, rendered per agent
 
-What the rules name is written once, in
-[internal/agentcfg/protectedpaths.go](../internal/agentcfg/protectedpaths.go),
-and rendered into each agent's own syntax from there. A copy per agent would
-drift, and the drift would be silent: a rule that covers nothing looks like a
-rule that covers everything, one character apart.
+The guard and broker build their rules from the shared
+[internal/denyrules](../internal/denyrules) catalogue.
+[internal/agentcfg/protectedpaths.go](../internal/agentcfg/protectedpaths.go)
+supplies the installed paths and renders the agents' native path rules and the
+guard's pattern file. Both enforcement tiers compile catalogue rules with the
+same matcher.
 
-No pattern is compiled in. The list is the directories this install occupies,
-taken from the layout so they are this host's real paths, plus the file each
+The protected paths are the directories this install occupies,
+taken from the layout, plus the file each
 `[[secret.link]]` entry reads and every `[[secret.block]]` entry the operator
 declared.
+
+Rules are rendered from the selected configuration file. See
+[finding the install](operating.md#finding-the-install) for configuration
+selection.
 
 Five agents cannot rely on a rule file: pi, Codex and the Antigravity IDE have
 none, and on opencode and Kilo Code a `deny` rule is a prompt that an
@@ -215,11 +220,19 @@ rule has no working directory to tell the two apart. A space in a path is
 matched both quoted and backslash-escaped. See
 [configuration.md](configuration.md#blocked-paths).
 
+Declared command rules match executable positions, preserving literal argument
+boundaries. Quoting `docker login` as one argument does not make it the two
+command words `docker` and `login`. Separators inside an argument do not start
+another command. Actual shell substitutions and scripts passed with a shell's
+`-c` option are inspected too. Unparseable input, heredoc bodies and uncertain
+shell options retain conservative text matching. Path rules still inspect the
+command's text, including literal arguments.
+
 A path this install names is a literal, so the guard tries the spellings that
 name the same file: as the tool gave it, with `~` expanded, and with dot
 segments and doubled separators removed. A relative path is resolved against
-the directory the payload names, where the host sends one, and otherwise
-against the guard's own working directory. The plugin and the extension run
+the directory the payload names, where the host sends one. Otherwise, only the
+plugin and extension hosts use the guard's own working directory. They run
 inside the agent's own process, so the guard's working directory is the one
 the call meant. A hook host runs the guard as a separate program and does not
 define its working directory, so a hook host that names no directory has a
@@ -317,11 +330,8 @@ Mode | Cost
 `dontAsk` | Everything unlisted is denied, so the hook's allow is what runs a command at all.
 `bypassPermissions` | Bash never prompted, so approving it removes nothing. Enrolment is purely additive.
 
-`auto` is the mode a session starts in on most plans, and its cost is the one
-line here that is not established. A classifier reviews each command instead of
-prompting, and whether the hook's `allow` preempts that review is undocumented
-and unverified. Assume enrolment may remove the classifier's review of a
-command as well as the prompt.
+Whether the hook's `allow` preempts the classifier's review in `auto` mode is
+unverified. Assume enrolment may remove that review as well as the prompt.
 
 ## Codex
 
