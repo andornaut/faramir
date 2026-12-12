@@ -13,7 +13,7 @@ The choice depends on who owns the credential, not on the tool:
 
 Case | Where | Why
 --- | --- | ---
-You own the credential | The managed store: `sudo faramir vault add NAME` | faramir encrypts it. The operator updates it when it rotates
+You own the credential | The managed store (`sudo faramir vault add NAME`) | Faramir encrypts the value. The operator updates it when it rotates.
 Another tool already owns the file | A `[[secret.link]]` entry: `sudo faramir link add` | The file stays where that tool expects it, so that tool still rotates it and the value faramir holds stays current
 No command needs the value; the agent must only not read it | A `[[secret.block]]` entry: `sudo faramir block add` | For a LUKS keyfile or an SSH identity. The path is refused and never opened, so it is never redacted either: [what that gives up](configuration.md#blocked-paths)
 A credential inside a container | An entry naming the path the agent uses | The agent names the container's mount point, so declare that path. A rule naming the host path matches nothing the agent runs
@@ -63,7 +63,7 @@ Something over SSH | Nothing for the value: `init` renders `[ssh] key` and the c
 
 Agent routing and permission behavior are described in
 [coding-agents.md](coding-agents.md#what-each-agent-gets). Automatic output
-redaction does not inject credentials; use `faramir run` for the recipes here.
+redaction does not inject credentials. Use `faramir run` for the recipes here.
 
 ## Linking a credential another tool owns
 

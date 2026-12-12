@@ -17,8 +17,8 @@ Flag left out | Read from
 `--client-group`, `--ssh-key` | the installed config file
 `--secrets-group` | the group owning `<config-dir>/secrets`
 `--command-timeout`, `--command-max-timeout`, `--command-concurrency`, `--command-max-memory-percent`, `--command-max-process-memory-mb`, `--sudo-timeout`, `--secret-min-length` | the installed config file ([which key](configuration.md#what-a-flag-sets)). Kept without being listed in the adopted report
-`--command-env` | the installed config file, merged: a variable you name is added, and the rest are kept
-`--notify-command` | the installed config file, only alongside `--allow-sudo`: without the grant, the notifier goes with it
+`--command-env` | the installed config file. Each named variable is added or updated. Other variables keep their values.
+`--notify-command` | the installed config file. Omitting `--allow-sudo` removes both the grant and the notifier.
 
 `init` reports what it adopted before it writes. A flag you pass overrides the adopted value. Without `--config-dir`, it preserves the exact filename [discovered from the broker or its unit](operating.md#finding-the-install). If that file exists and does not parse, the run stops, regardless of the flags given.
 
@@ -31,7 +31,7 @@ Flag | Default | Sets
 `--agent-user NAME` | `$FARAMIR_OPERATOR`, then `$SUDO_USER`, then the invoking user | The account the coding agent runs as (the agent account, `agent_user` in the config). It owns the checkouts brokered commands run in, so root and faramir's service accounts are refused. Only `init` takes this flag; every other command reads what `init` recorded
 `--client-group NAME` | the install's, then `faramir-client` | The group admitted to the broker socket, and the group owning an enrolled tree. A member can ask the broker for any managed value, so choose the group accordingly. An existing group is adopted, and all its current members get that permission
 `--secrets-group NAME` | the install's, then the keeper's own group | The group owning the ciphertext. `doctor` fails if the operator is in it
-`--config-dir DIR` | the install's ([how it is found](operating.md#finding-the-install)), then `/etc/faramir` | Selects `DIR/config.toml`. The directory also holds the age key and the managed sops files. Only `init` takes this flag; every other command finds the install. Must be absolute, its parent must exist, and it may not be under `/tmp` or `/var/tmp`. A *different* directory than the install's needs `--repoint-config`
+`--config-dir DIR` | the install's ([how it is found](operating.md#finding-the-install)), then `/etc/faramir` | Selects `DIR/config.toml`. The directory also holds the age key and the managed sops files. Only `init` takes this flag. Use an absolute path outside `/tmp` and `/var/tmp` with an existing parent. Changing directories requires `--repoint-config`.
 `--repoint-config` | off | Consent to point the daemons at a different directory. **Nothing is moved.** The daemons read the new directory instead of the old one. The refs the old directory served stop being redacted. Its age key and ciphertext stay on disk until you retire them
 `--broker-user`, `--exec-user`, `--keeper-user` | the install's, then `faramir-broker`, `faramir-exec`, `faramir-keeper` | The three service accounts, created if missing. No two may share a name
 `--ssh-key PATH` | the install's, then `<config-dir>/id_ed25519` | The path of the keypair the broker lends. One is created either way: this flag sets where the key is, and does not enable it. An existing key is adopted and must be `0600`, owned by `faramir-broker`, with its `.pub` beside it at `0644`. The key is refused to the agent's tools and to brokered commands wherever it is, because the rule is rendered from the configured path

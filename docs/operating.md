@@ -41,27 +41,26 @@ Statuses are `ok`, `warn`, `failed` and `n/a`. `n/a` is a check whose subject th
 
 ### Finding the install
 
-`doctor`, `enrol`, `unenrol`, `share`, `uninstall`, `link`, `block`, `vault add`, `vault edit`, `vault ls`, `vault rm`, `reader` and `logs` all act on an existing install. They resolve its path in this order:
+`doctor`, `enrol`, `unenrol`, `share`, `uninstall`, `link`, `block`, `vault`, `reader` and `logs` select a configuration file in this order. A missing file at the selected path does not trigger a search for another one.
 
 Order | Source
 --- | ---
-1 | `$FARAMIR_CONFIG`, which skips the rest
-2 | the running broker's own answer, asked at `$FARAMIR_SOCKET`, else `/run/faramir/broker.sock`
-3 | `FARAMIR_CONFIG` in the broker unit's `[Service] Environment=` assignments and sorted drop-ins, which covers a host whose config moved and whose broker is down
+1 | `$FARAMIR_CONFIG`. Set it to a file. A directory is refused.
+2 | The file the running broker reports over `$FARAMIR_SOCKET` (default `/run/faramir/broker.sock`).
+3 | The broker unit's `[Service]` section and sorted drop-ins, using `Environment=FARAMIR_CONFIG=…`.
 
-If nothing answers, the command fails and names both places it asked. It does not fall back to the compiled-in default: acting on the wrong install is worse than an error. A config file the ladder named but did not find fails the command that reads it, and `doctor` reports it as a failed `config` check. `$FARAMIR_CONFIG` is the override, and the only setting an operator needs to give. It names the config **file**, not its directory; a directory value is refused. Listings, edits and rule generation use that exact filename. The enrollment record and managed store remain in its parent directory.
+Listings, edits and rule generation use the exact filename. For example, selecting `/srv/faramir/production.toml` leaves a sibling `config.toml` alone. The enrollment record and managed store stay in the selected file's directory. If discovery finds no install, the command normally fails. If the selected file is missing, `doctor` fails its `config` check and `link ls` and `block ls` report the missing file.
 
-Unit discovery handles quoted assignments, continuations and C-style escapes. Later assignments override earlier ones. An empty `Environment=` resets them. An unreadable file or malformed declaration stops discovery. The config path must be absolute: `%%` means a literal percent, but dynamic systemd specifiers are unsupported. Discovery does not read `EnvironmentFile=` contents. Use `$FARAMIR_CONFIG` explicitly if that is how the unit receives its path.
+The override selects the file. A command can still contact the broker. For example, `doctor` records socket states before asking the broker for its version because that request can activate a stopped service.
 
-`init` is the exception and takes `--config-dir`: a host with no install has no broker to ask and no unit to read, and `init`'s caller decides where the config goes. It asks the broker and reads the unit like the other commands, then falls back to `/etc/faramir` only if no install was found, not after a discovery error. It prints its choice before writing. `init` ignores `$FARAMIR_CONFIG`: it is a shell variable that `sudo -E` carries through, and a leftover from an earlier command must not decide where a host is provisioned.
+**Unit discovery** supports quoted assignments, continuations and C-style escapes. Later assignments win. An empty `Environment=` resets earlier assignments. The path must be absolute. Use `%%` for a literal percent. Dynamic systemd specifiers, malformed declarations and unreadable files stop discovery. If the unit gets its path from `EnvironmentFile=`, set `$FARAMIR_CONFIG` explicitly because discovery does not read those files.
 
-`uninstall` can resume after an interrupted removal has deleted the units. It uses default paths only when discovery finds no install. An unreadable or malformed unit stops removal.
-
-`enrol --dry-run` also works without an install. It reports on the tree without writing changes.
-
-`$FARAMIR_CONFIG` selects the install and nothing else. It does not stop a command from asking the broker. `doctor` asks whichever broker it points at, because a check that needs the broker's version must ask before it can report that the broker did not answer. Asking activates a stopped socket, so `doctor` samples the socket states before the round trip and reports the host as it found it.
-
-The daemons skip step 2: each may be about to bind that socket, and connecting would activate the installed daemon and leave the two contending for the path. Under systemd this never happens, because the units set `FARAMIR_CONFIG` themselves. It matters for `faramir broker --check` run from a shell on an install away from the default path.
+Command | Special behavior
+--- | ---
+`init` | Ignores the shell's `$FARAMIR_CONFIG` so a variable inherited through `sudo -E` cannot redirect provisioning. An explicit `--config-dir DIR` selects `DIR/config.toml`. Otherwise it uses the broker or unit, falling back to `/etc/faramir/config.toml` only when no install was found. It reports the path before writing unless you request JSON.
+`uninstall` | Can resume after an interrupted removal deleted the units. It uses default paths only when no install was found. Other discovery errors stop removal.
+`enrol --dry-run` | Can report on a tree without an install. Writes nothing.
+Daemons | Skip the broker query to avoid activating a competing daemon. Under systemd the units supply `FARAMIR_CONFIG`. This also applies when you run `faramir broker --check` from a shell.
 
 ## The files an install writes into your agent's config
 
@@ -100,8 +99,7 @@ A brokered command cannot delete these files: each agent's directory in a tree i
 
 `logs` is refused even though it only reads the audit log: it needs root, and needs it through the broker as well, so allowing it would answer with a permission error pointing at a `sudo` that is also refused.
 
-- Every command in the table below needs root except `doctor`, which degrades without it, and the three that only read: `reader ls`, `link ls` and `block ls`.
-- Five take a subcommand: `faramir vault` (the encrypted secret files), `faramir link` (a secret another tool owns), `faramir block` (a path refused to the agent and never read), `faramir reader` (which keys can decrypt the files) and `faramir sudo` (a brokered command's request to run `sudo`). `vault` and `link` share one ref namespace and nothing else: a ref is not marked as linked, and moving a secret between them does not rename it.
+The table shows `sudo` where root is required. `doctor` runs fewer checks without root. Managed and linked secrets share a ref namespace, so a ref can keep its name when you move the value between them.
 
 Command | Does
 --- | ---
@@ -123,7 +121,7 @@ Command | Does
 `faramir link ls` | The linked secrets this install declares, and whether each file exists. `--json` prints the entries as the config holds them, without the state column. [Detail](configuration.md#linked-secrets)
 `sudo faramir block add --path PATH` | Refuses one path to the agent's file tools, to its shell, and to a brokered command that would print it, without opening it. Writes the entry, re-renders the rules and reloads. No grant, no mode change, no value in the redactor. `--dry-run`, `--json`. [Detail](configuration.md#blocked-paths)
 `sudo faramir block add --command COMMAND` | Blocks a command, written as it would be typed (`op read`). Reaches the guard and the broker; a file tool cannot name a command. [Detail](configuration.md#what-each-form-accepts)
-`sudo faramir block add --strict` | Applies to every `--path` in the same command. Narrows the **brokered** route to refusing every command that *names* the path, not only the ones that would print it. Changes nothing for the agent's own shell, which refuses a declared path whenever it is named. Not for `--command`, which already matches wherever a command starts: refused on a `block add` that names no `--path`, and on a hand-written command entry. `faramir link add` takes the same flag. [Detail](configuration.md#refusing-every-mention-of-an-entry)
+`sudo faramir block add --strict --path PATH` | Refuses any brokered command that names a listed path. Applies to every `--path` in the request. A command-only request cannot use `--strict`. Agent-side path checks already apply to every mention. `link add` accepts the same flag. [Strict entries](configuration.md#refusing-every-mention-of-an-entry)
 `sudo faramir block rm --path PATH` | Removes the entry, so `init` stops rendering the rule. `--command` removes a command entry; the form is part of the entry's identity. Repeatable, like `add`. `--dry-run`, `--json`. [Detail](configuration.md#how-the-entries-behave)
 `faramir block ls` | Everything blocked here: the declared entries in a table of kind and entry, and under it the rules faramir carries itself. `--declared` and `--built-in` show one half. `--json`. [Detail](configuration.md#blocked-paths)
 `sudo faramir logs [LOG-ID]` | Recent audit records, one row each: log id, local time, op, outcome, values replaced, and the command. With an id, one record in full. `--count`/`-n` bounds what is parsed as well as printed; `--json` prints records instead of rows; `--watch` follows the log across a rotation. Reads the log `[audit] log_path` names and takes no path of its own. Rotated files are not searched
@@ -142,12 +140,12 @@ At the broker these four `sudo` commands are two ops: `ls` and `watch` both ask 
 
 ## When a reload is needed
 
-The daemons read `config.toml` once, at start. The commands that change it reload for you. `reload` is for the changes nothing else covers:
+The daemons read their configuration at startup. `sudo faramir reload` checks that the installed configuration loads as the broker account before stopping services. The sockets start the services again on demand. Run `reload` in these cases.
 
-- **You edited `config.toml` by hand.** Nothing watches the file.
+- **You edited the installed configuration by hand.** Nothing watches the file.
 - **A `block` or `link` command wrote its entry and then failed to reload**, and said so. Until the reload, an added block is not refused, a removed one still is, and an added link is a ref the broker does not serve.
 - **You repaired a linked file's group or mode yourself.** [Why that needs a restart](configuration.md#keeping-a-link-working).
-- **The config moved to where the broker's account cannot read it.** An install in that state keeps answering from what it already holds, so the reload is the first thing that fails. `doctor` checks it ahead of time.
+- **You restored access to the configuration.** If the broker account cannot read it, the reload check fails and the running daemons keep their previous settings. `doctor` checks access.
 
 A reload is not needed for a new or edited managed sops file, which the next refresh picks up ([why](redaction.md#the-value-set-is-everything-the-keeper-manages)), nor after a converge that found the host already correct: that would restart the daemons under a running brokered command.
 
@@ -168,18 +166,16 @@ can still race the operation. An unreadable, missing or replaced file is refused
 Malformed ref metadata can still be confirmed for removal, without displaying
 values. `--force` skips the question, never the change check.
 
-- **Adding or editing a managed sops file needs no config change**, but both daemons must be running for the new values to be picked up.
-- **Changing `config.toml` needs all three daemons restarted, keeper first.** None re-reads it while running. [`faramir reload`](#when-a-reload-is-needed) does this.
 - **The keeper must be up before the broker.** On a cold start there is no previous value set, so a broker that cannot reach the keeper has nothing to redact with and refuses `run` and `redact`. Its unit `Requires=` the keeper socket. A keeper lost *later* does not stop a running broker: it keeps its current set and retries.
 - **Run `init` before enrolling a tree with opencode, Kilo Code or pi.** Their plugins fail closed, so a binary that predates support for the agent refuses every command in that tree instead of running it unredacted. [What those plugins ask the guard](coding-agents.md#opencode-kilo-code-and-pi).
-- **Children do not inherit the broker's environment.** They get `[command.env]` plus the injected secrets. Add what a tool needs there.
+- **Child environment.** The broker starts with `[command.env]`, adds the SSH agent socket and the configured `FARAMIR_OPERATOR` when available, then injects requested values. The executor supplies its own `HOME` if none was set.
 - **Interactive prompts fail rather than hang.** Stdin is `/dev/null` unless the caller piped something in with `faramir run -i`, and the child gets no controlling terminal either way. A prompt falls back to stderr, which is redacted and recorded; one written only to `/dev/tty` is lost ([why](redaction.md#why-a-pty-and-not-a-pipe)). A prompt that reads piped input gets the caller's first line, not a typed passphrase. Pass non-interactive flags.
 - **Output is truncated** at the output cap. The audit record keeps the head and the tail and says how many bytes it dropped.
 - **The audit log rotates weekly**, 8 kept, compressed, early at 16MB. The record cap bounds one record, not the file. `doctor` fails when logrotate is not installed, when `/etc/logrotate.d/faramir` is absent or unreadable, or when the rule names a log the broker does not write. It warns when logrotate's state shows the rule has never been applied. Rotating some other way makes `doctor` fail on that host.
 - **A command needs an audit start record.** Before execution, the broker checks available space and writes the start record. Failure refuses the command with `no_audit`. If the completion record fails after execution, `audit_failed` preserves the redacted output and actual outcome while the CLI exits nonzero. Verify the command's effects before retrying.
 - **The audit log holds no value.** Output is recorded after redaction, and `argv` is redacted on the way in.
 - **Execution normally has start and completion records sharing one `log_id`.** `run_started` before execution, naming the command, the cwd and the refs; `run` when it ends, adding the exit code, the duration and the output. A pre-execution refusal may have only a `run` record. A run whose status was lost carries `status_unknown` and a stand-in code. So `faramir logs --watch` shows a playbook while it runs, and a run that never returns still leaves a row. `faramir logs <id>` shows the ending if there is one and the start if not. Selecting `op == "run"` excludes start records; a completion-record failure leaves no matching ending.
-- **There is one SSH key and `init` owns it.** It mints both halves into `<config-dir>`, so the key follows the config wherever `--config-dir` puts it, like the age key. `--ssh-key` adopts one.
+- **Broker SSH identity.** `init` creates a key pair beside the configuration by default. `--ssh-key` selects another path. A subsequent `init` keeps the configured path unless you override it.
 - **A brokered `ssh` logs in as the executor.** `ssh host` with no user asks for `faramir-exec`, which is nobody's account on a managed host. Give the login (`ssh deploy@host.example.com`), or write one `User` per host into `/var/lib/faramir-exec/.ssh/config` as root; that directory is the child's `HOME`. Ansible needs neither: `ansible_user` is in the inventory.
 - **A brokered `ssh` verifies against `/etc/ssh/ssh_known_hosts` and the executor's own file**; either is enough. The executor's file starts empty and nothing can prompt you to add to it, so a host trusted only in your `~/.ssh/known_hosts` is refused before the broker's key is offered. `init --known-hosts PATH` pins a file for the executor, replaced whole on each run. The system-wide file is the alternative and covers every account. An entry is filed under the name ssh dials, with the port in brackets when it is not 22 (`[host.example.com]:2222`).
 

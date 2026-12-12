@@ -37,7 +37,7 @@ The secrets directory is `/etc/faramir/secrets`, `2750 root:<secrets-group>`. It
 
 `.sops.yaml` sits in the config directory, above the secrets directory. sops looks for that file from the working directory upward, so a parent directory works for the secrets directory and for itself.
 
-The config file's parent directory also holds the secrets and the age key. `init --config-dir` selects that directory and uses `config.toml`. Without the flag, `init` preserves [the installed config file](operating.md#finding-the-install), including its filename. Repointing an existing install requires `--repoint-config` and moves no files; the operator must preserve and retire the old directory separately. Where the directory may go is decided by what the units can see, not by the file modes:
+The config file's parent directory also holds the secrets and the age key. `init --config-dir` selects that directory and uses `config.toml`. Without the flag, `init` preserves [the installed config file](operating.md#finding-the-install), including its filename. Changing directories requires `--repoint-config`. It moves no files. The operator must preserve and retire the old directory separately. The units must be able to see the directory even when the file modes allow access.
 
 Placement | Result
 --- | ---
@@ -153,7 +153,7 @@ Rewriting rather than denying is the design. A deny list covers what somebody th
 
 How to install and run this is in [escalation.md](escalation.md). This section is the reasoning.
 
-**An escalation is the same kind of oracle as `redact`, weighted the other way.** A human can answer wrongly, so the design is deny-by-default. Silence expires to a refusal, an unreachable answer channel is a refusal, and only `y` or `Y` approves. A blank answer repeats the prompt.
+**Escalation defaults to refusal.** At the interactive prompt, only `y` or `Y` approves. A blank answer repeats the prompt. The request fails if the deadline passes or the answer channel is unavailable.
 
 An answer is meaningful only if the question names the right command. The broker writes the question itself, from the argv of the command it started, and refuses any request it cannot match to a running command. The prompt string that `sudo` hands the helper is ignored, because that string comes from the child, which is the side being asked about.
 

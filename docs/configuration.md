@@ -1,17 +1,17 @@
 # Configuration
 
-There is one config file, `<config-dir>/config.toml`, and faramir owns it. `faramir init` renders it from [etc/config.toml.tmpl](../etc/config.toml.tmpl) on every run. Faramir has no config drop-ins: every value is set by a flag, written by `faramir link` or `faramir block`, or derived from the install.
+Faramir manages one [configuration file](operating.md#finding-the-install). The default is `/etc/faramir/config.toml`. Each `faramir init` renders the selected file from [the template](../etc/config.toml.tmpl). There are no configuration file drop-ins. Systemd drop-ins can select the file.
 
 ## What bounds a brokered command
 
-There is no command allowlist. Four things limit what a brokered command can do:
+Faramir has no command allowlist. These limits apply alongside [declared blocks](#blocked-paths) and the [memory settings](#the-two-memory-settings).
 
 Setting | Effect
 --- | ---
 `[command.env] PATH` | Where a bare program name is looked up, and the only `PATH` the child gets.
 `[command] max_timeout_sec` | How long a command may run.
 `[secret] min_length` | A value too short to redact is refused at load, so nothing can inject it. There is no maximum setting: a value of 16 KiB or more is always refused, because the broker will not hold it.
-the executor's uid | The real bound.
+Executor account | Its user and group permissions determine which files the command can access.
 
 ## The file is rewritten on every `init`
 
@@ -19,10 +19,10 @@ the executor's uid | The real bound.
 
 Edited by hand | Survives an `init`? | Why
 --- | --- | ---
-Any setting under [what a flag sets](#what-a-flag-sets) | **Yes**, unless you name the matching flag on that run | `init` reads these back, so a bare re-run keeps the install instead of reverting it. A flag overrides the file.
+Settings under [what a flag sets](#what-a-flag-sets) | **Yes**, unless you supply the matching flag. Keeping the `[sudo]` section requires `--allow-sudo` on every run. | `init` reads these back, so a bare re-run keeps the install instead of reverting it. A flag overrides the file.
 `[[secret.link]]` and `[[secret.block]]` entries | **Yes** | No flag sets them: `faramir link` and `faramir block` write them. Reading them back keeps a plain `init` from erasing the deny rules they added.
 A **new** `[command.env]` variable | **Yes** | The environment merges: the file first, then any flag on top.
-A **deleted** `[command.env]` variable | **No**, it comes back | The built-in table is the base of that merge. A built-in variable cannot be unset.
+A **deleted built-in** `[command.env]` variable | **No**, it comes back | The built-in table is the base of that merge. A built-in variable cannot be unset.
 Comments, ordering, whitespace | **No** | The whole file is rendered, so you get the template's.
 Anything under [what is derived](#what-is-derived) | **No** | Re-derived from the install on every run. The account names come from the units' `User=` lines, not from the file, so editing `allowed_user` changes nothing.
 
@@ -106,7 +106,7 @@ sudo faramir link add gh/token ~/.config/gh/hosts.yml \
     --type yaml --key github.com/oauth_token
 ```
 
-That is the whole interface. The [three link commands](operating.md#operator-commands) are the only way these entries are written. The entry looks like this:
+Use [`link add` or `link rm`](operating.md#operator-commands) to change entries. `link ls` lists them. The example above creates this entry.
 
 ```toml
 [[secret.link]]
@@ -164,7 +164,7 @@ Why it is designed this way (one ref per entry rather than a whole-file flatten,
 
 - **Every linked path is refused to the agent's file tools.** `link add` and `init` both render them into the account-wide deny rules, and `faramir doctor` fails on a linked file that is not refused. The agents with no rule file of their own get the same list by asking `faramir guard`.
 - **A tool that replaces its file instead of rewriting it drops the group.** A temp file renamed over the original is created fresh, and mode `0600` on creation leaves nothing for a group to read. `faramir doctor` asks the broker's own account whether it can still read each file, and `init` and `link add` check again on every converge.
-- **A repair needs a restart, and nothing restarts automatically.** The broker fingerprints a linked file by mtime and size, and `chgrp` changes neither, so the broker keeps treating a file it failed to read as broken until you run `sudo systemctl restart faramir-broker`. `init` and `link add` restart the daemons only when they changed something, and neither changes a file it does not own.
+- **Reload after repairing permissions.** The broker checks modification time and size. A change to the owning group or file mode can leave both unchanged, so the broker may still report the ref as broken. Run [`sudo faramir reload`](operating.md#when-a-reload-is-needed). `init` and `link add` restart services only when they make changes.
 
 ### When a link breaks
 
@@ -233,9 +233,16 @@ Form | Rule
 
 - The form is for `[[secret.block]]` only: a link opens the file it names, so a wildcard there names nothing. An entry whose rule would reach an enrolled tree is refused, as a literal entry is. The comparison uses the literal part rather than the whole entry, so `~/pro*` is refused where `~/project` is enrolled.
 
-**A command rule matches where a command starts**, not wherever the words appear: after a separator, a pipe, a subshell, an assignment, `sudo` and its equivalents, or a shell's `-c` string. So `pass` is safe to declare on its own, where matching anywhere would have refused every `ansible-playbook --ask-become-pass`, and a `grep` that merely names a declared command is left alone. The cost is that a command reached through a wrapper the anchor does not know is not matched. That is the better error for a list [the design says is not the boundary](design.md#three-layers): it exists to catch an accident, and an accident is typed rather than wrapped.
+**Command rules apply at executable positions.** The guard parses shell syntax. The broker keeps the argument boundaries it receives and parses scripts passed to a recognized shell. Both check nested commands, including command substitutions inside double quotes.
 
-**A heredoc body is read as commands**, whichever way its delimiter is spelled. `<<'EOF'` makes every line up to the terminator literal, and literal is what an interpreter runs: `bash <<'EOF'` executes every line of its body, as do `sh`, `python3`, and a body piped into any of them. Nothing in the redirection separates that from `cat <<'EOF' > doc`, so a script body and a document body are the same bytes. Both are read as commands, which refuses the script. The cost is that writing a document quoting an operator command is refused: use your editing tool rather than a shell heredoc for that.
+Input | How a command rule applies
+--- | ---
+A command after an assignment, pipe or separator, in a subshell, or in a shell's `-c` script | Faramir checks the command, even if its name is quoted.
+A quoted argument, environment value or wrapper option containing the command name | Spaces inside the argument do not start another command.
+A wrapper such as `sudo` | Faramir checks the command after recognized prefixes. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers).
+A heredoc or shell text the parser cannot read | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.
+
+Path rules still check quoted text. When documentation needs to quote a protected path or a blocked command, use an editing tool instead of a shell heredoc.
 
 ### How the entries behave
 
@@ -245,14 +252,29 @@ Form | Rule
 - **A shell pattern that could reach the entry is refused too.** The rules are matched against the text of a command, and a shell expands `*` after the guard has answered, so a rule carrying a file name can never match a pattern: declaring `~/.ssh/id_rsa` alone would leave `cat ~/.ssh/*` printing it. So each entry also refuses the patterns that could produce its last component. `~/.ssh/*`, `~/.ssh/id_r*` and `~/.ssh/id_rs?` are refused; `~/.ssh/known_*` is not, because `known_` is no prefix of `id_rsa`, and neither is a pattern anywhere else. This does not reach a wildcard higher up the path (`~/.s*/id_rsa`), a character class standing in for a literal (`~/.ssh/id_[r]sa`), or any path a command builds while it runs. An entry that is itself a trailing-`*` prefix cannot constrain the end of the name, so it refuses any pattern whose literal opening is a prefix of the declared one: for `~/.ssh/id_*`, that is `~/.ssh/*`, `~/.ssh/i*` and `~/.ssh/id_*` but not `~/.ssh/known_*`.
 - **A path this install occupies cannot be unblocked, and asking fails.** `block rm --path /etc/faramir/age.key` names a rule the layout renders on every run, not an entry this install carries, so there is nothing to remove and the host goes on blocking it. Reporting "nothing removed" would suggest the file had become readable. If an install declared the same path as well, its entry is removed and the directory is named as what still blocks it. Nothing else is unremovable: no rule is compiled in.
 - **A change reloads the daemons.** The broker holds these entries itself and compiles them once, at start, so an entry added to a running install is not refused until it reloads, and one removed goes on being refused. `block add` and `block rm` reload where they changed something, and not where a converge found the host already correct.
-- **A symlink is blocked at both names.** A rule matches the path a command names, and a link and its target are two names for one file, so an entry for the link alone leaves the file readable under the target's name. `block add` resolves the path it is given and records the target as a second entry, carrying `derived_from` and the strictness of the entry it came from. Both are written into `config.toml`, so the rules are a function of the config alone and `block ls` shows what is in force. A derived entry is an entry like any other, so a symlink to a directory derives a whole-directory rule on its target: file-by-file entries under that target are subsumed by it, and everything else under it is refused. Derivation reads the declared path's own last component and nothing above it, so a file named under a symlinked directory derives nothing and its entry refuses the spelling it names alone. Where a target has to stay partly readable, name each file at both the symlink's spelling and the canonical one: neither entry derives anything, and the target's other files stay readable. `block rm` on the declared path removes the derived entry with it, unless another declared symlink still resolves to the target, in which case the entry stays and `derived_from` names that one. An entry that cannot be read is assumed to resolve to the target: a rule kept unnecessarily costs a listing row, and a rule dropped wrongly exposes the file. The resolution happens when the entry is declared, not when a command is matched: a symlink created *after* the entry was written is not covered until the next `block add`. A target that is, or holds, an enrolled tree is left underived and reported, because a rule there would refuse the agent the directory it works in. A symlink repointed since it was declared keeps its entry for the old target until the next `block add` naming the link, which replaces it, and `faramir doctor` reports the drift as `derived paths` until then. An operator who declares the target on its own account takes over that entry, and it then survives a removal of the link. A `[[secret.link]]` entry derives one too, in the other direction: `link add` resolves a symlink to the file that holds the value and blocks the spelling that was typed, with `derived_from` naming the target the `[[secret.link]]` entry records, and `link rm` removes it under the same rule. Removing an entry also removes it as a source, so what was derived from it goes or stays by the same rule. A `block rm` naming the derived path itself also removes that entry, and the next `block add` or `link add` naming the symlink derives it again.
+- **Symlinks can add a second rule.** See [symlink targets](#symlink-targets).
 - **A path that is, or holds, an enrolled tree is refused**, in a `[[secret.link]]` entry as well as a blocked one. The rules hold wherever the agent works, so such an entry would refuse it every file in that tree.
 - **Removing an entry takes its rule out of the agent files too.** `block rm` and `link rm` re-render the same steps `add` does, and the merge is given the record of what faramir last wrote into each file: a rule in that record and no longer backed by an entry comes out, and a rule nobody recorded is the operator's and stays, whatever it looks like. Removal does not take back the grant; `link rm` prints the `chmod` that narrows it.
 - **The form is part of what identifies an entry.** `block rm --command` removes a command entry, so a command is not removed by giving the same string to `--path`.
 - **Both commands are idempotent.** A path already refused is not an error: the entry stands, the rules are rendered again, and `--json` reports `changed: false`. Removing a path this install does not refuse writes nothing.
 - **`faramir block ls` answers "what is blocked here".** It prints the declared entries in a table of kind and entry, and under it the rules faramir carries itself: this install's own directories, and the command rules covering its binary, the files an enrolment installs, and the commands that act on the install rather than through it. The kind is `path` or `command`, and where a rule is enforced follows from the kind. A strict path reads `path (strict)`, so a reader can tell an expected refusal from an unexpected one. `--declared` narrows the output to the entries the config carries, which is the list a configuration manager converges. `--built-in` narrows it to the half faramir renders from its own layout, which no entry names. Neither half can be listed any other way: a refusal names the rule that matched, not the set. Listing both halves is the default, so naming both flags is refused. The table and each section are sorted and not merged into each other: the table by kind and then by entry, and a section by the line it prints. Those are the same thing for a path rule, which prints its entry, and not for a built-in command rule, whose entry is a regular expression. That one prints what the rule refuses instead, the pattern being the one thing in the listing nobody can read; `--json` carries the pattern as `entry`, so a configuration manager asserts on the rule and a reader is given the sentence. `--json` adds fields that are not columns. `state` is whether a declared path exists today. `strict` is the same flag the kind cell marks; the install's own directories also carry it, because the broker refuses any command naming one. `source` is which half a row came from: `declared` for an entry the config names, `built-in` for one faramir renders from its own layout, and `derived` for the target of a declared symlink, which the table marks `path (derived)` and which carries `derived_from` naming the entry it is removed with. A configuration manager converging its own list filters to `declared`, or it reads a derived entry as one it did not declare and removes it every run.
 
-`init` reads these entries back before rewriting `config.toml`, so every rule is re-asserted on each run. That restores a rule an agent's settings dropped.
+`init` reads the selected configuration before rewriting it and restores missing rules in agent settings.
+
+### Symlink targets
+
+Faramir checks the final path component when you add an entry. A derived block for the second spelling inherits the source entry’s strictness. An existing explicit block keeps its own setting. `block ls` shows both rules.
+
+Operation | Effect
+--- | ---
+`block add` on a symlink | Blocks the given name and derives a block for the target. The target's `derived_from` names the symlink. Faramir skips and reports a target that is or contains an enrolled tree.
+`link add` on a symlink | Records the target as the linked file and derives a block for the name you supplied. Here `derived_from` names the target.
+Create or repoint a symlink after declaring a block | Run `block add` again to update the target. Until then the old rule remains. `sudo faramir doctor` reports drift under `derived paths`.
+Remove the source with `block rm` or `link rm` | Removes the derived block unless another entry still reaches the file. In that case `derived_from` switches to that entry. Faramir keeps the rule if it cannot rule out another source.
+Declare the target separately | The explicit block survives removal of the symlink entry.
+Remove the derived block directly | The next `block add` or `link add` for the symlink can recreate it.
+
+A directory block covers the whole target, including files with individual rules. To protect only selected files, declare each file under both the symlinked and canonical directory names. Faramir does not derive a second spelling from a symlink in a parent component.
 
 ### Where an entry is enforced
 
@@ -266,13 +288,17 @@ A strict entry arms both points on that host: the guard refuses the command the 
 
 ### What a block does not cover
 
-**A rule matches the command as it was written.** The guard reads the text of a command and has no working directory to resolve a relative path against. So in the agent's own shell `cat /srv/keys/luks.key` is refused and `cd /srv/keys && cat luks.key` is not, and neither is a path the shell assembles from a variable. Where a file must be unreachable whatever is typed, the file mode is what holds: this rule refuses a name, not an `open(2)`.
+**Path rules check names before execution.** Filesystem permissions control access when a process opens a file.
 
-The broker is handed the working directory along with the command, so the same relative spelling is refused there. That is the one reading the guard cannot make.
+Input | How Faramir checks relative paths
+--- | ---
+Ordinary shell command | The guard checks command text. It does not evaluate shell variables or track changes of directory within a script.
+File tool or patch | The guard can resolve relative paths when it has a working directory. See [agent-specific behavior](coding-agents.md).
+Brokered command | The broker also checks relative arguments against the absolute working directory in the request. It skips the program name, flags and arguments containing spaces, tabs or newlines during this step.
 
-The same limit bounds what an entry can do about another host. It refuses a command that names the path, so a reach that never puts the path in the text typed locally is not covered: an interactive `ssh other-host` session, where what follows is typed on the far side, and a remote shell that assembles the path once it is running. What holds against those is the far side's own file modes and the scope of the credential the agent authenticates with, not an entry here.
+Local rules cover paths named in a command sent to another host. They cannot inspect later input to a remote session. Limit access on the remote host through file permissions and the account's privileges.
 
-A managed or linked value is covered whichever route reads it, because the command is rewritten so its output is redacted on return. A blocked path holds no value faramir has read, so the refusal is all it adds.
+Faramir redacts known managed and linked values in output that passes through the broker. A block alone never loads a value into the redactor.
 
 ### The brokered route
 
@@ -380,15 +406,15 @@ Matching no files is not a failure. So:
 Two cases get a warning rather than a refusal:
 
 - **Secrets on a filesystem that is not mounted yet look exactly like secrets never written.** Both leave the broker redacting nothing, and both serve. Nothing inside the broker can tell them apart, so `status` and `doctor` are where an operator sees it.
-- **An `[ssh] key` the agent does not load is logged and not fatal.** It breaks only commands that reach a managed host, which fail at the point of use with `ssh`'s own error. Stopping the daemon over it would stop the commands that never touch SSH. An unset key does not stop the daemon either, but `faramir doctor` fails on one: `init` mints a key on every run whether or not the host needs it, so an empty `key` is a hand edit rather than a host that authenticates some other way.
+- **SSH key errors do not stop the broker.** The broker logs an error if the SSH agent cannot load the key. Commands requiring that identity fail when they connect. `doctor` reports a missing `[ssh] key`. `init` records the path and creates a key pair if needed.
 
 ## What no setting changes
 
 - **Nothing the broker starts receives the age key.** No flag grants it, and the broker does not hold it to grant.
 - **Secrets are injected as environment variables only.** Never into `argv`, which is visible in `ps` and `/proc/<pid>/cmdline`.
-- **`cmd` is an array.** Never a string handed to `sh -c`.
+- **`cmd` is an argument array.** The broker does not implicitly invoke a shell.
 - **The broker runs the working tree as it is on disk.** There is no promotion step.
-- **No config names where a command runs.** A brokered command runs where its caller was, and a request naming no cwd is refused.
+- **The request sets the working directory.** `faramir run` uses the current directory unless you supply `-C DIR` or `--cwd DIR`. The broker refuses a request without `cwd`. [Brokered sudo](escalation.md#where-a-brokered-sudo-runs) has additional rules.
 - **Nothing runs sudo without a human, and no setting widens what one approval covers.** Whether a host may sudo at all is the `--allow-sudo` install-time decision, not a config key.
 - **Every run is confined to a cgroup and reaped there**, or refused. `init` renders `Delegate=` on the executor unit for every install.
 - **`redactions` reports counts, not values.**

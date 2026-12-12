@@ -356,7 +356,7 @@ These two are how a value reaches a command. `redact`, `status`, `version`, `hel
 
 ## Configuration
 
-Settings live in the [selected config file](docs/operating.md#finding-the-install), normally `<config-dir>/config.toml`. Without `--config-dir`, `init` preserves the filename discovered from the broker or its unit. It ignores the shell's `FARAMIR_CONFIG` override, which other commands use. It rewrites the file on every run from [etc/config.toml.tmpl](etc/config.toml.tmpl). It is faramir's file: change a value with the flag that sets it, and a re-run keeps what it finds.
+`init` rewrites the [selected configuration file](docs/operating.md#finding-the-install) from [the template](etc/config.toml.tmpl). Without `--config-dir`, it keeps the filename reported by the broker or its unit and ignores the shell’s `FARAMIR_CONFIG`. Use the [corresponding flags](docs/configuration.md#what-a-flag-sets) to change settings.
 
 There is no command allowlist. A brokered command is bounded by the executor's uid, then by `[command.env] PATH`, `[command] max_timeout_sec`, the output cap and `[secret] min_length`. Reference: [docs/configuration.md](docs/configuration.md).
 
