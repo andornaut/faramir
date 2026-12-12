@@ -37,7 +37,7 @@ The secrets directory is `/etc/faramir/secrets`, `2750 root:<secrets-group>`. It
 
 `.sops.yaml` sits in the config directory, above the secrets directory. sops looks for that file from the working directory upward, so a parent directory works for the secrets directory and for itself.
 
-`--config-dir` selects the directory for the secrets, the config and the age key together. Repointing an existing install requires `--repoint-config` and moves no files; the operator must preserve and retire the old directory separately. Where the directory may go is decided by what the units can see, not by the file modes:
+The config file's parent directory also holds the secrets and the age key. `init --config-dir` selects that directory and uses `config.toml`. Without the flag, `init` preserves [the installed config file](operating.md#finding-the-install), including its filename. Repointing an existing install requires `--repoint-config` and moves no files; the operator must preserve and retire the old directory separately. Where the directory may go is decided by what the units can see, not by the file modes:
 
 Placement | Result
 --- | ---
@@ -139,7 +139,7 @@ Cost | Detail
 --- | ---
 No kernel boundary around the agent process | Hooks and the deny list instead. That is the price of an agent that can do the operator's work.
 The shipped deny list names credential disclosure and nothing destructive | Enrolling removes whatever Bash prompting stood between the agent and `rm -rf` and puts nothing in its place. Prompts on `Write` and `Edit` do not cover it, because Bash writes and deletes without them.
-A killed command loses its output | Redaction happens after the command finishes, so a timeout or interrupt yields nothing where an unwrapped command would have shown partial output. This is the cost of the buffering the persistent shell requires.
+The buffered wrapper can lose captured output if interrupted before redaction | Redaction starts after `eval` returns. If the wrapper itself exits before that step, captured output is withheld. Streaming paths keep chunks already redacted and emitted.
 The wrapper needs a private `XDG_RUNTIME_DIR` | It captures output before redacting it, so that file holds plaintext and must be somewhere no other account can enter. `/dev/shm` is 1777, where another account can create a name first. A session without `XDG_RUNTIME_DIR`, which includes `sudo` and `cron`, gets a refusal on every Bash command.
 The wrapper takes the caller's `EXIT` trap | A command that runs `exit` ends the sourced shell at the `eval`, before the cleanup, and an `EXIT` trap is what bash still runs there. The caller's trap is saved and restored afterwards. Two things get past it, each leaving a `0600` capture file only the operator can reach: `SIGKILL`, which runs no trap, and a command that installs an `EXIT` trap of its own.
 
@@ -153,7 +153,7 @@ Rewriting rather than denying is the design. A deny list covers what somebody th
 
 How to install and run this is in [escalation.md](escalation.md). This section is the reasoning.
 
-**An escalation is the same kind of oracle as `redact`, weighted the other way.** A human can answer wrongly, so the design is deny-by-default: silence is a refusal, an unreachable answer channel is a refusal, and anything that is not `y` is a refusal.
+**An escalation is the same kind of oracle as `redact`, weighted the other way.** A human can answer wrongly, so the design is deny-by-default. Silence expires to a refusal, an unreachable answer channel is a refusal, and only `y` or `Y` approves. A blank answer repeats the prompt.
 
 An answer is meaningful only if the question names the right command. The broker writes the question itself, from the argv of the command it started, and refuses any request it cannot match to a running command. The prompt string that `sudo` hands the helper is ignored, because that string comes from the child, which is the side being asked about.
 

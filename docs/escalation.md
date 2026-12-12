@@ -52,7 +52,7 @@ Option | Why it is left alone
 `-e`, `-l`, `-v`, `-K`, `-V`, `-h`, `-R` and their long forms | Runs no command, moves the root, or sudo-rs refuses `-D` with it
 No command (`-k` alone included), or an option faramir does not know, an abbreviated long option among them | Nothing to rewrite safely
 
-A login shell combined with any of these is left as sent too.
+A login shell still starts in `/` with `-u` or `-g`, or without a command. Options such as `-D`, `-s` or an unknown option leave even a login shell in the caller's directory.
 
 The question and the audit records show the command and its cwd as the caller sent them. The `run_started` and `run` records of a command started elsewhere carry `started_in`, the directory it was started in, and those of a command given `-D` carry `sudo_chdir`, the directory passed to it. `faramir logs <id>` prints them as `started in` and `sudo -D`.
 

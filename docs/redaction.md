@@ -21,7 +21,7 @@ The fingerprints come from the keeper, not from the broker's own stat, because o
 
 Source | When it is re-read
 --- | ---
-the managed store | At most once a second ([not a key](configuration.md#what-is-not-a-key-at-all)), checked when a command arrives rather than on a timer, so an idle host makes no round trip
+the managed store | Fingerprint poll at most once a second ([not a key](configuration.md#what-is-not-a-key-at-all)), on requests rather than a timer. A linked-file change or explicit `refresh` also reloads it
 a linked file | Fingerprinted on every refresh check; re-read when its mtime or size changes
 
 The difference is deliberate. A linked file changes when another tool rotates the credential, on a schedule the operator does not control. A value missing from the redactor for up to a second would be a gap the operator did not choose. That is the point of linking: the agent could read the file directly, and a value in the set is one a brokered command cannot print in the clear.
