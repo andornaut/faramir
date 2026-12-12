@@ -335,7 +335,7 @@ A brokered command runs as `faramir-exec`, which has no sudo, so a playbook that
 Group | Commands
 --- | ---
 The install | `doctor`, `enrol`, `init`, `reload`, `share`, `unenrol`, `uninstall`
-The managed store | `vault add`, `vault edit`, `vault ls`, `vault migrate-age`, `vault rm`
+The managed store | `vault add`, `vault edit`, `vault ls`, `vault rm`
 Who can decrypt it | `reader add`, `reader ls`, `reader reseal`, `reader rm`
 A secret another tool owns | `link add`, `link ls`, `link rm`
 A path, name or command blocked from the agent | `block add`, `block ls`, `block rm`
