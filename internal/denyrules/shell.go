@@ -11,17 +11,22 @@ import (
 // Commands holds executable positions for declared command rules only.
 // Path rules still inspect every original and normalized spelling.
 type Commands struct {
-	calls    []string
+	calls    []commandCall
 	fallback []string
+}
+
+type commandCall struct {
+	original string
+	masked   string
 }
 
 // Match returns the call and the text matched by the first hit. A separator
 // inside an argument cannot start another call. The parser visits actual
 // nested commands separately, even inside double quotes.
 func (c *Commands) Match(rule *regexp.Regexp) (call, match string) {
-	for _, line := range c.calls {
-		if loc := rule.FindStringIndex(line); loc != nil && loc[0] == 0 {
-			return line, line[:loc[1]]
+	for _, candidate := range c.calls {
+		if loc := rule.FindStringIndex(candidate.masked); loc != nil && loc[0] == 0 {
+			return candidate.original, candidate.original[:loc[1]]
 		}
 	}
 	for _, line := range c.fallback {
@@ -63,18 +68,53 @@ func (c *Commands) add(argv []string, depth int) {
 		return
 	}
 	line := strings.Join(argv, " ")
-	c.calls = append(c.calls, line)
-	if cleaned := NormalizePaths(line); cleaned != line {
-		c.calls = append(c.calls, cleaned)
+	masked := maskArgumentSpaces(argv, line)
+	c.calls = append(c.calls, commandCall{original: line, masked: masked})
+	var cleanedArgs []string
+	for i, arg := range argv {
+		if cleaned := NormalizePaths(arg); cleaned != arg {
+			if cleanedArgs == nil {
+				cleanedArgs = append([]string(nil), argv...)
+			}
+			cleanedArgs[i] = cleaned
+		}
+	}
+	if cleanedArgs != nil {
+		cleaned := strings.Join(cleanedArgs, " ")
+		c.calls = append(c.calls, commandCall{original: cleaned, masked: maskArgumentSpaces(cleanedArgs, cleaned)})
 	}
 	offset := 0
 	for i, arg := range argv {
-		if IsShell(filepath.Base(arg)) && wrapperPrefix.MatchString(line[:offset]) {
+		if IsShell(filepath.Base(arg)) && wrapperPrefix.MatchString(masked[:offset]) {
 			c.shellArgs(argv[i+1:], depth)
 			return
 		}
 		offset += len(arg) + 1
 	}
+}
+
+// Preserve token boundaries for the command regex without changing byte offsets
+// in diagnostics. Whitespace inside one argument cannot separate command words
+// or wrapper options. NUL is not shell whitespace and cannot occur in exec argv.
+func maskArgumentSpaces(argv []string, line string) string {
+	var masked []byte
+	offset := 0
+	for _, arg := range argv {
+		for i := range len(arg) {
+			switch arg[i] {
+			case ' ', '\t', '\n', '\r', '\f':
+				if masked == nil {
+					masked = []byte(line)
+				}
+				masked[offset+i] = 0
+			}
+		}
+		offset += len(arg) + 1
+	}
+	if masked == nil {
+		return line
+	}
+	return string(masked)
 }
 
 func (c *Commands) shellArgs(args []string, depth int) {

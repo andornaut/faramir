@@ -163,6 +163,8 @@ func TestDeclaredCommandsRespectArgumentBoundaries(t *testing.T) {
 	for _, argv := range [][]string{
 		{"unknown", "import (github.com/andornaut/mrs)", "one; mrs"},
 		{"another", "one\nmrs"}, {"sh", "-c", "unknown '(mrs)'"},
+		{"env", "NOTE=value sh -c mrs", "echo", "ready"},
+		{"sudo", "-u", "person sh -c mrs", "echo", "ready"},
 	} {
 		if _, denied := check.refuses(argv, "/tmp"); denied {
 			t.Errorf("refused argument data in %q", argv)
@@ -171,6 +173,8 @@ func TestDeclaredCommandsRespectArgumentBoundaries(t *testing.T) {
 	for _, argv := range [][]string{
 		{"mrs"}, {"/usr/local/bin/mrs"}, {"env", "mrs"},
 		{"sh", "-c", "unknown '(mrs)'; mrs"}, {"bash", "-lc", "echo ok | mrs"},
+		{"env", "NOTE=value words", "sh", "-c", "echo ready; mrs"},
+		{"sudo", "-u", "person name", "sh", "-c", "echo ready; mrs"},
 	} {
 		if rule, denied := check.refuses(argv, "/tmp"); !denied || rule.Kind != denyrules.KindCommand {
 			t.Errorf("missing command refusal for %q", argv)
