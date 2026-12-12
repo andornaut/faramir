@@ -102,13 +102,11 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 		return declaredRule{}, false
 	}
 	spellings := declaredSpellings(cmd, cwd)
-	var commands denyrules.Commands
-	parsed := false
+	var commands *denyrules.Commands
 	for _, rule := range d.rules {
 		if rule.Kind == denyrules.KindCommand {
-			if !parsed {
+			if commands == nil {
 				commands = denyrules.ArgvCommands(cmd)
-				parsed = true
 			}
 			if _, hit := commands.Match(rule.re); hit != "" {
 				return rule, true

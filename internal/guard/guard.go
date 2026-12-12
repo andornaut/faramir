@@ -46,13 +46,11 @@ func decide(command string) (string, bool) {
 			spellings = append(spellings, cleaned)
 		}
 	}
-	var commands denyrules.Commands
-	parsed := false
+	var commands *denyrules.Commands
 	for _, p := range loadPatterns() {
 		if commandRule(p.source) {
-			if !parsed {
+			if commands == nil {
 				commands = denyrules.ShellCommands(stripped)
-				parsed = true
 			}
 			if _, hit := commands.Match(p.re); hit != "" {
 				return p.source, true

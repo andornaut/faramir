@@ -18,7 +18,7 @@ type Commands struct {
 // Match returns the call and the text matched by the first hit. A separator
 // inside an argument cannot start another call. The parser visits actual
 // nested commands separately, even inside double quotes.
-func (c Commands) Match(rule *regexp.Regexp) (call, match string) {
+func (c *Commands) Match(rule *regexp.Regexp) (call, match string) {
 	for _, line := range c.calls {
 		if loc := rule.FindStringIndex(line); loc != nil && loc[0] == 0 {
 			return line, line[:loc[1]]
@@ -33,18 +33,18 @@ func (c Commands) Match(rule *regexp.Regexp) (call, match string) {
 }
 
 // ShellCommands reads shell grammar without evaluating any expansions.
-func ShellCommands(line string) Commands {
+func ShellCommands(line string) *Commands {
 	var c Commands
 	c.parse(line, 0)
-	return c
+	return &c
 }
 
 // ArgvCommands preserves the broker's argument boundaries. Only scripts
 // handed to a shell need parsing.
-func ArgvCommands(argv []string) Commands {
+func ArgvCommands(argv []string) *Commands {
 	var c Commands
 	c.add(argv, 0)
-	return c
+	return &c
 }
 
 // IsShell shares the broker's existing shell vocabulary with the hook.
