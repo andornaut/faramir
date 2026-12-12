@@ -12,11 +12,11 @@ import (
 // positive against a command it never matched.
 func TestARefusalNamesTheCommandThatMatched(t *testing.T) {
 	const command = `grep -ril password roles/ | head -10; echo mid; cat /etc/faramir/age.key`
-	pattern, denied := decide(command)
+	match, denied := matchCommand(command)
 	if !denied {
 		t.Fatal("the line should be refused for its last command")
 	}
-	got := matchingSegment(command, pattern)
+	got := match.segment
 	if !strings.Contains(got, "age.key") {
 		t.Errorf("the refusal should name the command reading the key, got %q", got)
 	}
@@ -31,24 +31,19 @@ func TestARefusalNamesTheCommandThatMatched(t *testing.T) {
 // the line back at the agent adds nothing it does not have.
 func TestASingleCommandRefusalNamesNoSegment(t *testing.T) {
 	const command = "cat /etc/faramir/age.key"
-	pattern, denied := decide(command)
+	match, denied := matchCommand(command)
 	if !denied {
 		t.Fatal("reading the config directory should be refused")
 	}
-	if got := matchingSegment(command, pattern); got != "" {
+	if got := match.segment; got != "" {
 		t.Errorf("a one-command line needs no segment named, got %q", got)
 	}
 }
 
-// A line that is refused but whose segments each match nothing on their own.
-// Segments are matched in a normalised spelling as well as the written one, so a
-// pattern can answer for a spelling nobody typed. Quoting a command back that
-// the agent did not write is worse than quoting none.
-func TestNoSegmentIsNamedWhenNoneMatchesAlone(t *testing.T) {
-	// Not refused at all, which is the same path through matchingSegment: no
-	// pattern in the file has this source, so the loop finds nothing to report.
-	if got := matchingSegment("echo one; echo two", "a pattern no file carries"); got != "" {
-		t.Errorf("an unknown pattern should name no segment, got %q", got)
+func TestAllowedLineHasNoRefusalDetails(t *testing.T) {
+	match, denied := matchCommand("echo one; echo two")
+	if denied || match != (commandMatch{}) {
+		t.Errorf("unexpected refusal details: %+v", match)
 	}
 }
 

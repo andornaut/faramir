@@ -48,8 +48,8 @@ func TestDeclaredCommandsFollowShellGrammar(t *testing.T) {
 		t.Error("quoted path lost its path refusal")
 	}
 	const compound = `unknown '(mrs)'; mrs real`
-	pattern, _ := decide(compound)
-	if got := matchingSegment(compound, pattern); got != "mrs real" {
+	match, _ := matchCommand(compound)
+	if got := match.segment; got != "mrs real" {
 		t.Errorf("matched segment %q, want the invocation", got)
 	}
 }
@@ -377,15 +377,21 @@ func TestARefusalNamesWhatItMatched(t *testing.T) {
 	t.Setenv("FARAMIR_DENY_PATTERNS", path)
 
 	const command = "cat /srv/keys/other.key"
-	pattern, denied := decide(command)
+	match, denied := matchCommand(command)
 	if !denied {
 		t.Fatal("the command was not refused, so there is no note to read")
 	}
-	note := matchedNote(command, pattern)
+	note := match.matchedNote()
 	if !strings.Contains(note, "/srv/keys/other.key") {
 		t.Errorf("the note is %q, and does not name the path that was refused", note)
 	}
 	if strings.Contains(note, "luks.key") {
 		t.Errorf("the note is %q, and names an entry the command never mentioned", note)
+	}
+
+	const original = "cat /srv/unused/../keys/other.key"
+	normalized, denied := matchCommand("echo before; " + original)
+	if !denied || normalized.segment != original || normalized.text != "" {
+		t.Errorf("expected the original segment and no invented match text, got %+v", normalized)
 	}
 }

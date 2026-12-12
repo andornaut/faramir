@@ -17,103 +17,94 @@ import (
 	"github.com/andornaut/faramir/internal/version"
 )
 
-// No compiled-in verb rules. What a command does rather than what it points at
-// is the operator's to declare, `faramir block add --command`, and a declared
-// one is rendered into the shipped file rather than carried here: the fallback
-// is what holds when that file cannot be read, and it can no more carry a
-// declaration than it can carry a [[secret.block]] path.
+// Keep the evidence for a refusal with the decision. Reporting it should
+// neither reload the patterns nor parse the shell input a second time.
+type commandMatch struct {
+	pattern string
+	segment string
+	text    string
+}
 
+type segmentSpellings struct {
+	original string
+	cleaned  string
+}
+
+// File checks only need the pattern that refused a synthetic read or write.
 func decide(command string) (string, bool) {
+	match, denied := matchCommand(command)
+	return match.pattern, denied
+}
+
+func matchCommand(command string) (commandMatch, bool) {
 	stripped := stripFaramirCalls(command)
-	// Per command rather than per line. A pattern matched against the whole
-	// string cannot tell one command from the next, so a reader in the first
-	// reached a path named in the second; quoting is what decides where one
-	// ends, and a pattern cannot read quoting.
-	//
-	// Each segment twice: as it was written, and with its paths in their
-	// shortest spelling. A rule carries one spelling of a path, so "/etc//x" and
-	// "/etc/y/../x" reached a file the rule names and matched nothing.
-	// Normalising in addition rather than instead, because cleaning only ever
-	// shortens a word: anything the original matched, it still matches.
-	//
-	// Patterns outer, so the rule reported is the first one the file carries
-	// that matches anywhere, as it was when the line was matched whole.
-	segments := denyrules.Segments(stripped)
-	spellings := make([]string, 0, len(segments)*2)
-	for _, segment := range segments {
-		spellings = append(spellings, segment)
-		if cleaned := denyrules.NormalizePaths(segment); cleaned != segment {
-			spellings = append(spellings, cleaned)
-		}
+	parts := denyrules.Segments(stripped)
+	segments := make([]segmentSpellings, len(parts))
+	for i, part := range parts {
+		segments[i] = segmentSpellings{original: part, cleaned: denyrules.NormalizePaths(part)}
 	}
+
+	// First matching rule wins across all segments. Parse shell grammar
+	// only if a declared command rule is reached.
 	var commands *denyrules.Commands
 	for _, p := range loadPatterns() {
+		var match commandMatch
 		if commandRule(p.source) {
 			if commands == nil {
 				commands = denyrules.ShellCommands(stripped)
 			}
-			if _, hit := commands.Match(p.re); hit != "" {
-				return p.source, true
-			}
+			match.segment, match.text = commands.Match(p.re)
+		} else {
+			match = p.matchSegments(segments)
+		}
+		if match.segment == "" {
 			continue
 		}
-		for _, spelling := range spellings {
-			if !p.re.MatchString(spelling) {
-				continue
-			}
-			// Asked again without the wrapper invocation. A rule that matched
-			// only because the guard's own output named it has found nothing:
-			// see withoutWrapper. One that still matches found something else.
-			if !p.re.MatchString(withoutWrapper(spelling)) {
-				continue
-			}
-			return p.source, true
+		match.pattern = p.source
+		if len(segments) < 2 {
+			match.segment = ""
 		}
+		return match, true
 	}
-	return "", false
+	return commandMatch{}, false
 }
 
 func commandRule(pattern string) bool {
 	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindCommand))
 }
 
-// matchingSegment returns the one command in a line that the reported pattern
-// matched. A hook answers for the whole tool call, so a single refused segment
-// refuses the batch, and a message naming only the pattern leaves the agent to
-// work out which part of a compound line was at fault. Naming the wrong part is
-// what an agent then does: it rewrites the innocent half, is refused again, and
-// reports the rule as a false positive against a command the rule never saw.
-//
-// Empty for a line holding one command, where the pattern is already the whole
-// answer, and empty when no segment matches alone: a pattern can match a
-// spelling that normalisation produced rather than anything that was written,
-// and a message quoting a command the agent did not type is worse than none.
-func matchingSegment(command, pattern string) string {
-	segments := denyrules.Segments(stripFaramirCalls(command))
-	if len(segments) < 2 {
-		return ""
-	}
-	for _, p := range loadPatterns() {
-		if p.source != pattern {
-			continue
-		}
-		if commandRule(pattern) {
-			call, _ := denyrules.ShellCommands(stripFaramirCalls(command)).Match(p.re)
-			return call
-		}
-		for _, segment := range segments {
-			// The same readings decide asked, and the same exemption: without it
-			// this names the wrapper invocation decide deliberately let through,
-			// which is the "wrong part of the line" failure it exists to avoid.
-			for _, spelling := range []string{segment, denyrules.NormalizePaths(segment)} {
-				if p.re.MatchString(spelling) && p.re.MatchString(withoutWrapper(spelling)) {
-					return segment
-				}
+// Report the first refused segment, even when only its normalized path
+// matched. Quote matched text only from a spelling the caller supplied.
+func (p compiled) matchSegments(segments []segmentSpellings) commandMatch {
+	var match commandMatch
+	for _, segment := range segments {
+		if text, ok := p.find(segment.original); ok {
+			if match.segment == "" {
+				match.segment = segment.original
+			}
+			if text != "" {
+				match.text = text
+				return match
+			}
+		} else if match.segment == "" && segment.cleaned != segment.original {
+			if _, ok := p.find(segment.cleaned); ok {
+				match.segment = segment.original
 			}
 		}
-		break
 	}
-	return ""
+	return match
+}
+
+// The guard's own wrapper invocation must not cause a refusal.
+func (p compiled) find(line string) (string, bool) {
+	loc := p.re.FindStringIndex(line)
+	if loc == nil {
+		return "", false
+	}
+	if unwrapped := withoutWrapper(line); unwrapped != line && !p.re.MatchString(unwrapped) {
+		return "", false
+	}
+	return line[loc[0]:loc[1]], true
 }
 
 // Run is the `faramir guard` subcommand.
@@ -244,8 +235,8 @@ func Run(args []string) int {
 		return emit(activeHost.deny(noCommandString))
 	}
 
-	if pattern, denied := decide(command); denied {
-		return emit(activeHost.deny(deniedCommand(command, pattern)))
+	if match, denied := matchCommand(command); denied {
+		return emit(activeHost.deny(match.denial()))
 	}
 
 	// The same question the patch branch above asks, of a command that runs the

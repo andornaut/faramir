@@ -10,11 +10,11 @@ import (
 // chains a read is denied for the read, so that is the command to change.
 func TestTheQuotedSegmentIsNotTheExemptedWrapper(t *testing.T) {
 	command := "source " + wrapScript() + " 'ls' && head -1 /etc/faramir/age.key"
-	pattern, denied := decide(command)
+	match, denied := matchCommand(command)
 	if !denied {
 		t.Fatal("a line reaching the age key is allowed")
 	}
-	got := matchingSegment(command, pattern)
+	got := match.segment
 	if strings.Contains(got, wrapScript()) {
 		t.Errorf("the refusal quotes the wrapper invocation, which it allowed: %q", got)
 	}

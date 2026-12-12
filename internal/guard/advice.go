@@ -162,61 +162,19 @@ func adviceFor(pattern string) string {
 	return refusalFor(pattern).command()
 }
 
-// deniedCommand is the whole refusal of a shell command: the kind's message,
-// then the command in a compound line the rule matched, then what it matched.
-// A hook answers for the whole tool call, so naming the segment is what tells
-// the agent which part of the line to change.
-func deniedCommand(command, pattern string) string {
-	said := adviceFor(pattern)
-	if segment := matchingSegment(command, pattern); segment != "" {
-		said += "\n  whole call refused for: " + shortSegment(segment)
+func (m commandMatch) denial() string {
+	said := adviceFor(m.pattern)
+	if m.segment != "" {
+		said += "\n  whole call refused for: " + shortSegment(m.segment)
 	}
-	return said + "\n  matched: " + matchedNote(command, pattern)
+	return said + "\n  matched: " + m.matchedNote()
 }
 
-// matchedNote is what the refusal says about the rule that answered: the text
-// of the command the rule matched, and the head of the rule itself where that
-// text cannot be recovered.
-//
-// The text rather than the rule. Subjects are packed into one alternation per
-// kind, so the head of a rule is the same handful of characters whatever entry
-// fired, and a refusal that printed it told a reader nothing about which of a
-// few hundred paths it had named. What was matched is what a reader has to see
-// to know what to stop naming.
-func matchedNote(command, pattern string) string {
-	if matched := matchedText(command, pattern); matched != "" {
-		return shortSegment(matched)
+func (m commandMatch) matchedNote() string {
+	if m.text != "" {
+		return shortSegment(m.text)
 	}
-	return "deny pattern " + shortPattern(pattern)
-}
-
-// matchedText is the part of the command the reported rule matched, empty
-// where the rule matched a spelling normalisation produced rather than
-// anything that was written.
-//
-// The segment as it was typed, and only that. decide asks about the normalised
-// spelling as well, so a rule can answer a word nobody wrote: quoting that back
-// tells the agent to stop naming something it never named, which is the failure
-// matchingSegment exists to avoid on the other half of the same message.
-func matchedText(command, pattern string) string {
-	for _, p := range loadPatterns() {
-		if p.source != pattern {
-			continue
-		}
-		if commandRule(pattern) {
-			_, hit := denyrules.ShellCommands(stripFaramirCalls(command)).Match(p.re)
-			return hit
-		}
-		for _, segment := range denyrules.Segments(stripFaramirCalls(command)) {
-			if !p.re.MatchString(segment) || !p.re.MatchString(withoutWrapper(segment)) {
-				continue
-			}
-			if found := p.re.FindString(segment); found != "" {
-				return found
-			}
-		}
-	}
-	return ""
+	return "deny pattern " + shortPattern(m.pattern)
 }
 
 // shortPattern is a rendered rule as much of it as identifies which one it was.
