@@ -122,7 +122,7 @@ func TestLogRotationIsReportedWithoutRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found := findings(Diagnose(Options{ConfigDir: configDir}), "log rotation")
+	found := findings(Diagnose(Options{ConfigFile: filepath.Join(configDir, "config.toml")}), "log rotation")
 	if len(found) == 0 {
 		t.Fatal("no log rotation finding in a run without root")
 	}

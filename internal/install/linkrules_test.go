@@ -136,7 +136,7 @@ func TestAConfigThatWouldNotLoadIsNotWritten(t *testing.T) {
 			if err := os.WriteFile(existing, []byte("# the install that was here\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			opts.ConfigDir, opts.AgentUser = dir, "operator"
+			opts.ConfigFile, opts.AgentUser = config.FileIn(dir), "operator"
 			opts.applyDefaults()
 			layout, err := opts.layout()
 			if err != nil {

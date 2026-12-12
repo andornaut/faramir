@@ -6,7 +6,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/enrol"
 )
 
@@ -29,14 +28,14 @@ func newShareCmd() *cobra.Command {
 			if group == "" {
 				return usagef("name --group NAME")
 			}
-			dir, err := resolveConfigDir(socketDefault())
+			file, err := resolveConfigFile(socketDefault())
 			if err != nil {
 				reportErr("share", err)
 				return codeErr(1)
 			}
 			opts := enrol.Options{
-				Dir: args[0], AgentUser: operatorFromConfig(config.FileIn(dir)),
-				ConfigDir: dir, ClientGroup: group, DryRun: dryRun,
+				Dir: args[0], AgentUser: operatorFromConfig(file),
+				ConfigFile: file, ClientGroup: group, DryRun: dryRun,
 			}
 			if !asJSON {
 				opts.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }

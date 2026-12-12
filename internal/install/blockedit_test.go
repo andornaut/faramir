@@ -38,7 +38,7 @@ func TestAddRefusedRefusesBeforeItChangesAnything(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, _, err = AddBlockedPaths(Options{ConfigDir: dir}, []config.BlockedPath{{Path: tc.path}})
+			_, _, err = AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: tc.path}})
 			if err == nil {
 				t.Fatalf("added %q, want a refusal naming %q", tc.path, tc.wantErr)
 			}
@@ -61,7 +61,7 @@ func TestAddRefusedRefusesBeforeItChangesAnything(t *testing.T) {
 // which of several entries was rejected.
 func TestAddRefusedNamesThePathItRefused(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "")
-	_, _, err := AddBlockedPaths(Options{ConfigDir: dir}, []config.BlockedPath{{Path: "relative/path"}})
+	_, _, err := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: "relative/path"}})
 	if err == nil {
 		t.Fatal("a relative path was accepted")
 	}
@@ -102,7 +102,7 @@ func TestRemoveRefusedOnAPathTheInstallDoesNotRefuse(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
 	before := readConfigFile(t, dir)
 
-	_, removed, err := RemoveBlockedPaths(Options{ConfigDir: dir}, []config.BlockedPath{{Path: "/etc/other.key"}})
+	_, removed, err := RemoveBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: "/etc/other.key"}})
 	if err != nil && strings.Contains(err.Error(), "refuses no path") {
 		t.Fatalf("removing a path that is not refused was an error: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestRefusedPathsReadsWhatTheConfigDeclares(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n\n"+
 		"[[secret.block]]\npath = \"/home/op/.ssh\"\n")
 
-	got, err := BlockedPaths(dir)
+	got, err := BlockedPaths(config.FileIn(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestRefusedPathsReadsWhatTheConfigDeclares(t *testing.T) {
 		t.Fatalf("BlockedPaths = %+v", got)
 	}
 
-	empty, err := BlockedPaths(layouttest.BlockConfigDir(t, ""))
+	empty, err := BlockedPaths(config.FileIn(layouttest.BlockConfigDir(t, "")))
 	if err != nil {
 		t.Fatalf("an install that refuses nothing reported an error: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestRefusedPathsReadsWhatTheConfigDeclares(t *testing.T) {
 // one, so a run that did not read them back would drop every rule they render.
 func TestARerunKeepsTheRefusedPaths(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 
 	if _, err := opts.adoptInstalled(); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestARerunKeepsTheRefusedPaths(t *testing.T) {
 // put it back.
 func TestRemovingTheLastBlockedPathIsNotMistakenForSilence(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
-	opts := Options{ConfigDir: dir, blocked: nil, blockedSet: true}
+	opts := Options{ConfigFile: config.FileIn(dir), blocked: nil, blockedSet: true}
 
 	if _, err := opts.adoptInstalled(); err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestChangingOneKindOfEntryKeepsTheOther(t *testing.T) {
 	t.Run("block add keeps the links", func(t *testing.T) {
 		dir := layouttest.BlockConfigDir(t, both)
 		opts := Options{
-			ConfigDir: dir,
+			ConfigFile: config.FileIn(dir),
 			blocked: append(configtest.RefusedAt("/etc/luks/volume.key"),
 				config.BlockedPath{Path: "/etc/other.key"}),
 			blockedSet: true,
@@ -199,7 +199,7 @@ func TestChangingOneKindOfEntryKeepsTheOther(t *testing.T) {
 	t.Run("link add keeps the blocked paths", func(t *testing.T) {
 		dir := layouttest.BlockConfigDir(t, both)
 		opts := Options{
-			ConfigDir: dir,
+			ConfigFile: config.FileIn(dir),
 			links: []config.Link{
 				{Ref: "gh/token", Path: "/home/op/.config/gh/hosts.yml", Type: "yaml", Key: "token"},
 				{Ref: "npm/token", Path: "/home/op/.npmrc", Type: "ini", Key: "_authToken"},
@@ -237,7 +237,7 @@ func TestABatchCarryingOneBadEntryWritesNoneOfIt(t *testing.T) {
 			dir := layouttest.BlockConfigDir(t, "")
 			before := readConfigFile(t, dir)
 
-			_, added, err := AddBlockedPaths(Options{ConfigDir: dir},
+			_, added, err := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)},
 				[]config.BlockedPath{good, tc.bad})
 			if err == nil {
 				t.Fatal("the batch was accepted")
@@ -363,7 +363,7 @@ func TestAddRefusedWillNotBlockAnEnrolledTree(t *testing.T) {
 		{"the home above it", home, "holds the enrolled tree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, err := AddBlockedPaths(Options{ConfigDir: dir}, []config.BlockedPath{{Path: tc.path}})
+			_, _, err := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: tc.path}})
 			if err == nil {
 				t.Fatalf("blocked %q", tc.path)
 			}

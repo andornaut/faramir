@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -83,7 +84,7 @@ func TestTheShippedCodexHooksHashToWhatIsRecorded(t *testing.T) {
 		{target.AccountFiles[0], accountHookHash},
 		{target.Files[0], treeHookHash},
 	} {
-		body, err := agentcfg.AssetFor(target, tc.file, t.TempDir())
+		body, err := agentcfg.AssetFor(target, tc.file, config.FileIn(t.TempDir()))
 		if err != nil {
 			t.Fatal(err)
 		}

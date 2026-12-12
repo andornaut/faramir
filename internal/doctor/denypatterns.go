@@ -42,9 +42,9 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 		return
 	}
 	// Interpolated quoted, so the comparison is against that form.
-	if !strings.Contains(string(body), regexp.QuoteMeta(opts.ConfigDir)) {
+	if !strings.Contains(string(body), regexp.QuoteMeta(opts.configDir())) {
 		report.addf(steps.LabelDenyPatterns, StatusFailed, "%s does not name %s; "+
-			"run `sudo faramir init`", path, opts.ConfigDir)
+			"run `sudo faramir init`", path, opts.configDir())
 		return
 	}
 	// Every declared command, which nothing else asks about. The blocked paths
@@ -54,7 +54,7 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 	//
 	// The rendered rule rather than the words, which is what the file carries.
 	var missing []string
-	for _, entry := range agentcfg.ConfiguredBlocked(opts.ConfigDir) {
+	for _, entry := range agentcfg.ConfiguredBlocked(opts.configFile()) {
 		if entry.Command == "" {
 			continue
 		}
@@ -77,7 +77,7 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 	// reported as drift. A rule the host is missing refuses less than this
 	// install asks for and fails; one it has spare refuses more, which is untidy
 	// rather than unguarded, and warns.
-	want := ruleLines(renderedDenyPatterns(opts.ConfigDir))
+	want := ruleLines(renderedDenyPatterns(opts.configFile()))
 	if len(want) == 0 {
 		report.addf(steps.LabelDenyPatterns, StatusOK, "%s names every declared "+
 			"command (full render not compared)", path)
@@ -113,8 +113,8 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 // be rendered. Empty rather than an error: the checks above have already said
 // whether the file is there, and a re-render that fails is this command's
 // problem rather than the host's.
-func renderedDenyPatterns(configDir string) string {
-	body, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(configDir))
+func renderedDenyPatterns(configFile string) string {
+	body, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(configFile))
 	if err != nil {
 		return ""
 	}

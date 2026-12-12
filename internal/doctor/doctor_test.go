@@ -47,7 +47,7 @@ func TestDiagnoseSopsConfig(t *testing.T) {
 			}
 
 			var report Report
-			diagnoseSopsConfig(&report, Options{ConfigDir: dir, KeeperUser: "faramir-keeper"})
+			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
 
 			finding := onlyFinding(t, report, "sops config")
 			if finding.Status != tc.want {
@@ -173,7 +173,7 @@ func TestDiagnoseSopsRecipients(t *testing.T) {
 			}
 
 			var report Report
-			diagnoseSopsConfig(&report, Options{ConfigDir: dir, KeeperUser: "faramir-keeper"})
+			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
 
 			finding := onlyFinding(t, report, "sops config")
 			if finding.Status != tc.want {
@@ -931,7 +931,7 @@ func TestDoctorRefusesAnAccountThatIsNotThere(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	report := Diagnose(Options{ConfigDir: dir, AgentUser: "nosuchuser-uxqz"})
+	report := Diagnose(Options{ConfigFile: filepath.Join(dir, "config.toml"), AgentUser: "nosuchuser-uxqz"})
 	if !report.Failed {
 		t.Fatal("an account that is not there did not fail the report")
 	}
@@ -951,7 +951,7 @@ func TestDoctorRefusesAnAccountThatIsNotThere(t *testing.T) {
 	}
 	// Naming none is not the same thing: those checks are skipped and the rest
 	// of the examination is made.
-	if quiet := Diagnose(Options{ConfigDir: dir}); len(quiet.Findings) < 2 {
+	if quiet := Diagnose(Options{ConfigFile: filepath.Join(dir, "config.toml")}); len(quiet.Findings) < 2 {
 		t.Errorf("naming no account stopped the examination: %v", quiet.Findings)
 	}
 }

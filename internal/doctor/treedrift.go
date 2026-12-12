@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostfs"
 )
 
@@ -30,7 +31,7 @@ import (
 // checkout that moved, a branch that never carried these files and a hand edit
 // all read the same way from here.
 func diagnoseTreeConfig(report *Report, opts Options) {
-	trees, err := agentcfg.ReadEnrolledWhy(opts.ConfigDir)
+	trees, err := agentcfg.ReadEnrolledWhy(opts.configDir())
 	// A record that could not be read is not one naming nothing: reporting it
 	// as an empty enrolment tells an operator with a host of enrolled trees
 	// that they have none.
@@ -87,13 +88,13 @@ func diagnoseTreeConfig(report *Report, opts Options) {
 			}
 			for _, file := range target.Files {
 				path := filepath.Join(tree.Dir, file.Path)
-				switch carries, err := carriesWhatWeWrite(target, file, path, opts.ConfigDir); {
+				switch carries, err := carriesWhatWeWrite(target, file, path, opts.configFile()); {
 				case err != nil:
 					unread = append(unread, path)
 				case !carries:
 					drifted = append(drifted, path)
 				}
-				if found := staleTreeRules(target, file, path, opts.ConfigDir); len(found) > 0 {
+				if found := staleTreeRules(target, file, path, opts.configFile()); len(found) > 0 {
 					stale = append(stale, fmt.Sprintf("in %s: %s", path,
 						strings.Join(found, ", ")))
 				}
@@ -172,15 +173,15 @@ func diagnoseTreeConfig(report *Report, opts Options) {
 //
 // A file that cannot be read or parsed is not reported here: it is absent, which
 // carriesWhatWeWrite calls drift, or unreadable, which it returns as an error.
-func staleTreeRules(target *agentcfg.Target, file agentcfg.File, path, configDir string) []string {
+func staleTreeRules(target *agentcfg.Target, file agentcfg.File, path, configFile string) []string {
 	if !file.Merge {
 		return nil
 	}
-	ours, err := agentcfg.AssetFor(target, file, configDir)
+	ours, err := agentcfg.AssetFor(target, file, configFile)
 	if err != nil {
 		return nil
 	}
-	found, err := agentcfg.StaleRules(path, ours, configDir)
+	found, err := agentcfg.StaleRules(path, ours, filepath.Dir(config.FileOrDefault(configFile)))
 	if err != nil {
 		return nil
 	}
@@ -191,7 +192,7 @@ func staleTreeRules(target *agentcfg.Target, file agentcfg.File, path, configDir
 // enrolment puts in it. A merged file is asked the question a merge answers:
 // if merging faramir's keys changes nothing, what is there already has them. A
 // file that is faramir's own is compared as bytes.
-func carriesWhatWeWrite(target *agentcfg.Target, file agentcfg.File, path, configDir string) (bool, error) {
+func carriesWhatWeWrite(target *agentcfg.Target, file agentcfg.File, path, configFile string) (bool, error) {
 	onDisk, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -199,7 +200,7 @@ func carriesWhatWeWrite(target *agentcfg.Target, file agentcfg.File, path, confi
 		}
 		return false, err
 	}
-	ours, err := agentcfg.AssetFor(target, file, configDir)
+	ours, err := agentcfg.AssetFor(target, file, configFile)
 	if err != nil {
 		return false, err
 	}
@@ -209,7 +210,7 @@ func carriesWhatWeWrite(target *agentcfg.Target, file agentcfg.File, path, confi
 	// The same record the write uses: a rule this run would take out is a
 	// difference between the file and what a render produces, which is what
 	// drift means.
-	merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(configDir)[path])
+	merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path])
 	if err != nil {
 		return false, err
 	}
@@ -237,7 +238,7 @@ func sameDocument(a, b []byte) bool {
 // brokered command from renaming one aside. Both are the precondition for the
 // substitution the tree check above catches only after the fact.
 func diagnoseTreeModes(report *Report, opts Options) {
-	trees, err := agentcfg.ReadEnrolledWhy(opts.ConfigDir)
+	trees, err := agentcfg.ReadEnrolledWhy(opts.configDir())
 	// The record's own state is tree config's finding, reported once.
 	if err != nil || len(trees) == 0 {
 		return
@@ -363,7 +364,7 @@ func reportEditableFiles(report *Report, home string, uid int, opts Options) {
 		targets = nil
 	}
 	refused := agentcfg.RefuseUnwritable(fs, home, uid, "", agentcfg.HomeEditedPaths(targets))
-	for _, tree := range agentcfg.ReadEnrolled(opts.ConfigDir) {
+	for _, tree := range agentcfg.ReadEnrolled(opts.configDir()) {
 		if !hostfs.Exists(tree.Dir) {
 			continue
 		}

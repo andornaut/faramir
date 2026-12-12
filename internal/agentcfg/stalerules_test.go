@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/layouttest"
 )
 
@@ -84,14 +85,14 @@ func TestAFreshlyWrittenFileHasNoStaleRules(t *testing.T) {
 func TestTheReRenderKnowsTheAgentsAccount(t *testing.T) {
 	const agent = "someoperator"
 	dir := layouttest.ConfigDir(t, "[server]\nagent_user = \""+agent+"\"\n")
-	if got := RuleLayout(dir).AgentUser; got != agent {
+	if got := RuleLayout(config.FileIn(dir)).AgentUser; got != agent {
 		t.Errorf("RuleLayout carries AgentUser %q, want %q: doctor would re-render "+
 			"without the home spellings and call the installed file drifted", got, agent)
 	}
 	// And a config that names none leaves it empty rather than guessing, which
 	// is what agentHome skips.
 	bare := layouttest.ConfigDir(t, "[command]\ntimeout_sec = 600\n")
-	if got := RuleLayout(bare).AgentUser; got != "" {
+	if got := RuleLayout(config.FileIn(bare)).AgentUser; got != "" {
 		t.Errorf("RuleLayout invented an agent user %q from a config naming none", got)
 	}
 }

@@ -195,7 +195,7 @@ func TestLayoutRefusesAnOperatorThatIsAServiceAccount(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.opts.DryRun = true
-			tc.opts.ConfigDir = installDir(t)
+			tc.opts.ConfigFile = config.FileIn(installDir(t))
 			tc.opts.applyDefaults()
 			_, err := tc.opts.layout()
 
@@ -216,10 +216,10 @@ func TestLayoutRefusesAnOperatorThatIsAServiceAccount(t *testing.T) {
 // run, not from the binary.
 func TestLayoutAllowsADefaultNameWhenTheDaemonMoved(t *testing.T) {
 	opts := Options{
-		AgentUser: hostlayout.DefaultExecUser,
-		ExecUser:  "faramir-runner",
-		ConfigDir: t.TempDir(),
-		DryRun:    true,
+		AgentUser:  hostlayout.DefaultExecUser,
+		ExecUser:   "faramir-runner",
+		ConfigFile: config.FileIn(t.TempDir()),
+		DryRun:     true,
 	}
 	opts.applyDefaults()
 
@@ -262,11 +262,11 @@ func TestPreflightBoundsCommandConcurrency(t *testing.T) {
 			opts := Options{
 				AgentUser:          agent,
 				DryRun:             true,
-				ConfigDir:          filepath.Join(t.TempDir(), "faramir"),
+				ConfigFile:         config.FileIn(filepath.Join(t.TempDir(), "faramir")),
 				CommandConcurrency: tc.asked,
 			}
 			opts.applyDefaults()
-			run := &runner{opts: opts, layout: hostlayout.Layout{ConfigDir: opts.ConfigDir}}
+			run := &runner{opts: opts, layout: hostlayout.Layout{ConfigDir: filepath.Dir(opts.ConfigFile)}}
 
 			err := run.preflight()
 
@@ -366,7 +366,7 @@ func TestAConfigDirUnderATemporaryHierarchyIsRefused(t *testing.T) {
 	} {
 		opts := Options{
 			AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
-			BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigDir: dir,
+			BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigFile: config.FileIn(dir),
 		}
 		opts.applyDefaults()
 
@@ -386,7 +386,7 @@ func TestAConfigDirUnderATemporaryHierarchyIsRefused(t *testing.T) {
 	for _, dir := range []string{"/tmpfiles", "/var/tmpdata", "/opt/tmp"} {
 		opts := Options{
 			AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
-			BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigDir: dir,
+			BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigFile: config.FileIn(dir),
 		}
 		opts.applyDefaults()
 		if _, err := opts.layout(); err != nil {

@@ -83,8 +83,8 @@ func runBroker(f brokerFlags) int {
 	// systemd passes an absolute path; a dev run pointed at a relative
 	// FARAMIR_CONFIG is the case this skips.
 	var ownDirs []string
-	if configDir := filepath.Dir(cfg.Path); filepath.IsAbs(configDir) {
-		ownDirs = agentcfg.InstalledDirs(configDir)
+	if filepath.IsAbs(cfg.Path) {
+		ownDirs = agentcfg.InstalledDirs(cfg.Path)
 	}
 	s := broker.New(ownDirs, cfg)
 	s.Store.Reload()

@@ -67,7 +67,7 @@ func (p *project) agentConfig() error {
 		// Against the target's own data: the installed binary, which agent it
 		// speaks to, and where it is written.
 		asTarget := func(file agentcfg.File) ([]byte, error) {
-			return agentcfg.AssetFor(target, file, p.opts.ConfigDir)
+			return agentcfg.AssetFor(target, file, p.opts.configFile())
 		}
 		// Shared and setgid, as the walk leaves every other directory in the tree.
 		// 0700 would make a directory created here the one place in an enrolled

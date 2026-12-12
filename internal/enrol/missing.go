@@ -12,7 +12,6 @@ import (
 
 	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/hostfs"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/steps"
 )
 
@@ -61,9 +60,7 @@ var afterMissingScan = func() {}
 
 func forgetMissingRecords(opts UnenrolOptions, report UnenrolReport) (UnenrolReport, error) {
 	report.RecordOnly = true
-	if opts.ConfigDir == "" {
-		opts.ConfigDir = hostlayout.DefaultConfigDir
-	}
+	opts.ConfigDir, opts.ConfigFile = enrolConfigPaths(opts.ConfigDir, opts.ConfigFile)
 	if err := refuseUnenrolAgent(opts.AgentUser); err != nil {
 		return report, err
 	}
@@ -152,5 +149,6 @@ func refuseMissingScope(opts UnenrolOptions, dir string) error {
 	if err := RefuseOversharing(dir, opts.AgentUser); err != nil {
 		return err
 	}
-	return RefuseInstallDirs(dir, opts.ConfigDir)
+	_, file := enrolConfigPaths(opts.ConfigDir, opts.ConfigFile)
+	return RefuseInstallDirs(dir, file)
 }

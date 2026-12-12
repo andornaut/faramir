@@ -72,7 +72,7 @@ type configEdit struct {
 // openConfigEdit reads the config an entry edit rewrites and remembers it as it
 // stands, so the run can tell whether anything else changed it meanwhile.
 func openConfigEdit(opts *Options) (*configEdit, error) {
-	edit := &configEdit{file: config.FileIn(configDirOr(opts.ConfigDir))}
+	edit := &configEdit{file: config.FileOrDefault(opts.ConfigFile)}
 	opts.configRead = true
 	body, err := os.ReadFile(edit.file)
 	if errors.Is(err, os.ErrNotExist) {
@@ -149,7 +149,7 @@ func AddBlockedPaths(opts Options, refused []config.BlockedPath) (Report, []bool
 			return Report{}, nil, err
 		}
 	}
-	configDir := configDirOr(opts.ConfigDir)
+	configDir := filepath.Dir(config.FileOrDefault(opts.ConfigFile))
 	if err := refuseEnrolledTrees(configDir, blockedPathsOf(refused)); err != nil {
 		return Report{}, nil, err
 	}
@@ -524,7 +524,6 @@ func RemoveBlockedPaths(opts Options, refused []config.BlockedPath) (Report, []c
 	if len(refused) == 0 {
 		return Report{}, nil, errors.New("name a path or a command to stop refusing")
 	}
-	configDir := configDirOr(opts.ConfigDir)
 	edit, err := openConfigEdit(&opts)
 	if err != nil {
 		return Report{}, nil, err
@@ -536,7 +535,7 @@ func RemoveBlockedPaths(opts Options, refused []config.BlockedPath) (Report, []c
 		// install that declared the same rule as well may take its own entry back,
 		// and what it is left with is the layout's, which the warning below says.
 		if removed[i].Blocks() == "" {
-			if err := builtInRuleError(configDir, asked); err != nil {
+			if err := builtInRuleError(edit.file, asked); err != nil {
 				return Report{}, nil, err
 			}
 		}
@@ -558,7 +557,7 @@ func RemoveBlockedPaths(opts Options, refused []config.BlockedPath) (Report, []c
 			if entry.Blocks() == "" {
 				continue
 			}
-			if dir, ok := agentcfg.InstalledDirCovering(configDir, entry.Path); ok {
+			if dir, ok := agentcfg.InstalledDirCovering(edit.file, entry.Path); ok {
 				report.Warnings = append(report.Warnings, fmt.Sprintf(
 					"%s is still blocked by the install directory %s",
 					config.Shown(entry.Blocks()), dir))
@@ -732,8 +731,8 @@ func derivedRemovalWarnings(report *Report, cascaded, retained []config.BlockedP
 // A config that does not load leaves this to the write, where the error names
 // the config rather than the rule. One that is absent is a host declaring none,
 // which is a different thing and gets the built-in answer.
-func BuiltInRuleError(configDir string, refused config.BlockedPath) error {
-	declared, err := BlockedPaths(configDir)
+func BuiltInRuleError(configFile string, refused config.BlockedPath) error {
+	declared, err := BlockedPaths(configFile)
 	if err != nil {
 		// Deliberately not this function's error to report: the write is about to
 		// fail on the same config and say so naming the file, which is the fault
@@ -747,7 +746,7 @@ func BuiltInRuleError(configDir string, refused config.BlockedPath) error {
 			return nil
 		}
 	}
-	return builtInRuleError(configDir, refused)
+	return builtInRuleError(configFile, refused)
 }
 
 // builtInRuleError is the rule half of the question, with no config in it.
@@ -755,8 +754,8 @@ func BuiltInRuleError(configDir string, refused config.BlockedPath) error {
 // The question is about the rule rather than the entry: "stop refusing
 // ~/.ssh/id_rsa" is answered by what renders that rule, which may be a
 // directory this install occupies rather than anything the config declares.
-func builtInRuleError(configDir string, refused config.BlockedPath) error {
-	dir, ok := agentcfg.InstalledDirCovering(configDir, refused.Path)
+func builtInRuleError(configFile string, refused config.BlockedPath) error {
+	dir, ok := agentcfg.InstalledDirCovering(configFile, refused.Path)
 	if !ok {
 		return nil
 	}
@@ -765,8 +764,8 @@ func builtInRuleError(configDir string, refused config.BlockedPath) error {
 }
 
 // BlockedPaths is what the install declares, for `faramir block ls`.
-func BlockedPaths(configDir string) ([]config.BlockedPath, error) {
-	return config.BaseBlocked(config.FileIn(configDirOr(configDir)))
+func BlockedPaths(configFile string) ([]config.BlockedPath, error) {
+	return config.BaseBlocked(config.FileOrDefault(configFile))
 }
 
 // blockedPathsOf is the path each entry names, skipping the command entries,

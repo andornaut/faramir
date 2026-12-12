@@ -148,7 +148,15 @@ func DefaultCommand() CommandConfig {
 // ConfigFileName is the base config's name inside the config directory.
 const ConfigFileName = "config.toml"
 
-// FileIn is the base config inside the config directory dir.
+// FileOrDefault selects the installed file without consulting the environment.
+func FileOrDefault(path string) string {
+	if path == "" {
+		return DefaultConfigPath
+	}
+	return path
+}
+
+// FileIn names the default configuration in a directory.
 func FileIn(dir string) string { return filepath.Join(dir, ConfigFileName) }
 
 // DefaultMinLength is [secret] min_length when the file leaves it out.
@@ -212,9 +220,7 @@ func Load(path string) (*Config, error) {
 	if path == "" {
 		path = os.Getenv("FARAMIR_CONFIG")
 	}
-	if path == "" {
-		path = DefaultConfigPath
-	}
+	path = FileOrDefault(path)
 	raw, err := readTOML(path)
 	if err != nil {
 		return nil, err

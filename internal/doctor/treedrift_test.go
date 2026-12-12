@@ -21,7 +21,7 @@ func enrolTree(t *testing.T, configDir string, names ...string) string {
 	for _, name := range names {
 		target := agentcfg.Targets[name]
 		render := func(file agentcfg.File) ([]byte, error) {
-			return agentcfg.AssetFor(target, file, configDir)
+			return agentcfg.AssetFor(target, file, filepath.Join(configDir, "config.toml"))
 		}
 		if _, _, err := agentcfg.WriteFiles(
 			hostfs.FS{}, nil, tree, "", hostfs.Keep, hostfs.Keep, 0o2770|os.ModeSetgid, true, render, target.Files); err != nil {
@@ -79,7 +79,7 @@ func TestTreeConfigIsOKWhereTheEnrolmentSurvives(t *testing.T) {
 	enrolTree(t, configDir, "claude")
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusOK {
@@ -105,7 +105,7 @@ func TestTreeConfigReportsAFileThatNoLongerCarriesTheHook(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusWarn {
@@ -142,7 +142,7 @@ func TestTreeConfigAcceptsTheProjectsOwnKeysBesideOurs(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusOK {
@@ -160,7 +160,7 @@ func TestTreeConfigPassesOverATreeThatIsGone(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "tree config")
 	// Fatal, since the assertion below indexes it: a check that produced no
@@ -186,7 +186,7 @@ func TestEditableFilesReportsWhatAnInstallWouldRefuse(t *testing.T) {
 	}
 
 	var report Report
-	reportEditableFiles(&report, home, os.Getuid(), Options{ConfigDir: t.TempDir()})
+	reportEditableFiles(&report, home, os.Getuid(), Options{ConfigFile: filepath.Join(t.TempDir(), "config.toml")})
 
 	got := findings(report, "agent file ownership")
 	if len(got) != 1 || got[0].Status != StatusWarn {
@@ -218,7 +218,7 @@ func TestEditableFilesReportsATreesOwnInstructionsFile(t *testing.T) {
 	}
 
 	var report Report
-	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigDir: configDir})
+	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "agent file ownership")
 	if len(got) != 1 || got[0].Status != StatusWarn {
@@ -233,7 +233,7 @@ func TestEditableFilesReportsATreesOwnInstructionsFile(t *testing.T) {
 // answer and must not read as a warning.
 func TestEditableFilesIsOKWhereEveryFileIsTheOperatorsOwn(t *testing.T) {
 	var report Report
-	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigDir: t.TempDir()})
+	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigFile: filepath.Join(t.TempDir(), "config.toml")})
 
 	got := findings(report, "agent file ownership")
 	if len(got) != 1 || got[0].Status != StatusOK {
@@ -244,7 +244,7 @@ func TestEditableFilesIsOKWhereEveryFileIsTheOperatorsOwn(t *testing.T) {
 // An account with nothing of faramir's in its home has nothing to report.
 func TestEditableFilesIsOKWhereThereIsNothingToRefuse(t *testing.T) {
 	var report Report
-	diagnoseEditableFiles(&report, Options{ConfigDir: t.TempDir()})
+	diagnoseEditableFiles(&report, Options{ConfigFile: filepath.Join(t.TempDir(), "config.toml")})
 
 	got := findings(report, "agent file ownership")
 	if len(got) != 1 {
@@ -278,7 +278,7 @@ func TestEditableFilesAcceptsATreesLinkedClaudeFile(t *testing.T) {
 	}
 
 	var report Report
-	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigDir: configDir})
+	reportEditableFiles(&report, t.TempDir(), os.Getuid(), Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "agent file ownership")
 	if len(got) != 1 || got[0].Status != StatusOK {
@@ -297,7 +297,7 @@ func TestTreeConfigFailsOnARecordItCannotRead(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusFailed {
 		t.Fatalf("findings = %+v, want one failure", got)
@@ -317,7 +317,7 @@ func TestTreeConfigReportsAStrippedInstructionsFile(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusWarn {
 		t.Fatalf("findings = %+v, want one warning", got)
@@ -355,7 +355,7 @@ func TestTreeConfigAcceptsAnUnsortedButIntactFile(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusOK {
 		t.Errorf("findings = %+v, want one OK: form is not drift", got)
@@ -375,7 +375,7 @@ func TestTreeModesReportsWritableFilesAndUnstickyDirectories(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeModes(&report, Options{ConfigDir: configDir})
+	diagnoseTreeModes(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got := findings(report, "tree modes")
 	if len(got) != 1 || got[0].Status != StatusOK {
 		t.Fatalf("findings = %+v, want one OK on an intact tree", got)
@@ -385,7 +385,7 @@ func TestTreeModesReportsWritableFilesAndUnstickyDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	report = Report{}
-	diagnoseTreeModes(&report, Options{ConfigDir: configDir})
+	diagnoseTreeModes(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got = findings(report, "tree modes")
 	if len(got) != 1 || got[0].Status != StatusFailed {
 		t.Fatalf("findings = %+v, want a failure on a group-writable hook file", got)
@@ -401,7 +401,7 @@ func TestTreeModesReportsWritableFilesAndUnstickyDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	report = Report{}
-	diagnoseTreeModes(&report, Options{ConfigDir: configDir})
+	diagnoseTreeModes(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 	got = findings(report, "tree modes")
 	if len(got) != 1 || got[0].Status != StatusWarn {
 		t.Fatalf("findings = %+v, want a warning on a directory without sticky", got)
@@ -419,7 +419,7 @@ func TestWhatAnEnrolmentWritesIsWhatDoctorCompares(t *testing.T) {
 	}
 	target := agentcfg.Targets["claude"]
 	file := target.Files[0]
-	body, err := agentcfg.AssetFor(target, file, "/etc/faramir")
+	body, err := agentcfg.AssetFor(target, file, "/etc/faramir/config.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +434,7 @@ func TestWhatAnEnrolmentWritesIsWhatDoctorCompares(t *testing.T) {
 	if err := os.WriteFile(path, merged, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	carries, err := carriesWhatWeWrite(target, file, path, "/etc/faramir")
+	carries, err := carriesWhatWeWrite(target, file, path, "/etc/faramir/config.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -500,7 +500,7 @@ func TestTreeConfigReportsARuleFaramirNoLongerWrites(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigDir: configDir})
+	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
 
 	got := findings(report, "tree config")
 	if len(got) != 1 || got[0].Status != StatusWarn {
@@ -521,7 +521,7 @@ func treeAsset(t *testing.T, agent, path, configDir string) []byte {
 		if !strings.HasSuffix(path, file.Path) {
 			continue
 		}
-		body, err := agentcfg.AssetFor(target, file, configDir)
+		body, err := agentcfg.AssetFor(target, file, filepath.Join(configDir, "config.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

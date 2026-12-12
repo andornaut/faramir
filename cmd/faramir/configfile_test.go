@@ -87,23 +87,37 @@ func TestConfigDiscoveryDoesNotFallBackPastAnUnreadableDropIn(t *testing.T) {
 		!strings.Contains(err.Error(), bad) {
 		t.Errorf("configFileFrom = %q, %v; want the drop-in error", path, err)
 	}
-	if dir, err := initConfigDir("", socketDefault()); err == nil || dir != "" ||
+	if file, err := initConfigFile("", socketDefault()); err == nil || file != "" ||
 		!strings.Contains(err.Error(), bad) {
-		t.Errorf("initConfigDir = %q, %v; want the drop-in error rather than the default", dir, err)
+		t.Errorf("initConfigFile = %q, %v; want the drop-in error rather than the default", file, err)
+	}
+	if file, err := uninstallConfigFile(socketDefault()); err == nil || file != "" ||
+		!strings.Contains(err.Error(), bad) {
+		t.Errorf("uninstallConfigFile = %q, %v; want the drop-in error", file, err)
+	}
+}
+
+func TestUninstallCanResumeAfterUnitRemoval(t *testing.T) {
+	withUnit(t, "")
+	if err := os.Remove(brokerUnit); err != nil {
+		t.Fatal(err)
+	}
+	if file, err := uninstallConfigFile(socketDefault()); err != nil || file != "" {
+		t.Errorf("uninstallConfigFile = %q, %v; want default paths", file, err)
 	}
 }
 
 func TestConfigDiscoveryKeepsItsExplicitAndBrokerPrecedence(t *testing.T) {
 	withUnit(t, "[Service]\nEnvironment=\"FARAMIR_CONFIG=/unterminated\n")
 	const want = "/from/broker/config.toml"
-	if got, err := configFileFrom(brokerclient.Status{ConfigDir: filepath.Dir(want)}); err != nil || got != want {
+	if got, err := configFileFrom(brokerclient.Status{ConfigFile: want}); err != nil || got != want {
 		t.Errorf("configFileFrom = %q, %v; want the broker's answer", got, err)
 	}
 	t.Setenv("FARAMIR_CONFIG", want)
 	if got, err := findConfigFile(brokerclient.Status{}); err != nil || got != want {
 		t.Errorf("findConfigFile = %q, %v; want the explicit environment", got, err)
 	}
-	if got, err := initConfigDir("/explicit", socketDefault()); err != nil || got != "/explicit" {
-		t.Errorf("initConfigDir = %q, %v; want the explicit flag", got, err)
+	if got, err := initConfigFile("/explicit", socketDefault()); err != nil || got != "/explicit/config.toml" {
+		t.Errorf("initConfigFile = %q, %v; want the explicit flag", got, err)
 	}
 }

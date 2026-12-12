@@ -103,7 +103,7 @@ func TestALinkedPathIsNotReportedAsStaleDrift(t *testing.T) {
 	}`)
 
 	var report Report
-	reportRuleDrift(&report, home, dir)
+	reportRuleDrift(&report, home, filepath.Join(dir, "config.toml"))
 
 	finding := findingFor(t, report, "agent rule drift")
 	if strings.Contains(finding.Detail, "/home/operator/.aws/credentials") {

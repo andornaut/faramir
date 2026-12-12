@@ -99,7 +99,7 @@ func TestASpellingStaysWhileAnotherEntryStillNamesTheTarget(t *testing.T) {
 		"derived_from = \""+target+"\"\n")
 	other := config.Link{Ref: "npm/other", Path: target, Type: "text"}
 
-	opts, cascaded, retained := withoutLinkDerivation(Options{ConfigDir: dir, links: []config.Link{other}},
+	opts, cascaded, retained := withoutLinkDerivation(Options{ConfigFile: config.FileIn(dir), links: []config.Link{other}},
 		installedBlocked(t, dir), config.Link{Ref: "npm/token", Path: target, Type: "text"})
 
 	if len(cascaded) != 0 {
@@ -121,7 +121,7 @@ func TestASpellingStaysWhileABlockEntryNamesTheTarget(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \""+target+"\"\n\n"+
 		"[[secret.block]]\npath = \""+typed+"\"\nderived_from = \""+target+"\"\n")
 
-	_, cascaded, retained := withoutLinkDerivation(Options{ConfigDir: dir},
+	_, cascaded, retained := withoutLinkDerivation(Options{ConfigFile: config.FileIn(dir)},
 		installedBlocked(t, dir), config.Link{Ref: "npm/token", Path: target, Type: "text"})
 
 	if len(cascaded) != 0 || len(retained) != 1 {

@@ -60,7 +60,7 @@ type UninstallReport struct {
 // Uninstall removes the broker and reports what it left behind: the accounts,
 // the config, the secrets directory and the audit log. Deleting the age key
 // would make every managed sops file unreadable, retroactively.
-func Uninstall(configDir string) (UninstallReport, error) {
+func Uninstall(configFile string) (UninstallReport, error) {
 	return uninstall(uninstallOps{
 		remove: os.Remove, removeAll: os.RemoveAll,
 		removeBlock: func() error {
@@ -79,7 +79,7 @@ func Uninstall(configDir string) (UninstallReport, error) {
 			}
 			return enrol.UnenrolHome(uid, home)
 		},
-	}, configDir)
+	}, configFile)
 }
 
 type uninstallOps struct {
@@ -90,16 +90,15 @@ type uninstallOps struct {
 	unenrolHome func(account string) (enrol.UnenrolReport, error)
 }
 
-func uninstall(ops uninstallOps, configDir string) (UninstallReport, error) {
-	if configDir == "" {
-		configDir = hostlayout.DefaultConfigDir
-	}
+func uninstall(ops uninstallOps, configFile string) (UninstallReport, error) {
+	configFile = config.FileOrDefault(configFile)
+	configDir := filepath.Dir(configFile)
 	// The accounts and group this install runs as, read before the units that
 	// name them are removed: an adopted account need not have the default name,
 	// and the list below tells the operator what to delete.
-	accounts := installedAccounts(configDir)
+	accounts := installedAccounts(configFile)
 	var report UninstallReport
-	unenrolAgents(ops, &report, configDir, accounts.agent)
+	unenrolAgents(ops, &report, configFile, accounts.agent)
 	var failures []error
 	if hostunit.Running() {
 		for _, unit := range append(slices.Clone(hostunit.Sockets), hostunit.Services...) {
@@ -168,7 +167,7 @@ func uninstall(ops uninstallOps, configDir string) (UninstallReport, error) {
 	report.Kept = []string{
 		filepath.Join(configDir, "age.key") + " (the only key to the managed files)",
 		filepath.Join(configDir, "secrets") + "/",
-		config.FileIn(configDir),
+		configFile,
 		hostlayout.DefaultLogDir + "/ (the audit log)",
 		fmt.Sprintf("users %s, %s and %s, group %s (lock %s: `usermod -L %s`)",
 			accounts.broker, accounts.keeper, accounts.exec, accounts.client,
@@ -188,7 +187,8 @@ func uninstall(ops uninstallOps, configDir string) (UninstallReport, error) {
 //
 // A missing tree keeps its record, which is in the config directory an
 // uninstall keeps: storage that is not mounted is not a tree to forget.
-func unenrolAgents(ops uninstallOps, report *UninstallReport, configDir, agent string) {
+func unenrolAgents(ops uninstallOps, report *UninstallReport, configFile, agent string) {
+	configDir := filepath.Dir(configFile)
 	warnf := func(format string, args ...any) {
 		report.Warnings = append(report.Warnings, fmt.Sprintf(format, args...))
 	}
@@ -203,7 +203,7 @@ func unenrolAgents(ops uninstallOps, report *UninstallReport, configDir, agent s
 			continue
 		}
 		result, err := ops.unenrol(enrol.UnenrolOptions{
-			Dir: tree.Dir, AgentUser: tree.AgentUser, ConfigDir: configDir,
+			Dir: tree.Dir, AgentUser: tree.AgentUser, ConfigDir: configDir, ConfigFile: configFile,
 		})
 		if err != nil {
 			warnf("enrolled tree %s not unenrolled: %v", tree.Dir, err)
@@ -213,7 +213,7 @@ func unenrolAgents(ops uninstallOps, report *UninstallReport, configDir, agent s
 		report.Unenrolled = append(report.Unenrolled, result.Dir)
 	}
 	if agent == "" {
-		warnf("account-wide agent configuration not removed: no agent account in %s", config.FileIn(configDir))
+		warnf("account-wide agent configuration not removed: no agent account in %s", configFile)
 		return
 	}
 	result, err := ops.unenrolHome(agent)
@@ -232,7 +232,7 @@ type serviceAccounts struct{ broker, keeper, exec, client, agent string }
 // group and agent account off the config, as init adopts them, each service
 // name falling back to the default where the install does not say. The agent
 // account has no default.
-func installedAccounts(configDir string) serviceAccounts {
+func installedAccounts(configFile string) serviceAccounts {
 	named := func(unit, fallback string) string {
 		if account, err := hostunit.User(unit); err == nil && account != "" {
 			return account
@@ -245,7 +245,7 @@ func installedAccounts(configDir string) serviceAccounts {
 		exec:   named(hostunit.ExecUnit, hostlayout.DefaultExecUser),
 		client: hostlayout.DefaultClientGroup,
 	}
-	if cfg, err := config.Load(config.FileIn(configDir)); err == nil {
+	if cfg, err := config.Load(configFile); err == nil {
 		if cfg.Server.AllowedGroup != "" {
 			accounts.client = cfg.Server.AllowedGroup
 		}

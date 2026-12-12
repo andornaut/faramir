@@ -125,8 +125,8 @@ func TestAskStatusTakesTheVersionFromARefusal(t *testing.T) {
 	}
 	// There is no status body in a refusal, so nothing may be claimed about
 	// where that broker's config sits: configFileFrom reads the unit instead.
-	if got.ConfigDir != "" {
+	if got.ConfigFile != "" {
 		t.Errorf("AskStatus configDir = %q, want empty: a refusal carries no body",
-			got.ConfigDir)
+			got.ConfigFile)
 	}
 }

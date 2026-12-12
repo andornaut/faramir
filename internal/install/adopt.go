@@ -40,10 +40,8 @@ func (r *runner) stepAdopted() error {
 // A host with no units and no config is the first install. A config that is
 // there and does not load stops the run.
 func (o *Options) adoptInstalled() (took []string, err error) {
-	dir := o.ConfigDir
-	if dir == "" {
-		dir = hostlayout.DefaultConfigDir
-	}
+	configFile := config.FileOrDefault(o.ConfigFile)
+	dir := filepath.Dir(configFile)
 	// Recorded only where the adopted value differs from the default: the report
 	// is what a flag would have reverted.
 	keep := func(flag, adopted, otherwise string) {
@@ -76,7 +74,7 @@ func (o *Options) adoptInstalled() (took []string, err error) {
 	// is a broken install and a reason to stop whether or not this run needed
 	// anything out of it: no daemon can load it either, and writing over it would
 	// replace what says why.
-	if err := o.adoptFromConfig(dir, keep); err != nil {
+	if err := o.adoptFromConfig(configFile, keep); err != nil {
 		return nil, err
 	}
 
@@ -97,8 +95,7 @@ func (o *Options) adoptInstalled() (took []string, err error) {
 
 // adoptFromConfig takes the client group and the SSH key off the installed
 // config, those being the two values only it records.
-func (o *Options) adoptFromConfig(dir string, keep func(flag, adopted, otherwise string)) error {
-	configFile := config.FileIn(dir)
+func (o *Options) adoptFromConfig(configFile string, keep func(flag, adopted, otherwise string)) error {
 	cfg, err := config.Load(configFile)
 	if err != nil {
 		if _, statErr := os.Stat(configFile); errors.Is(statErr, os.ErrNotExist) {
@@ -113,7 +110,7 @@ func (o *Options) adoptFromConfig(dir string, keep func(flag, adopted, otherwise
 	}
 	if o.SSHKey == "" && cfg.Ssh.Key != "" {
 		o.SSHKey = cfg.Ssh.Key
-		keep("--ssh-key", o.SSHKey, filepath.Join(dir, "id_ed25519"))
+		keep("--ssh-key", o.SSHKey, filepath.Join(filepath.Dir(configFile), "id_ed25519"))
 	}
 	// The tunables, each kept unless a flag named one. Zero is the unset signal,
 	// and `faramir init`'s own flags are blanked before they arrive here when the

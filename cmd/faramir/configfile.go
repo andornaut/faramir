@@ -4,11 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/andornaut/faramir/internal/brokerclient"
 	"github.com/andornaut/faramir/internal/config"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/hostunit"
 )
 
@@ -25,18 +23,14 @@ func unitConfigFile() (string, error) {
 	return hostunit.ConfigFile(brokerUnit)
 }
 
-// configFileFrom is the config.toml a running install loads, given an answer
-// already asked for: the broker's own, then the path the broker's unit names.
-// The broker answers with the file it loaded, so its directory and that name
-// reconstruct it.
-//
+// configFileFrom prefers the exact file reported by the broker over the unit.
 // Neither answering is an error rather than the compiled-in default. A caller
 // cannot be expected to know where the config lives, and the default is a
 // guess: acting on the wrong install is worse than saying which install could
 // not be found.
 func configFileFrom(st brokerclient.Status) (string, error) {
-	if st.ConfigDir != "" {
-		return config.FileIn(st.ConfigDir), nil
+	if st.ConfigFile != "" {
+		return st.ConfigFile, nil
 	}
 	path, err := unitConfigFile()
 	if err != nil {
@@ -75,36 +69,23 @@ func findConfigFile(st brokerclient.Status) (string, error) {
 var errNoInstall = fmt.Errorf("no install found: the broker did not answer and %s "+
 	"names no config file. Set FARAMIR_CONFIG to the config file", brokerUnit)
 
-// resolveConfigDir is the directory holding this host's config, for the
-// commands that act on the install rather than read it.
-func resolveConfigDir(socketPath string) (string, error) {
-	path, err := findConfigFile(brokerclient.AskStatus(socketPath))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(path), nil
+func resolveConfigFile(socketPath string) (string, error) {
+	return findConfigFile(brokerclient.AskStatus(socketPath))
 }
 
-// installedConfigDir is resolveConfigDir for a command that only reports, which
-// has to know the install is there before it says what it holds.
-//
-// The loaders read an absent config as an install carrying no entries, which is
-// what init needs on a host that has none yet. A listing given the same answer
-// says "no entries" about a config file that is not there, and a mistyped
-// $FARAMIR_CONFIG then reads as a host that declares nothing rather than as the
-// wrong install: the one thing the ladder exists to refuse.
-func installedConfigDir(socketPath string) (string, error) {
-	path, err := findConfigFile(brokerclient.AskStatus(socketPath))
+// Listings must distinguish a missing file from an empty configuration.
+func installedConfigFile(socketPath string) (string, error) {
+	path, err := resolveConfigFile(socketPath)
 	if err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(path); err != nil {
 		return "", fmt.Errorf("config not found: %s", path)
 	}
-	return filepath.Dir(path), nil
+	return path, nil
 }
 
-// initConfigDir is where init provisions to. Unlike every other command this
+// initConfigFile is where init provisions to. Unlike every other command this
 // one takes a flag and falls back to the compiled-in default: a host with no
 // install has no broker to ask and no unit to read, which is the case init is
 // for, and it is the one command whose caller does decide where the config
@@ -114,16 +95,16 @@ func installedConfigDir(socketPath string) (string, error) {
 // It is a variable an operator exports for a shell and `sudo -E` carries
 // through, and a leftover from an earlier command must not be what decides
 // where a host is provisioned.
-func initConfigDir(explicit, socketPath string) (string, error) {
+func initConfigFile(explicit, socketPath string) (string, error) {
 	if explicit != "" {
-		return explicit, nil
+		return config.FileIn(explicit), nil
 	}
 	path, err := configFileFrom(brokerclient.AskStatus(socketPath))
 	if err == nil {
-		return filepath.Dir(path), nil
+		return path, nil
 	}
 	if !errors.Is(err, errNoInstall) {
 		return "", err
 	}
-	return hostlayout.DefaultConfigDir, nil
+	return config.DefaultConfigPath, nil
 }

@@ -21,7 +21,7 @@ func TestDoctorSeesACommandMissingFromTheGuardsFile(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\ncommand = \"op read\"\n")
 	libexec := t.TempDir()
 	path := filepath.Join(libexec, "deny-patterns.txt")
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: filepath.Join(dir, "config.toml")}
 
 	// A file rendered without the entry, which is what an add that wrote the
 	// config and stopped leaves behind.
@@ -39,7 +39,7 @@ func TestDoctorSeesACommandMissingFromTheGuardsFile(t *testing.T) {
 
 	// And the file this install would actually write, which carries the command
 	// among everything else it renders.
-	rendered, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(dir))
+	rendered, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(filepath.Join(dir, "config.toml")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,9 +75,9 @@ func TestDoctorSeesACommandMissingFromTheGuardsFile(t *testing.T) {
 func TestDoctorFailsOnARenderedRuleThatWillNotCompile(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[secret]\n")
 	path := filepath.Join(t.TempDir(), "deny-patterns.txt")
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: filepath.Join(dir, "config.toml")}
 
-	rendered, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(dir))
+	rendered, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(filepath.Join(dir, "config.toml")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestARefusedPathIsNotReportedAsDriftToRemove(t *testing.T) {
 	}`)
 
 	var report Report
-	reportRuleDrift(&report, home, dir)
+	reportRuleDrift(&report, home, filepath.Join(dir, "config.toml"))
 
 	finding := findingFor(t, report, "agent rule drift")
 	if strings.Contains(finding.Detail, "/etc/luks/volume.key") {
@@ -243,7 +243,7 @@ func TestAgentCodeReportsAGuttedPlugin(t *testing.T) {
 	}
 
 	var report Report
-	reportAgentCode(&report, home, configDir)
+	reportAgentCode(&report, home, filepath.Join(configDir, "config.toml"))
 	finding := findingFor(t, report, "agent code")
 	if finding.Status != StatusFailed {
 		t.Errorf("status = %v, want Failed for a gutted plugin: %s", finding.Status, finding.Detail)
@@ -254,7 +254,7 @@ func TestAgentCodeReportsAGuttedPlugin(t *testing.T) {
 
 	// The render itself passes: what init writes is what carries.
 	ours, err := agentcfg.RenderData("agent/plugin.js.tmpl", agentcfg.PluginData{
-		BinDir: hostlayout.DefaultBinDir, Agent: "opencode", Path: rel, Layout: agentcfg.RuleLayout(configDir),
+		BinDir: hostlayout.DefaultBinDir, Agent: "opencode", Path: rel, Layout: agentcfg.RuleLayout(filepath.Join(configDir, "config.toml")),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +263,7 @@ func TestAgentCodeReportsAGuttedPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	report = Report{}
-	reportAgentCode(&report, home, configDir)
+	reportAgentCode(&report, home, filepath.Join(configDir, "config.toml"))
 	finding = findingFor(t, report, "agent code")
 	if finding.Status != StatusOK {
 		t.Errorf("status = %v, want OK for the rendered plugin: %s", finding.Status, finding.Detail)

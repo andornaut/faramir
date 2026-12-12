@@ -20,7 +20,7 @@ func TestOnlyTheLayoutBlocksWithoutAnEntry(t *testing.T) {
 		{Path: "/home/op/.ssh/id_rsa"},
 		{Path: "/mnt/vol/luks.key"},
 	} {
-		if err := BuiltInRuleError(dir, asked); err != nil {
+		if err := BuiltInRuleError(config.FileIn(dir), asked); err != nil {
 			t.Errorf("%s: removal was refused with nothing to refuse it: %v",
 				asked.Blocks(), err)
 		}
@@ -38,7 +38,7 @@ func TestRemovingAPathTheLayoutBlocksIsRefused(t *testing.T) {
 		{Path: filepath.Join(dir, "secrets", "db.sops.yml")},
 		{Path: "/var/log/faramir/audit.log"},
 	} {
-		err := BuiltInRuleError(dir, asked)
+		err := BuiltInRuleError(config.FileIn(dir), asked)
 		if err == nil {
 			t.Errorf("%s: removing a path the layout blocks was allowed, which "+
 				"reports it as no longer blocked", asked.Blocks())
@@ -53,7 +53,7 @@ func TestRemovingAPathTheLayoutBlocksIsRefused(t *testing.T) {
 // A neighbour whose name merely starts the same way is not under it.
 func TestASiblingOfAnInstalledDirectoryIsRemovable(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "")
-	if err := BuiltInRuleError(dir, config.BlockedPath{Path: dir + "-notes"}); err != nil {
+	if err := BuiltInRuleError(config.FileIn(dir), config.BlockedPath{Path: dir + "-notes"}); err != nil {
 		t.Errorf("%s-notes was read as being under %s: %v", dir, dir, err)
 	}
 }
@@ -62,7 +62,7 @@ func TestASiblingOfAnInstalledDirectoryIsRemovable(t *testing.T) {
 // the way of.
 func TestADeclaredEntryIsRemovable(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/home/op/age.key\"\n")
-	if err := BuiltInRuleError(dir, config.BlockedPath{Path: "/home/op/age.key"}); err != nil {
+	if err := BuiltInRuleError(config.FileIn(dir), config.BlockedPath{Path: "/home/op/age.key"}); err != nil {
 		t.Errorf("a declared entry was refused: %v", err)
 	}
 }

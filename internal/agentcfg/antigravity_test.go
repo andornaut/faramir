@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/andornaut/faramir/internal/config"
 )
 
 // Enrolling either half writes the same bytes. They are told apart by what they
@@ -13,13 +15,13 @@ import (
 // other must be a no-op rather than a rewrite, and an operator running both
 // must not watch the file change back and forth.
 func TestEitherHalfOfTheFamilyWritesTheSameTree(t *testing.T) {
-	dir := t.TempDir()
+	filePath := config.FileIn(t.TempDir())
 	for _, file := range Targets["agy"].Files {
-		fromCLI, err := AssetFor(Targets["agy"], file, dir)
+		fromCLI, err := AssetFor(Targets["agy"], file, filePath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fromIDE, err := AssetFor(Targets["antigravity"], file, dir)
+		fromIDE, err := AssetFor(Targets["antigravity"], file, filePath)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +50,7 @@ func TestTheHookRegistrationNamesTheGuardAndTheDialect(t *testing.T) {
 	if hook.Path == "" {
 		t.Fatal("nothing registers the hook, so nothing routes what the agent runs")
 	}
-	body, err := AssetFor(target, hook, t.TempDir())
+	body, err := AssetFor(target, hook, config.FileIn(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}

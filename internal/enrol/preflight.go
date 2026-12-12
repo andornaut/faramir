@@ -37,7 +37,7 @@ func (p *project) preflight() error {
 	if err := RefuseOversharing(p.opts.Dir, p.opts.AgentUser); err != nil {
 		return err
 	}
-	if err := RefuseInstallDirs(p.opts.Dir, p.opts.ConfigDir); err != nil {
+	if err := RefuseInstallDirs(p.opts.Dir, p.opts.configFile()); err != nil {
 		return err
 	}
 	// auto looks at the tree, enrolling costing something here. Resolved before
@@ -276,18 +276,18 @@ var systemRoots = []string{
 // tree inside one is part of it. systemRoots names /etc and its kind; this
 // names what an install puts inside them, and reaches a --config-dir moved
 // under a home, which no fixed list can name.
-func RefuseInstallDirs(dir, configDir string) error {
-	return refuseInstallDirs("enrol", configDir, dir)
+func RefuseInstallDirs(dir, configFile string) error {
+	return refuseInstallDirs("enrol", configFile, dir)
 }
 
-func refuseInstallDirs(operation, configDir, dir string) error {
+func refuseInstallDirs(operation, configFile, dir string) error {
 	// BinDir with them: it holds the binary every hook and plugin execs, and
 	// group write there is a brokered command replacing what the agent runs.
 	//
 	// agentcfg.RuleLayout rather than the config directory alone: it reads the service
 	// accounts off the installed units, so a host that renamed one has the
 	// directory it moved to refused rather than the one it left.
-	dirs := append(agentcfg.Dirs(agentcfg.RuleLayout(configDir)), hostlayout.DefaultBinDir)
+	dirs := append(agentcfg.Dirs(agentcfg.RuleLayout(configFile)), hostlayout.DefaultBinDir)
 	for _, installed := range dirs {
 		installed = filepath.Clean(installed)
 		holds := hostfs.Encloses(dir, installed)
@@ -319,7 +319,7 @@ func refuseInstallDirs(operation, configDir, dir string) error {
 // that covers everything. --client-group overrides the group it found, and is
 // not a way to enrol against no config at all.
 func (p *project) resolveGroup() error {
-	configFile := config.FileIn(p.opts.ConfigDir)
+	configFile := p.opts.configFile()
 	cfg, err := config.Load(configFile)
 	if err != nil {
 		// A dry run writes nothing, so it has no incomplete rules to prevent, and

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -20,8 +21,8 @@ func TestAgeKeyFollowsTheConfigDir(t *testing.T) {
 			opts := Options{
 				AgentUser: "op", ClientGroup: hostlayout.DefaultClientGroup,
 				BrokerUser: hostlayout.DefaultBrokerUser, KeeperUser: hostlayout.DefaultKeeperUser,
-				ExecUser:  hostlayout.DefaultExecUser,
-				ConfigDir: tc.configDir,
+				ExecUser:   hostlayout.DefaultExecUser,
+				ConfigFile: config.FileIn(tc.configDir),
 			}
 			layout, err := opts.layout()
 			if err != nil {
@@ -112,7 +113,7 @@ func TestAPathWithAControlCharacterIsRefused(t *testing.T) {
 			opts := Options{
 				AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
 				BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
-				ConfigDir: tc.dir, SSHKey: tc.key,
+				ConfigFile: config.FileIn(tc.dir), SSHKey: tc.key,
 			}
 			opts.applyDefaults()
 			if _, err := opts.layout(); err == nil {
@@ -126,7 +127,7 @@ func TestAPathWithAControlCharacterIsRefused(t *testing.T) {
 	// And an ordinary path still passes, or this refuses every install.
 	opts := Options{
 		AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
-		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigDir: "/opt/conf",
+		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex", ConfigFile: config.FileIn("/opt/conf"),
 	}
 	opts.applyDefaults()
 	if _, err := opts.layout(); err != nil {
@@ -153,7 +154,7 @@ func TestAnAccountNameCarryingAControlCharacterIsRefused(t *testing.T) {
 		{"exec user", func(o *Options, v string) { o.ExecUser = v }},
 	} {
 		for _, bad := range []string{"x\nroot ALL=(ALL) NOPASSWD: ALL", "x\ry", "x\x1bcy"} {
-			opts := Options{AgentUser: "op", ConfigDir: "/etc/faramir"}
+			opts := Options{AgentUser: "op", ConfigFile: config.FileIn("/etc/faramir")}
 			c.set(&opts, bad)
 			opts.applyDefaults()
 			if _, err := opts.layout(); err == nil {

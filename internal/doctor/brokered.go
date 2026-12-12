@@ -119,7 +119,7 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 		report.unaskedf(name, 1, "not exercised: sops not on PATH")
 		return
 	}
-	target := filepath.Join(opts.ConfigDir, "secrets", "doctor-probe.sops.yml")
+	target := filepath.Join(opts.configDir(), "secrets", "doctor-probe.sops.yml")
 	if hostfs.Exists(target) {
 		report.unaskedf(name, 1, "not exercised: %s already exists; remove it", target)
 		return
@@ -142,7 +142,7 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 		return
 	}
 	sealed, err := runcmd.OutputWithin(time.Minute, sops,
-		"--config", filepath.Join(opts.ConfigDir, ".sops.yaml"),
+		"--config", filepath.Join(opts.configDir(), ".sops.yaml"),
 		"--encrypt", "--filename-override", target, plain)
 	if err != nil {
 		report.unaskedf(name, 1, "not exercised: sops refused the probe value\n%s",

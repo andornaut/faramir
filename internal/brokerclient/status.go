@@ -9,7 +9,6 @@ package brokerclient
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"time"
 )
 
@@ -23,8 +22,8 @@ const OpStatus = "status"
 // Status is what a running broker says about itself: where its config is, and
 // which build is answering.
 type Status struct {
-	ConfigDir string
-	Version   string
+	ConfigFile string
+	Version    string
 	// Build is which build of that version, for the versions that do not name
 	// one. Empty from a release, and from a broker of a build that predates it.
 	Build string
@@ -63,11 +62,7 @@ func AskStatus(socketPath string) Status {
 	if err := json.Unmarshal([]byte(response.Output), &body); err != nil {
 		return Status{}
 	}
-	out := Status{Version: body.Version, Build: body.Build}
-	if body.Config != "" {
-		out.ConfigDir = filepath.Dir(body.Config)
-	}
-	return out
+	return Status{Version: body.Version, Build: body.Build, ConfigFile: body.Config}
 }
 
 // RefreshOK is what Refresh returns when the broker re-read the store: a

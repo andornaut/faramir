@@ -20,7 +20,7 @@ func TestALinkNamingAnEnrolledTreeIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := AddLink(Options{ConfigDir: dir}, config.Link{
+	_, _, err := AddLink(Options{ConfigFile: config.FileIn(dir)}, config.Link{
 		Ref: "a/b", Path: tree, Type: "json", Key: "k",
 	})
 	if err == nil {
@@ -50,9 +50,9 @@ func TestBothFormsRefuseAnEnrolledTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, blockErr := AddBlockedPaths(Options{ConfigDir: dir},
+	_, _, blockErr := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)},
 		[]config.BlockedPath{{Path: tree}})
-	_, _, linkErr := AddLink(Options{ConfigDir: dir},
+	_, _, linkErr := AddLink(Options{ConfigFile: config.FileIn(dir)},
 		config.Link{Ref: "a/b", Path: tree, Type: "json", Key: "k"})
 
 	if (blockErr != nil) != (linkErr != nil) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -25,22 +26,25 @@ func runUninstall() int {
 	if !requireRoot("uninstall") {
 		return 1
 	}
-	// Nothing answering is not a reason to stop here, unlike every other command.
-	// A first run removes the units before the sudoers grant, the PAM service and
-	// the binaries, so a run that failed partway leaves exactly the host that
-	// answers nothing, and that is the host the re-run is for. Uninstall removes
-	// at fixed paths and wants the directory only for the enrolment record and
-	// the agent account, and to name what it left in place: the compiled-in
-	// default is a guess about which trees to unenrol rather than about what
-	// gets deleted.
-	dir, err := resolveConfigDir(socketDefault())
+	configFile, err := uninstallConfigFile(socketDefault())
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "faramir uninstall: %v\n", err)
+		return 1
+	}
+	report, err := install.Uninstall(configFile)
+	return reportUninstall(report, err)
+}
+
+// A partial uninstall can remove the units before the binaries. Allow a
+// retry in that case, but stop if discovery failed to read the install.
+func uninstallConfigFile(socketPath string) (string, error) {
+	configFile, err := resolveConfigFile(socketPath)
+	if errors.Is(err, errNoInstall) {
 		fmt.Fprintln(os.Stderr, "faramir uninstall: no install found; removing the default paths under "+
 			hostlayout.DefaultConfigDir)
-		dir = ""
+		return "", nil
 	}
-	report, err := install.Uninstall(dir)
-	return reportUninstall(report, err)
+	return configFile, err
 }
 
 func reportUninstall(report install.UninstallReport, err error) int {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -32,7 +33,7 @@ type codexHook struct {
 // registers.
 func renderCodexHook(t *testing.T, file File) (codexHook, string) {
 	t.Helper()
-	body, err := AssetFor(Targets["codex"], file, t.TempDir())
+	body, err := AssetFor(Targets["codex"], file, config.FileIn(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}

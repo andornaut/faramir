@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostfs"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/sharetree"
@@ -33,9 +34,10 @@ type Options struct {
 	// Operator owns the tree and keeps owning it; this grants group access for the
 	// executor's uid.
 	AgentUser string
-	// ConfigDir is where the client group is learned. A flag could disagree with
-	// what the sockets admit, leaving a tree the executor cannot enter.
+	// ConfigDir holds enrolment records when ConfigFile is empty.
 	ConfigDir string
+	// ConfigFile is the exact installed config. Empty uses ConfigDir/config.toml.
+	ConfigFile string
 	// ClientGroup overrides the group the config names, for a tree shared with a
 	// group other than the one this host's socket admits.
 	//
@@ -86,9 +88,7 @@ func Tree(opts Options) (Report, error) {
 		return Report{}, fmt.Errorf("%s: %w", named, err)
 	}
 	opts.Dir = dir
-	if opts.ConfigDir == "" {
-		opts.ConfigDir = hostlayout.DefaultConfigDir
-	}
+	opts.ConfigDir, opts.ConfigFile = enrolConfigPaths(opts.ConfigDir, opts.ConfigFile)
 
 	// uid and gid keep rather than 0 until preflight resolves them, so a write
 	// that lands before that leaves ownership as it is rather than handing the
@@ -136,6 +136,21 @@ func Tree(opts Options) (Report, error) {
 		}
 	}
 	return run.report, nil
+}
+
+func enrolConfigPaths(dir, file string) (string, string) {
+	if file != "" {
+		return filepath.Dir(file), file
+	}
+	if dir == "" {
+		dir = hostlayout.DefaultConfigDir
+	}
+	return dir, config.FileIn(dir)
+}
+
+func (opts Options) configFile() string {
+	_, file := enrolConfigPaths(opts.ConfigDir, opts.ConfigFile)
+	return file
 }
 
 // steps is the order an enrolment is applied in. shareTree walks the tree

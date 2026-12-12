@@ -62,7 +62,7 @@ func TestUninstallUnenrolsEveryTreeBeforeRemovingTheBinary(t *testing.T) {
 		}
 	}
 	var events []string
-	report, err := uninstall(uninstallEvents(&events, failing), configDir)
+	report, err := uninstall(uninstallEvents(&events, failing), config.FileIn(configDir))
 	if err != nil {
 		t.Fatalf("a tree that could not be unenrolled failed the uninstall: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestUninstallWithoutAnAgentAccountWarns(t *testing.T) {
 	notRunning(t)
 	configDir := t.TempDir()
 	var events []string
-	report, err := uninstall(uninstallEvents(&events, ""), configDir)
+	report, err := uninstall(uninstallEvents(&events, ""), config.FileIn(configDir))
 	if err != nil {
 		t.Fatal(err)
 	}

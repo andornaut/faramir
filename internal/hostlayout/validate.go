@@ -16,8 +16,6 @@ import (
 // Validate rejects the placements that install cleanly and then do not work,
 // before anything is written.
 func (l Layout) Validate() error {
-	// The secrets and the key are under it, so checking the config directory
-	// checks every path an operator can move.
 	dir := l.ConfigDir
 	if !filepath.IsAbs(dir) {
 		return fmt.Errorf("config dir must be an absolute path: %s", dir)
@@ -29,6 +27,13 @@ func (l Layout) Validate() error {
 	}
 	if strings.Contains(dir, "%") {
 		return fmt.Errorf("config dir must not contain '%%': %s", dir)
+	}
+	// The unit writes the selected filename into the same Environment= value.
+	if name, bad := hasControlChar(l.ConfigFile); bad {
+		return fmt.Errorf("config file must not contain a control character (%s): %q", name, l.ConfigFile)
+	}
+	if strings.ContainsAny(filepath.Base(l.ConfigFile), " \t%\\\"'") {
+		return fmt.Errorf("config filename cannot be rendered literally in a systemd unit: %q", l.ConfigFile)
 	}
 	if under := privateTmpDir(dir); under != "" {
 		return fmt.Errorf("config dir must not be under %s (PrivateTmp): %s\n"+

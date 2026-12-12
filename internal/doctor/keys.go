@@ -23,7 +23,7 @@ func wrongMode(report *Report, name, path, want string) bool {
 }
 
 func diagnoseAgeKey(report *Report, opts Options, cfg *config.Config) {
-	path := filepath.Join(opts.ConfigDir, "age.key")
+	path := filepath.Join(opts.configDir(), "age.key")
 	if cfg != nil && cfg.Keeper.AgeKeyFile != "" {
 		path = cfg.Keeper.AgeKeyFile
 	}

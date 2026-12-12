@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -145,9 +144,8 @@ func runDoctor(f doctorFlags) int {
 		fmt.Fprintf(os.Stderr, "faramir doctor: %v\n", err)
 		return 1
 	}
-	dir := filepath.Dir(configFile)
 	report := doctor.Diagnose(doctor.Options{
-		ConfigDir:     dir,
+		ConfigFile:    configFile,
 		BrokerVersion: broker.Version,
 		BrokerBuild:   broker.Build,
 		SocketStates:  sockets,

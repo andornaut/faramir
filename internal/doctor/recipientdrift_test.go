@@ -32,7 +32,7 @@ func driftReport(t *testing.T, dir string, patterns ...string) Report {
 	layout := hostlayout.Layout{ConfigDir: dir}
 	var report Report
 	diagnoseRecipientDrift(&report, Options{
-		ConfigDir: dir, KeeperUser: "faramir-keeper", SecretsPatterns: patterns,
+		ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper", SecretsPatterns: patterns,
 	}, layout.SopsConfigPath())
 	return report
 }

@@ -30,7 +30,7 @@ func diagnoseAgentRules(report *Report, opts Options) {
 		report.unaskedf("agent rules", 1, "%s's home unreadable; not checked", opts.AgentUser)
 		return
 	}
-	enrolled, stale := agentcfg.EnrolledAgents(opts.ConfigDir)
+	enrolled, stale := agentcfg.EnrolledAgents(opts.configDir())
 	reportAgentRules(report, home, enrolled)
 	// A tree that has moved or been deleted since it was enrolled. Reported
 	// rather than removed: an unmounted tree is not a deleted one.
@@ -152,7 +152,7 @@ func diagnoseHookReach(report *Report, opts Options) {
 		return
 	}
 	var dirs []string
-	for _, tree := range agentcfg.ReadEnrolled(opts.ConfigDir) {
+	for _, tree := range agentcfg.ReadEnrolled(opts.configDir()) {
 		if slices.Contains(tree.Agents, "claude") {
 			dirs = append(dirs, tree.Dir)
 		}

@@ -92,7 +92,7 @@ func (r blockRow) listing() string {
 // blockRows is the listing, declared entries first: they are what the
 // operator wrote and what a converge acts on, and the built-in list is long
 // enough to push them off a screen.
-func blockRows(configDir string, declared []config.BlockedPath, builtIn bool) []blockRow {
+func blockRows(configFile string, declared []config.BlockedPath, builtIn bool) []blockRow {
 	rows := make([]blockRow, 0, len(declared)+8)
 	declaredFrom := len(rows)
 	for _, entry := range declared {
@@ -136,7 +136,7 @@ func blockRows(configDir string, declared []config.BlockedPath, builtIn bool) []
 	// whatever it would do with it, there being no install for it to manage. A
 	// row that left the field off reported the strictest rules this host has as
 	// the loosest kind of entry.
-	for _, dir := range agentcfg.InstalledDirs(configDir) {
+	for _, dir := range agentcfg.InstalledDirs(configFile) {
 		rows = append(rows, blockRow{
 			Source: sourceBuiltIn, Kind: kindPath, Entry: dir, Strict: true,
 			Detail: strictDetail("install directory", true),

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/hostunit"
 )
@@ -110,7 +111,7 @@ esac
 					return nil
 				},
 			}
-			report, err := uninstall(ops, dir)
+			report, err := uninstall(ops, config.FileIn(dir))
 			if len(tc.want) == 0 && err != nil {
 				t.Fatalf("successful uninstall: %v", err)
 			}

@@ -55,7 +55,7 @@ func diagnoseCodexTrust(report *Report, opts Options) {
 		return
 	}
 
-	trees, err := agentcfg.ReadEnrolledWhy(opts.ConfigDir)
+	trees, err := agentcfg.ReadEnrolledWhy(opts.configDir())
 	// The record is `tree config`'s to fail on. Said here so a report naming
 	// only the account-wide hook does not read as a host with no enrolled trees.
 	if err != nil {

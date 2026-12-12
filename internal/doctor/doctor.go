@@ -17,8 +17,10 @@ import (
 
 // Options names the accounts, groups and paths Diagnose examines.
 type Options struct {
-	ConfigDir string
-	AgentUser string
+	// ConfigFile is the exact configuration selected by the caller. Empty uses
+	// the default install filename. Sibling state stays beside this file.
+	ConfigFile string
+	AgentUser  string
 	// The client group, the three service accounts and the secrets group are
 	// what this install uses. Diagnose fills them from the units, the config and
 	// the secrets directory before any check reads them, whatever the caller
@@ -58,6 +60,12 @@ type Options struct {
 	deadProbers map[string]bool
 }
 
+func (o Options) configFile() string {
+	return config.FileOrDefault(o.ConfigFile)
+}
+
+func (o Options) configDir() string { return filepath.Dir(o.configFile()) }
+
 // brokerServes is what the --check probe established about the value set. A
 // probe that did not run stays distinct from one that ran and found nothing:
 // --check needs root, so conflating them would report every broker examined
@@ -84,11 +92,9 @@ const checkConfig = "config"
 // cannot answer: everything can be written correctly and still protect
 // nothing.
 func Diagnose(opts Options) Report {
-	if opts.ConfigDir == "" {
-		opts.ConfigDir = hostlayout.DefaultConfigDir
-	}
+	configFile := opts.configFile()
+	opts.ConfigFile = configFile
 	var report Report
-	configFile := config.FileIn(opts.ConfigDir)
 
 	// Before anything is examined. Every check that asks what the agent account
 	// can reach answers about a uid that is not there, so the report reads as an

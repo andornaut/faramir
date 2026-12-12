@@ -38,17 +38,17 @@ func diagnoseAgentRuleDrift(report *Report, opts Options) {
 		report.unaskedf("agent rule drift", 1, "%s's home unreadable; not checked", opts.AgentUser)
 		return
 	}
-	reportRuleDrift(report, home, opts.ConfigDir)
+	reportRuleDrift(report, home, opts.configFile())
 }
 
 // reportRuleDrift is diagnoseAgentRuleDrift against a home already resolved, so
 // a test can put one somewhere other than a real account's.
-func reportRuleDrift(report *Report, home, configDir string) {
+func reportRuleDrift(report *Report, home, configFile string) {
 	// With every per-install path, or each is a rule faramir writes and this
 	// render does not, which staleRules would report as drift to delete. Both
 	// kinds: a blocked path is only ever a rule, so being told to delete it is
 	// being told to undo the entry.
-	layout := agentcfg.RuleLayout(configDir)
+	layout := agentcfg.RuleLayout(configFile)
 
 	var stale, unread []string
 	read, ruleCount := 0, 0
@@ -68,7 +68,7 @@ func reportRuleDrift(report *Report, home, configDir string) {
 			if err != nil {
 				continue
 			}
-			found, err := agentcfg.StaleRules(path, current, configDir)
+			found, err := agentcfg.StaleRules(path, current, filepath.Dir(config.FileOrDefault(configFile)))
 			if err != nil {
 				unread = append(unread, fmt.Sprintf("~/%s (%v)", file.Path, err))
 				continue
@@ -134,13 +134,13 @@ func diagnoseAgentCode(report *Report, opts Options) {
 		report.unaskedf(name, 1, "%s's home unreadable; not checked", opts.AgentUser)
 		return
 	}
-	reportAgentCode(report, home, opts.ConfigDir)
+	reportAgentCode(report, home, opts.configFile())
 }
 
 // reportAgentCode is diagnoseAgentCode against a home already resolved.
-func reportAgentCode(report *Report, home, configDir string) {
+func reportAgentCode(report *Report, home, configFile string) {
 	const name = "agent code"
-	layout := agentcfg.RuleLayout(configDir)
+	layout := agentcfg.RuleLayout(configFile)
 	seen := map[string]bool{}
 	checked := 0
 	var drifted, unread []string
@@ -177,7 +177,7 @@ func reportAgentCode(report *Report, home, configDir string) {
 			checked++
 			same := bytes.Equal(onDisk, ours)
 			if !same && file.Merge {
-				if merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(configDir)[path]); err == nil {
+				if merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path]); err == nil {
 					same = sameDocument(merged, onDisk)
 				}
 			}
@@ -386,7 +386,7 @@ func diagnoseInstallRules(report *Report, opts Options) {
 	// units, the config and its entries: a hand-built one left the per-install
 	// half empty, so a moved audit log was asked about at a directory it does
 	// not use.
-	layout := agentcfg.RuleLayout(opts.ConfigDir)
+	layout := agentcfg.RuleLayout(opts.configFile())
 	paths := append(agentcfg.Dirs(layout), agentcfg.PerInstallPaths(layout)...)
 	// A gap the renderer left on purpose is not one to report: Claude Code's
 	// file carries no rule for the wrapper's directory, a rule there refusing or

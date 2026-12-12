@@ -20,7 +20,7 @@ func TestALinkedSymlinkDerivesTheSpellingThatWasTyped(t *testing.T) {
 	link, target := linkedFile(t)
 	dir := layouttest.BlockConfigDir(t, "")
 
-	opts, derived := withLinkDerivation(Options{ConfigDir: dir}, dir, installedBlocked(t, dir), link,
+	opts, derived := withLinkDerivation(Options{ConfigFile: config.FileIn(dir)}, dir, installedBlocked(t, dir), link,
 		config.Link{Ref: "npm/token", Path: target, Type: "text", Strict: true})
 
 	if !derived.written {
@@ -60,7 +60,7 @@ func TestALinkNamingTheFileDerivesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	opts, derived := withLinkDerivation(Options{ConfigDir: dir}, dir, installedBlocked(t, dir), path,
+	opts, derived := withLinkDerivation(Options{ConfigFile: config.FileIn(dir)}, dir, installedBlocked(t, dir), path,
 		config.Link{Ref: "npm/token", Path: path, Type: "text"})
 
 	if derived.entry.Path != "" || derived.written {
@@ -85,7 +85,7 @@ func TestATypedSpellingInsideAnEnrolledTreeIsNotDerived(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	opts, derived := withLinkDerivation(Options{ConfigDir: dir}, dir, installedBlocked(t, dir), tree,
+	opts, derived := withLinkDerivation(Options{ConfigFile: config.FileIn(dir)}, dir, installedBlocked(t, dir), tree,
 		config.Link{Ref: "npm/token", Path: filepath.Join(tree, "npmrc"), Type: "text"})
 
 	if derived.written {
@@ -109,7 +109,7 @@ func TestRemovingALinkTakesTheSpellingItDerived(t *testing.T) {
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \""+typed+"\"\n"+
 		"derived_from = \""+target+"\"\n\n[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
 
-	opts, cascaded, _ := withoutLinkDerivation(Options{ConfigDir: dir}, installedBlocked(t, dir),
+	opts, cascaded, _ := withoutLinkDerivation(Options{ConfigFile: config.FileIn(dir)}, installedBlocked(t, dir),
 		config.Link{Ref: "npm/token", Path: target, Type: "text"})
 
 	if len(cascaded) != 1 || cascaded[0].Path != typed {
@@ -132,7 +132,7 @@ func TestRemovingALinkThatDerivedNothingRewritesNothing(t *testing.T) {
 		{},
 		{Ref: "npm/token", Path: "/home/op/dotfiles/npmrc", Type: "text"},
 	} {
-		opts, cascaded, _ := withoutLinkDerivation(Options{ConfigDir: dir}, installedBlocked(t, dir), removed)
+		opts, cascaded, _ := withoutLinkDerivation(Options{ConfigFile: config.FileIn(dir)}, installedBlocked(t, dir), removed)
 		if len(cascaded) != 0 {
 			t.Errorf("cascaded = %+v for %+v, want nothing", cascaded, removed)
 		}
@@ -184,7 +184,7 @@ func TestAddLinkResolvesBeforeItChecksTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err = AddLink(Options{ConfigDir: dir},
+	_, _, err = AddLink(Options{ConfigFile: config.FileIn(dir)},
 		config.Link{Ref: "a/b", Path: link, Type: "json", Key: "k"})
 
 	if err == nil {

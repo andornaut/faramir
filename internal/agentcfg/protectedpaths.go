@@ -46,8 +46,8 @@ import (
 // operator what is blocked here without being able to say why each path is on
 // the list. The rules are generated from it, so the listing and the rules
 // cannot disagree.
-func InstalledDirs(configDir string) []string {
-	return Dirs(RuleLayout(configDir))
+func InstalledDirs(configFile string) []string {
+	return Dirs(RuleLayout(configFile))
 }
 
 // InstalledDirCovering is the install's own directory that already blocks a
@@ -58,11 +58,11 @@ func InstalledDirs(configDir string) []string {
 //
 // For the operator who names a file rather than the directory, "stop blocking
 // /etc/faramir/age.key" being the same request as naming /etc/faramir.
-func InstalledDirCovering(configDir, path string) (string, bool) {
+func InstalledDirCovering(configFile, path string) (string, bool) {
 	if path == "" {
 		return "", false
 	}
-	for _, dir := range InstalledDirs(configDir) {
+	for _, dir := range InstalledDirs(configFile) {
 		if path == dir || strings.HasPrefix(path, strings.TrimSuffix(dir, "/")+"/") {
 			return dir, true
 		}

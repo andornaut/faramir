@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/andornaut/faramir/internal/hostlayout"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/socktest"
 )
 
@@ -23,30 +23,30 @@ func statusBroker(t *testing.T, configFile string) string {
 
 // The compiled-in default is only right for a host that took it, so the broker
 // is asked instead.
-func TestResolveConfigDirAsksTheBroker(t *testing.T) {
-	socket := statusBroker(t, "/home/op/.config/faramir/config.toml")
+func TestResolveConfigFileAsksTheBroker(t *testing.T) {
+	socket := statusBroker(t, "/home/op/.config/faramir/custom.toml")
 	t.Setenv("FARAMIR_CONFIG", "")
-	got, err := resolveConfigDir(socket)
+	got, err := resolveConfigFile(socket)
 	if err != nil {
-		t.Fatalf("resolveConfigDir: %v", err)
+		t.Fatalf("resolveConfigFile: %v", err)
 	}
-	if got != "/home/op/.config/faramir" {
-		t.Errorf("resolveConfigDir = %q, want /home/op/.config/faramir", got)
+	if got != "/home/op/.config/faramir/custom.toml" {
+		t.Errorf("resolveConfigFile = %q, want /home/op/.config/faramir/custom.toml", got)
 	}
 }
 
 // The way out for a host whose broker is down and whose unit is gone. No
 // command takes a directory, so this is the only thing an operator can say,
 // and it is the same variable the units give the daemons.
-func TestResolveConfigDirPrefersTheEnvironment(t *testing.T) {
-	socket := statusBroker(t, "/home/op/.config/faramir/config.toml")
+func TestResolveConfigFilePrefersTheEnvironment(t *testing.T) {
+	socket := statusBroker(t, "/home/op/.config/faramir/custom.toml")
 	t.Setenv("FARAMIR_CONFIG", "/etc/elsewhere/config.toml")
-	got, err := resolveConfigDir(socket)
+	got, err := resolveConfigFile(socket)
 	if err != nil {
-		t.Fatalf("resolveConfigDir: %v", err)
+		t.Fatalf("resolveConfigFile: %v", err)
 	}
-	if got != "/etc/elsewhere" {
-		t.Errorf("resolveConfigDir = %q, want the environment to win", got)
+	if got != "/etc/elsewhere/config.toml" {
+		t.Errorf("resolveConfigFile = %q, want the environment to win", got)
 	}
 }
 
@@ -67,54 +67,54 @@ func pointBrokerUnit(t *testing.T, body string) {
 
 // The step between a silent broker and the default: a broker that is not
 // running was still installed to load something, and its unit says what.
-func TestResolveConfigDirReadsTheUnitWhenTheBrokerIsSilent(t *testing.T) {
+func TestResolveConfigFileReadsTheUnitWhenTheBrokerIsSilent(t *testing.T) {
 	pointBrokerUnit(t, "[Service]\nUser=faramir-broker\n"+
-		"Environment=FARAMIR_CONFIG=/home/op/.config/faramir/config.toml\n")
+		"Environment=FARAMIR_CONFIG=/home/op/.config/faramir/custom.toml\n")
 	t.Setenv("FARAMIR_CONFIG", "")
 	missing := filepath.Join(t.TempDir(), "absent.sock")
-	got, err := resolveConfigDir(missing)
+	got, err := resolveConfigFile(missing)
 	if err != nil {
-		t.Fatalf("resolveConfigDir: %v", err)
+		t.Fatalf("resolveConfigFile: %v", err)
 	}
-	if got != "/home/op/.config/faramir" {
-		t.Errorf("resolveConfigDir = %q, want the directory the unit names", got)
+	if got != "/home/op/.config/faramir/custom.toml" {
+		t.Errorf("resolveConfigFile = %q, want the file the unit names", got)
 	}
 }
 
 // Nothing listening and no unit is a host with no install. The compiled-in
 // default is not the answer: it is a guess, and a command that acted on it
 // would report on, or delete, a directory that is not this host's install.
-func TestResolveConfigDirFailsWhenNothingAnswers(t *testing.T) {
+func TestResolveConfigFileFailsWhenNothingAnswers(t *testing.T) {
 	pointBrokerUnit(t, "")
 	t.Setenv("FARAMIR_CONFIG", "")
 	missing := filepath.Join(t.TempDir(), "absent.sock")
-	if _, err := resolveConfigDir(missing); err == nil {
+	if _, err := resolveConfigFile(missing); err == nil {
 		t.Error("a host with no broker, no unit and no environment resolved a " +
 			"directory; nothing knows which install that would be")
 	}
 }
 
 // A broker that answers with something else is the same as one that does not.
-func TestResolveConfigDirFailsWhenTheBrokerNamesNoConfig(t *testing.T) {
+func TestResolveConfigFileFailsWhenTheBrokerNamesNoConfig(t *testing.T) {
 	pointBrokerUnit(t, "")
 	t.Setenv("FARAMIR_CONFIG", "")
 	socket := statusBroker(t, "")
-	if _, err := resolveConfigDir(socket); err == nil {
+	if _, err := resolveConfigFile(socket); err == nil {
 		t.Error("a status naming no config resolved a directory")
 	}
 }
 
 // init is the exception: a host with no install has no broker to ask and no
 // unit to read, which is the case init is for.
-func TestInitConfigDirFallsBackToTheDefault(t *testing.T) {
+func TestInitConfigFileFallsBackToTheDefault(t *testing.T) {
 	pointBrokerUnit(t, "")
 	t.Setenv("FARAMIR_CONFIG", "")
 	missing := filepath.Join(t.TempDir(), "absent.sock")
-	if got, err := initConfigDir("", missing); err != nil || got != hostlayout.DefaultConfigDir {
-		t.Errorf("initConfigDir = %q, %v, want %q", got, err, hostlayout.DefaultConfigDir)
+	if got, err := initConfigFile("", missing); err != nil || got != config.DefaultConfigPath {
+		t.Errorf("initConfigFile = %q, %v, want %q", got, err, config.DefaultConfigPath)
 	}
-	if got, err := initConfigDir("/etc/elsewhere", missing); err != nil || got != "/etc/elsewhere" {
-		t.Errorf("initConfigDir = %q, %v, want the flag to win", got, err)
+	if got, err := initConfigFile("/etc/elsewhere", missing); err != nil || got != "/etc/elsewhere/config.toml" {
+		t.Errorf("initConfigFile = %q, %v, want the flag to win", got, err)
 	}
 }
 
@@ -140,11 +140,11 @@ func TestTheUnitReaderTakesTheDropInTheDaemonsLoad(t *testing.T) {
 	}
 	t.Setenv("FARAMIR_CONFIG", "")
 	missing := filepath.Join(t.TempDir(), "absent.sock")
-	got, err := resolveConfigDir(missing)
+	got, err := resolveConfigFile(missing)
 	if err != nil {
-		t.Fatalf("resolveConfigDir: %v", err)
+		t.Fatalf("resolveConfigFile: %v", err)
 	}
-	if got != "/srv/faramir" {
-		t.Errorf("resolveConfigDir = %q, want the directory the daemons load", got)
+	if got != "/srv/faramir/config.toml" {
+		t.Errorf("resolveConfigFile = %q, want the file the daemons load", got)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -30,7 +31,7 @@ func writeInstalledConfig(t *testing.T, dir, group, sshKey string) {
 func TestAdoptInstalledTakesWhatWasNotNamed(t *testing.T) {
 	dir := t.TempDir()
 	writeInstalledConfig(t, dir, "devs", "/srv/keys/fleet_ed25519")
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 
 	took, err := opts.adoptInstalled()
 
@@ -57,7 +58,7 @@ func TestAdoptInstalledTakesWhatWasNotNamed(t *testing.T) {
 func TestAdoptInstalledLeavesWhatWasNamedAlone(t *testing.T) {
 	dir := t.TempDir()
 	writeInstalledConfig(t, dir, "devs", "/srv/keys/fleet_ed25519")
-	opts := Options{ConfigDir: dir, ClientGroup: "other", SSHKey: "/srv/keys/other"}
+	opts := Options{ConfigFile: config.FileIn(dir), ClientGroup: "other", SSHKey: "/srv/keys/other"}
 
 	took, _ := opts.adoptInstalled()
 
@@ -75,7 +76,7 @@ func TestAdoptInstalledLeavesWhatWasNamedAlone(t *testing.T) {
 func TestAdoptInstalledIsQuietAboutTheDefaults(t *testing.T) {
 	dir := t.TempDir()
 	writeInstalledConfig(t, dir, hostlayout.DefaultClientGroup, filepath.Join(dir, "id_ed25519"))
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 
 	took, err := opts.adoptInstalled()
 
@@ -92,7 +93,7 @@ func TestAdoptInstalledIsQuietAboutTheDefaults(t *testing.T) {
 // The first install has nothing to adopt from, which is what the compiled-in
 // defaults are for and not a fault to report.
 func TestAdoptInstalledSaysNothingOnAFirstInstall(t *testing.T) {
-	opts := Options{ConfigDir: t.TempDir()}
+	opts := Options{ConfigFile: config.FileIn(t.TempDir())}
 
 	took, err := opts.adoptInstalled()
 
@@ -120,7 +121,7 @@ func TestAdoptInstalledRefusesAConfigItCannotRead(t *testing.T) {
 		[]byte("[server\nallowed_group = \n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 
 	_, err := opts.adoptInstalled()
 
@@ -143,7 +144,7 @@ func TestAdoptInstalledRefusesAnUnreadableConfigEvenWhenNothingIsNeeded(t *testi
 		t.Fatal(err)
 	}
 	opts := Options{
-		ConfigDir: dir, ClientGroup: "devs", SSHKey: "/srv/keys/fleet_ed25519",
+		ConfigFile: config.FileIn(dir), ClientGroup: "devs", SSHKey: "/srv/keys/fleet_ed25519",
 		BrokerUser: "b", KeeperUser: "k", ExecUser: "e", SecretsGroup: "s",
 	}
 
@@ -173,7 +174,7 @@ func writeNotifierConfig(t *testing.T, dir string, argv ...string) {
 func TestAdoptInstalledKeepsTheNotifier(t *testing.T) {
 	dir := t.TempDir()
 	writeNotifierConfig(t, dir, "/usr/bin/wall", "{prompt}")
-	opts := Options{ConfigDir: dir, AllowSudo: true}
+	opts := Options{ConfigFile: config.FileIn(dir), AllowSudo: true}
 
 	took, err := opts.adoptInstalled()
 
@@ -197,7 +198,7 @@ func TestAdoptInstalledLeavesANamedNotifierAlone(t *testing.T) {
 	dir := t.TempDir()
 	writeNotifierConfig(t, dir, "/usr/bin/wall", "{prompt}")
 	opts := Options{
-		ConfigDir: dir, AllowSudo: true,
+		ConfigFile: config.FileIn(dir), AllowSudo: true,
 		NotifyCommand: []string{"/usr/local/bin/push", "{id}"},
 	}
 
@@ -222,7 +223,7 @@ func TestAdoptInstalledLeavesANamedNotifierAlone(t *testing.T) {
 func TestAdoptInstalledDropsTheNotifierWithTheGrant(t *testing.T) {
 	dir := t.TempDir()
 	writeNotifierConfig(t, dir, "/usr/bin/wall", "{prompt}")
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 
 	took, err := opts.adoptInstalled()
 
@@ -243,7 +244,7 @@ func TestAdoptInstalledDropsTheNotifierWithTheGrant(t *testing.T) {
 func TestAdoptInstalledInventsNoNotifier(t *testing.T) {
 	dir := t.TempDir()
 	writeInstalledConfig(t, dir, hostlayout.DefaultClientGroup, filepath.Join(dir, "id_ed25519"))
-	opts := Options{ConfigDir: dir, AllowSudo: true}
+	opts := Options{ConfigFile: config.FileIn(dir), AllowSudo: true}
 
 	took, err := opts.adoptInstalled()
 
@@ -276,7 +277,7 @@ func TestTheRenderedNotifierIsAdoptedBack(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), body, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{ConfigDir: dir, AllowSudo: true}
+	opts := Options{ConfigFile: config.FileIn(dir), AllowSudo: true}
 
 	if _, err := opts.adoptInstalled(); err != nil {
 		t.Fatal(err)
@@ -300,7 +301,7 @@ func TestAnAdoptedNotifierIsRefusedInItsOwnName(t *testing.T) {
 	opts := Options{
 		AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
 		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
-		ConfigDir: dir, AllowSudo: true,
+		ConfigFile: config.FileIn(dir), AllowSudo: true,
 	}
 	if _, err := opts.adoptInstalled(); err != nil {
 		t.Fatal(err)

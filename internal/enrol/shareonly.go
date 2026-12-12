@@ -33,10 +33,10 @@ func ShareOnly(opts Options) (Report, error) {
 	if err := refuseOversharing("share", opts.AgentUser, dir); err != nil {
 		return report, err
 	}
-	if err := refuseInstallDirs("share", opts.ConfigDir, dir); err != nil {
+	if err := refuseInstallDirs("share", opts.configFile(), dir); err != nil {
 		return report, err
 	}
-	cfg, err := config.Load(config.FileIn(opts.ConfigDir))
+	cfg, err := config.Load(opts.configFile())
 	if err != nil {
 		return report, err
 	}

@@ -157,7 +157,7 @@ func diagnoseStore(report *Report, opts Options, cfg *config.Config) {
 	}
 	// The group is half of it: world-readable secrets are reachable by accounts
 	// no group names.
-	dir := filepath.Join(opts.ConfigDir, "secrets")
+	dir := filepath.Join(opts.configDir(), "secrets")
 	if cfg != nil && len(cfg.Secret.Patterns) > 0 {
 		dir = filepath.Dir(cfg.Secret.Patterns[0])
 	}
@@ -178,7 +178,7 @@ func diagnoseStore(report *Report, opts Options, cfg *config.Config) {
 // programs the executor resolves. One file: a config.d left over from an older
 // install is not read, so it decides nothing.
 func diagnoseConfigWritable(report *Report, opts Options) {
-	configFile := config.FileIn(opts.ConfigDir)
+	configFile := opts.configFile()
 	if hostfs.Exists(configFile) && asaccount.CanWrite(opts.AgentUser, configFile) {
 		report.addf("config ownership", StatusFailed, "%s can write %s, which "+
 			"chooses what the executor runs", opts.AgentUser, configFile)
@@ -187,7 +187,7 @@ func diagnoseConfigWritable(report *Report, opts Options) {
 	// The creation rule is kept if it already exists, so an operator-created one
 	// never went through the install's own writeFile. Whoever can write it
 	// chooses which age keys future values are readable by.
-	sopsConfig := filepath.Join(opts.ConfigDir, ".sops.yaml")
+	sopsConfig := filepath.Join(opts.configDir(), ".sops.yaml")
 	if hostfs.Exists(sopsConfig) && asaccount.CanWrite(opts.AgentUser, sopsConfig) {
 		report.addf("config ownership", StatusFailed, "%s can write %s, which "+
 			"names the age recipients", opts.AgentUser, sopsConfig)
@@ -209,7 +209,7 @@ func diagnoseConfigWritable(report *Report, opts Options) {
 // broker answers, the refs resolve, and the next `faramir reload` is the first
 // thing to say otherwise.
 func diagnoseConfigReadable(report *Report, opts Options) {
-	configFile := config.FileIn(opts.ConfigDir)
+	configFile := opts.configFile()
 	if !hostfs.Exists(configFile) {
 		report.addf("config reach", StatusNA, "no %s", configFile)
 		return

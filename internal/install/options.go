@@ -28,10 +28,8 @@ type Options struct {
 	KeeperUser   string
 	ExecUser     string
 
-	// ConfigDir holds config.toml, the age key and the secrets directory. One
-	// path, so secrets in an encrypted home have the key that opens them there
-	// too.
-	ConfigDir string
+	// ConfigFile selects the configuration. Its parent holds the key and store.
+	ConfigFile string
 
 	// SSHKey relocates the identity the broker lends through an agent it owns, so
 	// the executor can authenticate with it without reading it. Empty takes the
@@ -107,7 +105,7 @@ type Options struct {
 	configRead   bool
 
 	// RepointConfig is consent to point this host's daemons at a different
-	// ConfigDir. Required because the units are one set with fixed names, so a
+	// configuration directory. Required because the units are one set with fixed names, so a
 	// second directory replaces the first rather than standing beside it: what
 	// the first held stops being managed while its age key and ciphertext stay
 	// on disk.
@@ -156,9 +154,7 @@ func (o *Options) applyDefaults() {
 	if o.ExecUser == "" {
 		o.ExecUser = hostlayout.DefaultExecUser
 	}
-	if o.ConfigDir == "" {
-		o.ConfigDir = hostlayout.DefaultConfigDir
-	}
+	o.ConfigFile = config.FileOrDefault(o.ConfigFile)
 	// From the loader, so the file this writes and the file it would read agree
 	// on what a default is.
 	command, secret := config.DefaultCommand(), config.DefaultSecret()
@@ -201,7 +197,7 @@ func (o *Options) layout() (hostlayout.Layout, error) {
 		ExecGroup:   o.ExecUser,
 		BrokerGroup: o.BrokerUser,
 		KeeperGroup: o.KeeperUser,
-		ConfigDir:   filepath.Clean(o.ConfigDir),
+		ConfigDir:   filepath.Dir(o.ConfigFile),
 		BinDir:      hostlayout.DefaultBinDir,
 		LibexecDir:  hostlayout.DefaultLibexecDir,
 		DocDir:      hostlayout.DefaultDocDir,
@@ -213,7 +209,7 @@ func (o *Options) layout() (hostlayout.Layout, error) {
 		SshAgent: hostfs.LookPathOr("ssh-agent", "/usr/bin/ssh-agent"),
 		SshAdd:   hostfs.LookPathOr("ssh-add", "/usr/bin/ssh-add"),
 	}
-	layout.ConfigFile = config.FileIn(layout.ConfigDir)
+	layout.ConfigFile = o.ConfigFile
 	// Beside the config, even inside the agent account's home: what keeps the
 	// operator out is the key's 0400 keeper ownership, owning the directory being
 	// permission to unlink the file rather than to read it. Following the config

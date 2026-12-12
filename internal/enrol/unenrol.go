@@ -12,7 +12,6 @@ import (
 
 	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/hostfs"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/sharetree"
 	"github.com/andornaut/faramir/internal/steps"
 	"github.com/andornaut/faramir/internal/version"
@@ -20,12 +19,13 @@ import (
 
 // UnenrolOptions removes one project's routing and maintenance registration.
 type UnenrolOptions struct {
-	Dir       string
-	AgentUser string
-	ConfigDir string
-	DryRun    bool
-	Missing   bool
-	Log       func(string)
+	Dir        string
+	AgentUser  string
+	ConfigDir  string
+	ConfigFile string
+	DryRun     bool
+	Missing    bool
+	Log        func(string)
 }
 
 // UnenrolReport includes retained protections and access in Warnings.
@@ -131,16 +131,14 @@ func resolveUnenrol(report *UnenrolReport, opts UnenrolOptions) (UnenrolOptions,
 		return opts, "", 0, fmt.Errorf("no directory at %s", dir)
 	}
 	report.Dir = dir
-	if opts.ConfigDir == "" {
-		opts.ConfigDir = hostlayout.DefaultConfigDir
-	}
+	opts.ConfigDir, opts.ConfigFile = enrolConfigPaths(opts.ConfigDir, opts.ConfigFile)
 	if err := refuseUnenrolAgent(opts.AgentUser); err != nil {
 		return opts, "", 0, err
 	}
 	if err := RefuseOversharing(dir, opts.AgentUser); err != nil {
 		return opts, "", 0, err
 	}
-	if err := RefuseInstallDirs(dir, opts.ConfigDir); err != nil {
+	if err := RefuseInstallDirs(dir, opts.ConfigFile); err != nil {
 		return opts, "", 0, err
 	}
 	uid, err := hostfs.LookupUser(opts.AgentUser)

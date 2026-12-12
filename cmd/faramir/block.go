@@ -121,12 +121,12 @@ func runBlockAdd(f blockFlags, blocked []config.BlockedPath) int {
 	if !requireRoot("block add") {
 		return 1
 	}
-	dir, err := resolveConfigDir(socketDefault())
+	configFile, err := resolveConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block add: %v\n", err)
 		return 1
 	}
-	report, added, err := install.AddBlockedPaths(installOptions(f.dryRun, dir), blocked)
+	report, added, err := install.AddBlockedPaths(installOptions(f.dryRun, configFile), blocked)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block add: %v\n", err)
 	}
@@ -191,13 +191,13 @@ func runBlockRemove(f blockFlags, asked []config.BlockedPath) int {
 	// which needs no root either, because an entry the install declares is
 	// removable whatever else refuses the same file. Every one of them, so a list
 	// carrying a built-in is refused whole rather than halfway through.
-	dir, err := resolveConfigDir(socketDefault())
+	configFile, err := resolveConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block rm: %v\n", err)
 		return 1
 	}
 	for _, entry := range asked {
-		if err := install.BuiltInRuleError(dir, entry); err != nil {
+		if err := install.BuiltInRuleError(configFile, entry); err != nil {
 			fmt.Fprintf(os.Stderr, "faramir block rm: %v\n", err)
 			return 1
 		}
@@ -205,7 +205,7 @@ func runBlockRemove(f blockFlags, asked []config.BlockedPath) int {
 	if !requireRoot("block rm") {
 		return 1
 	}
-	report, removed, err := install.RemoveBlockedPaths(installOptions(f.dryRun, dir), asked)
+	report, removed, err := install.RemoveBlockedPaths(installOptions(f.dryRun, configFile), asked)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block rm: %v\n", err)
 	}
@@ -270,7 +270,7 @@ func runBlockList(f blockFlags) int {
 	if bad != 0 {
 		return bad
 	}
-	dir, err := installedConfigDir(socketDefault())
+	configFile, err := installedConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block ls: %v\n", err)
 		return 1
@@ -278,7 +278,7 @@ func runBlockList(f blockFlags) int {
 	// 1 once the config could not be read, whatever is listed: the built-in half
 	// alone is not the whole answer.
 	status := 0
-	declared, err := install.BlockedPaths(dir)
+	declared, err := install.BlockedPaths(configFile)
 	if err != nil {
 		status = 1
 		// The built-in rules are compiled in and hold whatever the config says, so
@@ -293,7 +293,7 @@ func runBlockList(f blockFlags) int {
 	if f.builtIn {
 		declared = nil
 	}
-	rows := blockRows(dir, declared, !f.declared)
+	rows := blockRows(configFile, declared, !f.declared)
 	if f.json {
 		// [] rather than null, for the reason `link ls` gives.
 		if rows == nil {

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/config"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/layouttest"
 	"github.com/andornaut/faramir/internal/secretlink"
 )
@@ -80,7 +79,7 @@ func TestAddLinkRefusesBeforeItChangesAnything(t *testing.T) {
 			dir := writeLinkConfig(t, tc.entries)
 			before := readConfigFile(t, dir)
 
-			_, _, err := AddLink(Options{ConfigDir: dir}, tc.link)
+			_, _, err := AddLink(Options{ConfigFile: config.FileIn(dir)}, tc.link)
 
 			if err == nil {
 				t.Fatalf("AddLink accepted %+v", tc.link)
@@ -146,7 +145,7 @@ func TestAddLinkTakesTheSameEntryTwice(t *testing.T) {
 	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\npath = \""+present+"\"\n"+
 		"type = \"yaml\"\nkey = \"token\"\n")
 
-	_, added, err := AddLink(Options{ConfigDir: dir}, config.Link{
+	_, added, err := AddLink(Options{ConfigFile: config.FileIn(dir)}, config.Link{
 		Ref: "gh/token", Path: present, Type: secretlink.KindYAML, Key: "token"})
 
 	if added {
@@ -168,7 +167,7 @@ func TestRemoveLinkOnARefTheInstallDoesNotCarry(t *testing.T) {
 		"path = \"/home/operator/.config/gh/hosts.yml\"\ntype = \"yaml\"\nkey = \"token\"\n")
 	before := readConfigFile(t, dir)
 
-	_, removed, err := RemoveLink(Options{ConfigDir: dir}, "no/such-ref")
+	_, removed, err := RemoveLink(Options{ConfigFile: config.FileIn(dir)}, "no/such-ref")
 
 	if err != nil && strings.Contains(err.Error(), "names no link") {
 		t.Fatalf("removing a ref the config does not name was an error: %v", err)
@@ -188,7 +187,7 @@ func TestLinksAreWhatTheConfigDeclares(t *testing.T) {
 	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\n"+
 		"path = \"/home/operator/.config/gh/hosts.yml\"\ntype = \"yaml\"\nkey = \"token\"\n")
 
-	links, err := Links(dir)
+	links, err := Links(config.FileIn(dir))
 
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +198,7 @@ func TestLinksAreWhatTheConfigDeclares(t *testing.T) {
 
 	// A first install: the file is not there and that is not an error, an
 	// install with no links reading the same as one not made yet.
-	links, err = Links(t.TempDir())
+	links, err = Links(config.FileIn(t.TempDir()))
 	if err != nil {
 		t.Fatalf("an install with no config was an error: %v", err)
 	}
@@ -209,20 +208,16 @@ func TestLinksAreWhatTheConfigDeclares(t *testing.T) {
 
 	dir = writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\n"+
 		"path = \"relative/hosts.yml\"\ntype = \"text\"\n")
-	if _, err := Links(dir); err == nil {
+	if _, err := Links(config.FileIn(dir)); err == nil {
 		t.Error("an entry the daemons would refuse was listed as if it worked")
 	}
 }
 
-// The commands take a directory and join config.toml onto it, and no flag is
-// the installed one: a default of "" would join onto nothing and read the
-// working directory instead.
-func TestTheInstalledConfigDirectoryIsTheDefault(t *testing.T) {
-	if got := configDirOr(""); got != hostlayout.DefaultConfigDir {
-		t.Errorf("configDirOr(\"\") = %q, want %q", got, hostlayout.DefaultConfigDir)
-	}
-	if got := configDirOr("/somewhere/else"); got != "/somewhere/else" {
-		t.Errorf("configDirOr = %q, want the directory it was given", got)
+func TestDefaultInstallFile(t *testing.T) {
+	opts := Options{}
+	opts.applyDefaults()
+	if opts.ConfigFile != config.DefaultConfigPath {
+		t.Errorf("default config = %q, want %q", opts.ConfigFile, config.DefaultConfigPath)
 	}
 }
 

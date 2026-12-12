@@ -199,7 +199,7 @@ func runInit(f initFlags) error {
 		seconds[flag] = got
 	}
 
-	configDir, err := initConfigDir(f.configDir, socketDefault())
+	configFile, err := initConfigFile(f.configDir, socketDefault())
 	if err != nil {
 		reportErr("init", err)
 		return codeErr(1)
@@ -217,7 +217,7 @@ func runInit(f initFlags) error {
 		BrokerUser:    f.brokerUser,
 		KeeperUser:    f.keeperUser,
 		ExecUser:      f.execUser,
-		ConfigDir:     configDir,
+		ConfigFile:    configFile,
 		SSHKey:        f.sshKey,
 		KnownHosts:    f.knownHosts,
 		Agents:        f.initAgents,
@@ -242,7 +242,7 @@ func runInit(f initFlags) error {
 		// Named before anything is written: without --config-dir this was
 		// discovered, and an install written somewhere the operator did not expect
 		// is a second install rather than an error.
-		fmt.Fprintf(os.Stderr, "provisioning %s\n", opts.ConfigDir)
+		fmt.Fprintf(os.Stderr, "provisioning %s\n", opts.ConfigFile)
 	}
 
 	report, err := install.Run(opts)

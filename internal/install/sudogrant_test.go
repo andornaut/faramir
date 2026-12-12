@@ -20,7 +20,7 @@ func sudoGrantLayout(t *testing.T) hostlayout.Layout {
 	opts := Options{
 		AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
 		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
-		ConfigDir: "/opt/conf", AllowSudo: true,
+		ConfigFile: config.FileIn("/opt/conf"), AllowSudo: true,
 	}
 	opts.applyDefaults()
 	layout, err := opts.layout()
@@ -450,7 +450,7 @@ func notifyLayout(t *testing.T, argv ...string) (hostlayout.Layout, error) {
 	opts := Options{
 		AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
 		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
-		ConfigDir: "/opt/conf", AllowSudo: true, NotifyCommand: argv,
+		ConfigFile: config.FileIn("/opt/conf"), AllowSudo: true, NotifyCommand: argv,
 	}
 	opts.applyDefaults()
 	return opts.layout()
@@ -556,7 +556,7 @@ func TestAnUnusableNotifyCommandIsRefusedByInit(t *testing.T) {
 			opts := Options{
 				AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
 				BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
-				ConfigDir: "/opt/conf", AllowSudo: tc.sudo, NotifyCommand: tc.argv,
+				ConfigFile: config.FileIn("/opt/conf"), AllowSudo: tc.sudo, NotifyCommand: tc.argv,
 			}
 			opts.applyDefaults()
 			_, err := opts.layout()

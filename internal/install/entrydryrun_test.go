@@ -11,6 +11,7 @@ import (
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/layouttest"
+	"github.com/andornaut/faramir/internal/steps"
 )
 
 // entryEditable lets a whole entry edit run in a test: the layout accepts a
@@ -105,13 +106,25 @@ func TestADryRunBlockEditReportsTheChangeAndWritesNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			entryEditable(t)
 			dir := layouttest.BlockConfigDir(t, tc.entry)
+			selected := filepath.Join(dir, "alternate.toml")
+			if err := os.Rename(config.FileIn(dir), selected); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(config.FileIn(dir), []byte("invalid TOML"), 0o600); err != nil {
+				t.Fatal(err)
+			}
 			before := dirContents(t, dir)
 
-			report, err := tc.edit(Options{ConfigDir: dir, AgentUser: currentUserName(t), DryRun: true})
+			report, err := tc.edit(Options{ConfigFile: selected, AgentUser: currentUserName(t), DryRun: true})
 			if err != nil {
 				t.Fatal(err)
 			}
 
+			if !slices.ContainsFunc(report.Steps, func(step steps.Step) bool {
+				return step.Name == steps.LabelConfig && step.Detail == selected
+			}) {
+				t.Errorf("missing config write to %s", selected)
+			}
 			if !report.DryRun || !report.Changed {
 				t.Errorf("dry_run = %v, changed = %v, want both true", report.DryRun, report.Changed)
 			}
@@ -134,7 +147,7 @@ func TestADryRunLinkRemovalReportsTheChangeAndWritesNothing(t *testing.T) {
 		"type = \"yaml\"\nkey = \"token\"\n")
 	before := dirContents(t, dir)
 
-	report, removed, err := RemoveLink(Options{ConfigDir: dir, AgentUser: currentUserName(t),
+	report, removed, err := RemoveLink(Options{ConfigFile: config.FileIn(dir), AgentUser: currentUserName(t),
 		DryRun: true}, "gh/token")
 	if err != nil {
 		t.Fatal(err)

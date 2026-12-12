@@ -20,14 +20,13 @@ import (
 // own directories, and the paths its config names as linked or refused. One
 // function for both sides, so what `enrol` writes into a tree is what
 // `doctor` re-renders to compare it with, and a re-render is not read as drift.
-func RuleLayout(configDir string) hostlayout.Layout {
-	if configDir == "" {
-		configDir = hostlayout.DefaultConfigDir
-	}
-	layout := hostlayout.Layout{ConfigDir: configDir}
+// configFile names the exact file. Empty uses config.DefaultConfigPath.
+func RuleLayout(configFile string) hostlayout.Layout {
+	configFile = config.FileOrDefault(configFile)
+	layout := hostlayout.Layout{ConfigDir: filepath.Dir(configFile), ConfigFile: configFile}
 	// One read of the config for every field it supplies. A config that does not
 	// load leaves them empty, and the check that loads it reports why.
-	cfg, cfgErr := config.Load(config.FileIn(configDir))
+	cfg, cfgErr := config.Load(configFile)
 	if cfgErr == nil {
 		layout.Links = cfg.Secret.Links
 		layout.Blocked = cfg.Secret.Blocked
@@ -72,8 +71,8 @@ func RuleLayout(configDir string) hostlayout.Layout {
 // ConfiguredBlocked is every blocked path the install names, or nothing when the
 // config cannot be read: a config that does not load is reported by the check
 // that loads it.
-func ConfiguredBlocked(configDir string) []config.BlockedPath {
-	cfg, err := config.Load(config.FileIn(configDir))
+func ConfiguredBlocked(configFile string) []config.BlockedPath {
+	cfg, err := config.Load(config.FileOrDefault(configFile))
 	if err != nil {
 		return nil
 	}
@@ -318,8 +317,8 @@ type PluginData struct {
 	Path          string
 	DefaultExport bool
 	// Layout is what the rule renderers take: this install's own directories and
-	// the paths its config names as linked or refused. Built from the enrolment's
-	// --config-dir, so a store moved into a home is the one refused rather than
+	// the paths its config names as linked or refused. Built from the selected
+	// config file, so a store moved into a home is the one refused rather than
 	// the default, and built by RuleLayout so what an enrolment writes is what
 	// `doctor` re-renders to compare it with.
 	Layout hostlayout.Layout
@@ -329,10 +328,7 @@ type PluginData struct {
 // It is how the plugins and the hook registrations get the installed binary's
 // path compiled in rather than reading it from an environment the host
 // controls.
-func AssetFor(target *Target, file File, configDir string) ([]byte, error) {
-	if configDir == "" {
-		configDir = hostlayout.DefaultConfigDir
-	}
+func AssetFor(target *Target, file File, configFile string) ([]byte, error) {
 	return RenderData(file.Asset, PluginData{
 		// The compiled path, as uninstall and reload resolve it: a post-install
 		// command reads the binary where the install put it.
@@ -341,7 +337,7 @@ func AssetFor(target *Target, file File, configDir string) ([]byte, error) {
 		Family:        target.FamilyName(),
 		Path:          file.Path,
 		DefaultExport: file.DefaultExport,
-		Layout:        RuleLayout(configDir),
+		Layout:        RuleLayout(configFile),
 	})
 }
 

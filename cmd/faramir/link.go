@@ -77,14 +77,14 @@ func runLinkAdd(f linkFlags, ref, path string) int {
 	if !requireRoot("link add") {
 		return 1
 	}
-	dir, err := resolveConfigDir(socketDefault())
+	configFile, err := resolveConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link add: %v\n", err)
 		return 1
 	}
 	link := config.Link{Ref: ref, Path: path, Type: f.kind, Key: f.key,
 		Strict: f.strict}
-	report, added, err := install.AddLink(installOptions(f.dryRun, dir), link)
+	report, added, err := install.AddLink(installOptions(f.dryRun, configFile), link)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link add: %v\n", err)
 	}
@@ -145,12 +145,12 @@ func runLinkRemove(f linkFlags, ref string) int {
 	if !requireRoot("link rm") {
 		return 1
 	}
-	dir, err := resolveConfigDir(socketDefault())
+	configFile, err := resolveConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link rm: %v\n", err)
 		return 1
 	}
-	report, removed, err := install.RemoveLink(installOptions(f.dryRun, dir), ref)
+	report, removed, err := install.RemoveLink(installOptions(f.dryRun, configFile), ref)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link rm: %v\n", err)
 	}
@@ -204,12 +204,12 @@ func runLinkList(f linkFlags) int {
 	if bad != 0 {
 		return bad
 	}
-	dir, err := installedConfigDir(socketDefault())
+	configFile, err := installedConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link ls: %v\n", err)
 		return 1
 	}
-	links, err := install.Links(dir)
+	links, err := install.Links(configFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link ls: %v\n", err)
 		return 1
@@ -272,14 +272,14 @@ func runLinkList(f linkFlags) int {
 // caller has already resolved. Shared by `link` and `block`, which act on the
 // same install in the same way. dryRun is init's: every step computes its
 // answer and writes nothing, so the report says what a real run would change.
-func installOptions(dryRun bool, dir string) install.Options {
+func installOptions(dryRun bool, configFile string) install.Options {
 	return install.Options{
-		ConfigDir: dir,
-		DryRun:    dryRun,
+		ConfigFile: configFile,
+		DryRun:     dryRun,
 		// What [server] agent_user records, for the reason recordedOperator gives:
 		// these re-render the agent's rule files, and the account those are
 		// rendered against is not theirs to choose.
-		AgentUser: recordedOperator(config.FileIn(dir)),
+		AgentUser: recordedOperator(configFile),
 		// No per-step log: these commands are asked one question -- did the thing
 		// I named happen -- and the answer is the line they print. The steps are in
 		// the --json document for a caller that wants them.

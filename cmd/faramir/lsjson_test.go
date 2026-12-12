@@ -247,7 +247,7 @@ func TestTheListingIsSortedWithinEachHalf(t *testing.T) {
 	// declared entries would leave that half empty and pass whatever the code
 	// does.
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(`[secret]
+	if err := os.WriteFile(filepath.Join(dir, "alternate.toml"), []byte(`[secret]
 [[secret.block]]
 path = "/srv/zulu.key"
 [[secret.block]]
@@ -259,7 +259,7 @@ command = "op read"
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("FARAMIR_CONFIG", filepath.Join(dir, "config.toml"))
+	t.Setenv("FARAMIR_CONFIG", filepath.Join(dir, "alternate.toml"))
 	out, code := testio.CaptureStdout(t, func() int { return runBlockList(blockFlags{json: true}) })
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, out)

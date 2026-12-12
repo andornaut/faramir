@@ -13,7 +13,7 @@ import (
 func TestTheConfigReachCheckIsNotAFailureWhenThereIsNoConfig(t *testing.T) {
 	var report Report
 	diagnoseConfigReadable(&report, Options{
-		ConfigDir: t.TempDir(), BrokerUser: "faramir-broker",
+		ConfigFile: filepath.Join(t.TempDir(), "config.toml"), BrokerUser: "faramir-broker",
 	})
 	if len(report.Findings) != 1 {
 		t.Fatalf("findings = %+v, want one", report.Findings)
@@ -32,20 +32,21 @@ func TestTheConfigReachFailureSaysWhatItMeansForAReload(t *testing.T) {
 		t.Skip("this asserts what a caller who cannot read the config is told")
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[command]\n"), 0o644); err != nil {
+	configFile := filepath.Join(dir, "selected.toml")
+	if err := os.WriteFile(configFile, []byte("[command]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// An account that cannot be named answers no to canRead, which is the same
 	// answer the broker gives for a directory it cannot enter.
 	var report Report
 	diagnoseConfigReadable(&report, Options{
-		ConfigDir: dir, BrokerUser: "no-such-account-here",
+		ConfigFile: configFile, BrokerUser: "no-such-account-here",
 	})
 	if len(report.Findings) != 1 || report.Findings[0].Status != StatusFailed {
 		t.Fatalf("findings = %+v, want one failure", report.Findings)
 	}
 	detail := report.Findings[0].Detail
-	for _, want := range []string{"no-such-account-here", "config.toml", "reload"} {
+	for _, want := range []string{"no-such-account-here", configFile, "reload"} {
 		if !strings.Contains(detail, want) {
 			t.Errorf("the finding does not mention %q: %s", want, detail)
 		}

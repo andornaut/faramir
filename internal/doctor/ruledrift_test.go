@@ -33,7 +33,7 @@ func TestTheDriftFindingSaysItCannotTellWhoseRuleItIs(t *testing.T) {
 	}`)
 
 	var report Report
-	reportRuleDrift(&report, home, layouttest.Layout().ConfigDir)
+	reportRuleDrift(&report, home, filepath.Join(layouttest.Layout().ConfigDir, "config.toml"))
 
 	if len(report.Findings) != 1 {
 		t.Fatalf("findings = %+v, want exactly one", report.Findings)
@@ -68,7 +68,7 @@ func TestTheDriftFindingReportsACleanHome(t *testing.T) {
 	home := writeRules(t, ".claude/settings.json", string(current))
 
 	var report Report
-	reportRuleDrift(&report, home, layout.ConfigDir)
+	reportRuleDrift(&report, home, filepath.Join(layout.ConfigDir, "config.toml"))
 
 	if len(report.Findings) != 1 || report.Findings[0].Status != StatusOK {
 		t.Fatalf("findings = %+v, want one ok row", report.Findings)

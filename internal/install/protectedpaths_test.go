@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -162,7 +163,7 @@ func TestInitWritesTheDenyRulesIntoTheHome(t *testing.T) {
 			if file.Path == "" {
 				t.Fatalf("%s writes no %s", tc.agent, tc.file)
 			}
-			body, err := agentcfg.AssetFor(target, file, "/etc/faramir")
+			body, err := agentcfg.AssetFor(target, file, config.DefaultConfigPath)
 			if err != nil {
 				t.Fatal(err)
 			}

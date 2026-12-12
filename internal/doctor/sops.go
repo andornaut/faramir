@@ -21,7 +21,7 @@ import (
 // seals to, which of the managed files it governs, and whether the store still
 // matches it.
 func diagnoseSopsConfig(report *Report, opts Options) {
-	layout := hostlayout.Layout{ConfigDir: opts.ConfigDir}
+	layout := hostlayout.Layout{ConfigDir: opts.configDir()}
 	current := layout.SopsConfigPath()
 	if !hostfs.Exists(current) {
 		report.addf("sops config", StatusWarn, "no %s; sops cannot encrypt a new "+
@@ -64,7 +64,7 @@ func diagnoseSopsRecipients(report *Report, opts Options, path string) {
 	}
 	// The key is 0400 and the keeper's, so this answers only under sudo, and is
 	// reported as unchecked rather than as a pass.
-	keyPath := filepath.Join(opts.ConfigDir, "age.key")
+	keyPath := filepath.Join(opts.configDir(), "age.key")
 	keeper, err := keygen.AgeRecipient(keyPath)
 	if err != nil {
 		// A key that is not there is not a privilege problem, and telling root to

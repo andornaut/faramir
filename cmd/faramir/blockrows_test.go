@@ -11,7 +11,7 @@ import (
 // one of the rules faramir carries: the operator looks for the entry that put
 // it there and finds none.
 func TestADeclaredCommandStaysInTheTable(t *testing.T) {
-	rows := blockRows(t.TempDir(), []config.BlockedPath{{Command: "op read"}}, false)
+	rows := blockRows(config.FileIn(t.TempDir()), []config.BlockedPath{{Command: "op read"}}, false)
 	if len(rows) != 1 {
 		t.Fatalf("got %d rows, want the one declared entry", len(rows))
 	}
@@ -29,7 +29,7 @@ func TestADeclaredCommandStaysInTheTable(t *testing.T) {
 // sorted column with nothing to say it is there, and leaves no way to see
 // which rows `block rm` will refuse.
 func TestEveryBuiltInRuleGoesUnderTheTable(t *testing.T) {
-	rows := blockRows(t.TempDir(), []config.BlockedPath{{Path: "/srv/luks.key"}}, true)
+	rows := blockRows(config.FileIn(t.TempDir()), []config.BlockedPath{{Path: "/srv/luks.key"}}, true)
 	kinds := map[string]int{}
 	for _, row := range rows {
 		if row.Source == sourceBuiltIn {
@@ -58,7 +58,7 @@ func TestEveryDeclaredFormIsListed(t *testing.T) {
 		{Path: "/srv/luks.key"},
 		{Command: "op read"},
 	}
-	rows := blockRows(t.TempDir(), declared, false)
+	rows := blockRows(config.FileIn(t.TempDir()), declared, false)
 	if len(rows) != len(declared) {
 		t.Fatalf("got %d rows for %d entries", len(rows), len(declared))
 	}
@@ -77,7 +77,7 @@ func TestEveryDeclaredFormIsListed(t *testing.T) {
 // filtering the listing should not have to read prose to learn it, and the
 // table marks the kind cell from the same field.
 func TestAStrictEntryIsListedAsStrict(t *testing.T) {
-	rows := blockRows(t.TempDir(), []config.BlockedPath{
+	rows := blockRows(config.FileIn(t.TempDir()), []config.BlockedPath{
 		{Path: "/srv/luks.key", Strict: true},
 		{Path: "/srv/loose.key"},
 	}, false)
@@ -101,7 +101,7 @@ func TestAStrictEntryIsListedAsStrict(t *testing.T) {
 // field off reported them as the loosest kind of entry, which is what a
 // converge filtering on it would have read.
 func TestTheInstallsOwnDirectoriesAreListedAsStrict(t *testing.T) {
-	rows := blockRows(t.TempDir(), nil, true)
+	rows := blockRows(config.FileIn(t.TempDir()), nil, true)
 	paths := 0
 	for _, row := range rows {
 		if row.Source != sourceBuiltIn || row.Kind != kindPath {

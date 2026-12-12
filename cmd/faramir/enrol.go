@@ -10,7 +10,6 @@ import (
 	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/enrol"
-	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
 // enrolFlags is one `enrol` run. The tree defaults to the working
@@ -50,19 +49,19 @@ func runEnrol(f enrolFlags, args []string) int {
 	// A dry run writes nothing, so it has no wrong install to act on: asking
 	// about a tree from a host that has not been provisioned yet is what it is
 	// for, and Project takes the same latitude with a config it cannot read.
-	dir, err := resolveConfigDir(socketDefault())
+	file, err := resolveConfigFile(socketDefault())
 	if err != nil {
 		if !f.dryRun {
 			fmt.Fprintf(os.Stderr, "faramir enrol: %v\n", err)
 			return 1
 		}
-		dir = hostlayout.DefaultConfigDir
+		file = config.DefaultConfigPath
 	}
 
 	opts := enrol.Options{
 		Dir:         firstArg(args),
-		AgentUser:   operatorFromConfig(config.FileIn(dir)),
-		ConfigDir:   dir,
+		AgentUser:   operatorFromConfig(file),
+		ConfigFile:  file,
 		ClientGroup: f.clientGroup,
 		Agents:      f.agents,
 		DryRun:      f.dryRun,

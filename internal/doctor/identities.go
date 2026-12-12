@@ -170,7 +170,7 @@ func resolveIdentities(report *Report, opts Options, cfg *config.Config) (Option
 		return opts, false
 	}
 	opts.ClientGroup = cfg.Server.AllowedGroup
-	dir := filepath.Join(opts.ConfigDir, "secrets")
+	dir := filepath.Join(opts.configDir(), "secrets")
 	group, err := asaccount.GroupOf(dir)
 	if err != nil {
 		report.addf("identities", StatusFailed, "group owning %s unreadable; "+

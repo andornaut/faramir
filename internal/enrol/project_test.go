@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/sharetree"
 )
@@ -86,7 +87,7 @@ func TestEnrollingFaramirsOwnDirectoriesIsRefused(t *testing.T) {
 		{"/home/someone/src/project", false},
 		{"/srv/project", false},
 	} {
-		err := RefuseInstallDirs(tc.dir, configDir)
+		err := RefuseInstallDirs(tc.dir, config.FileIn(configDir))
 		if refused := err != nil; refused != tc.wantRefused {
 			t.Errorf("RefuseInstallDirs(%q) refused = %v (%v), want %v",
 				tc.dir, refused, err, tc.wantRefused)
@@ -99,13 +100,13 @@ func TestEnrollingFaramirsOwnDirectoriesIsRefused(t *testing.T) {
 func TestEnrollingAConfigDirUnderAHomeIsRefused(t *testing.T) {
 	const configDir = "/home/op/.config/faramir"
 	for _, dir := range []string{configDir, "/home/op/.config", configDir + "/secrets"} {
-		if err := RefuseInstallDirs(dir, configDir); err == nil {
+		if err := RefuseInstallDirs(dir, config.FileIn(configDir)); err == nil {
 			t.Errorf("RefuseInstallDirs(%q) with the config at %s was not refused",
 				dir, configDir)
 		}
 	}
 	// The positive control: the operator's checkout beside it is still enrollable.
-	if err := RefuseInstallDirs("/home/op/src/project", configDir); err != nil {
+	if err := RefuseInstallDirs("/home/op/src/project", config.FileIn(configDir)); err != nil {
 		t.Errorf("an ordinary tree was refused: %v", err)
 	}
 }

@@ -40,7 +40,7 @@ func TestAPrefixEntryReachingAnEnrolledTreeIsRefused(t *testing.T) {
 		{"a prefix of the home", home + "*"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, err := AddBlockedPaths(Options{ConfigDir: dir},
+			_, _, err := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)},
 				[]config.BlockedPath{{Path: tc.path}})
 			if err == nil {
 				t.Fatalf("blocked %q, and its rule reaches the enrolled tree", tc.path)

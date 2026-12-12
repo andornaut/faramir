@@ -317,7 +317,7 @@ func TestADropInIsNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 	if _, err := opts.adoptInstalled(); err != nil {
 		t.Fatal(err)
 	}
@@ -336,8 +336,8 @@ func TestADropInIsNotRead(t *testing.T) {
 func TestALinkOperationRendersTheSameConfigTheInstallDid(t *testing.T) {
 	dir := installDir(t)
 	installed := Options{
-		ConfigDir: dir,
-		AgentUser: "operator",
+		ConfigFile: config.FileIn(dir),
+		AgentUser:  "operator",
 		// Deliberately not the defaults: a value that matches the compiled-in one
 		// would round-trip whether it was recovered or not.
 		ClientGroup:   "devs",
@@ -363,7 +363,7 @@ func TestALinkOperationRendersTheSameConfigTheInstallDid(t *testing.T) {
 	}
 
 	// What AddLink and RemoveLink build, against nothing but the installed file.
-	next := Options{ConfigDir: dir, AgentUser: "operator"}
+	next := Options{ConfigFile: config.FileIn(dir), AgentUser: "operator"}
 	if err := keepInstalledGrant(&next, installedEdit(t, dir)); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestALinkOperationRendersTheSameConfigTheInstallDid(t *testing.T) {
 // installedEdit is the installed config in dir as an entry edit reads it.
 func installedEdit(t *testing.T, dir string) *configEdit {
 	t.Helper()
-	opts := Options{ConfigDir: dir}
+	opts := Options{ConfigFile: config.FileIn(dir)}
 	edit, err := openConfigEdit(&opts)
 	if err != nil {
 		t.Fatal(err)

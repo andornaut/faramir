@@ -254,7 +254,7 @@ func (r *runner) stepEnrolledTrees() error {
 		// this, an entry for one of faramir's own directories has every `init`
 		// writing an agent's settings back into it after an operator has cleaned
 		// them out.
-		if err := enrol.RefuseInstallDirs(tree.Dir, r.layout.ConfigDir); err != nil {
+		if err := enrol.RefuseInstallDirs(tree.Dir, r.layout.ConfigFile); err != nil {
 			refused = append(refused, tree.Dir)
 			continue
 		}
@@ -275,7 +275,7 @@ func (r *runner) stepEnrolledTrees() error {
 				continue
 			}
 			asTarget := func(file agentcfg.File) ([]byte, error) {
-				return agentcfg.AssetFor(target, file, r.layout.ConfigDir)
+				return agentcfg.AssetFor(target, file, r.layout.ConfigFile)
 			}
 			made, paths, err := agentcfg.WriteFiles(r.fs, r.warnf, tree.Dir, r.layout.ConfigDir,
 				uid, gid, 0o2770|os.ModeSetgid, true, asTarget, target.Files)

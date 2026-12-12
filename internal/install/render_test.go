@@ -275,22 +275,27 @@ func TestLayoutValidation(t *testing.T) {
 	}{
 		{
 			name: "relative config dir",
-			opts: Options{ConfigDir: "faramir"},
+			opts: Options{ConfigFile: config.FileIn("faramir")},
 			want: "absolute",
 		},
 		{
 			name: "config dir systemd would word-split",
-			opts: Options{ConfigDir: "/etc/far amir"},
+			opts: Options{ConfigFile: config.FileIn("/etc/far amir")},
 			want: "whitespace",
 		},
 		{
 			name: "config dir systemd would expand",
-			opts: Options{ConfigDir: "/etc/%faramir"},
+			opts: Options{ConfigFile: config.FileIn("/etc/%faramir")},
 			want: "'%'",
 		},
 		{
+			name: "config filename systemd would expand",
+			opts: Options{ConfigFile: "/etc/faramir/custom%i.toml"},
+			want: "config filename",
+		},
+		{
 			name: "two service accounts sharing a uid",
-			opts: Options{ConfigDir: "/etc/faramir", ExecUser: "faramir-broker"},
+			opts: Options{ConfigFile: config.FileIn("/etc/faramir"), ExecUser: "faramir-broker"},
 			want: "its own account",
 		},
 	}
@@ -330,7 +335,7 @@ func TestTheSSHKeyDefaultsBesideTheAgeKey(t *testing.T) {
 	opts := Options{
 		AgentUser: "op", ClientGroup: hostlayout.DefaultClientGroup,
 		BrokerUser: hostlayout.DefaultBrokerUser, KeeperUser: hostlayout.DefaultKeeperUser,
-		ExecUser: hostlayout.DefaultExecUser, ConfigDir: "/home/op/.config/faramir",
+		ExecUser: hostlayout.DefaultExecUser, ConfigFile: config.FileIn("/home/op/.config/faramir"),
 	}
 	layout, err := opts.layout()
 	if err != nil {
@@ -377,7 +382,7 @@ func testLayout() hostlayout.Layout {
 		BrokerUser:   "br",
 		KeeperUser:   "kp",
 		ExecUser:     "ex",
-		ConfigDir:    "/opt/conf",
+		ConfigFile:   config.FileIn("/opt/conf"),
 	}
 	opts.applyDefaults()
 	layout, err := opts.layout()

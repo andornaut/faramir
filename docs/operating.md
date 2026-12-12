@@ -49,13 +49,15 @@ Order | Source
 2 | the running broker's own answer, asked at `$FARAMIR_SOCKET`, else `/run/faramir/broker.sock`
 3 | `FARAMIR_CONFIG` in the broker unit's `[Service] Environment=` assignments and sorted drop-ins, which covers a host whose config moved and whose broker is down
 
-If nothing answers, the command fails and names both places it asked. It does not fall back to the compiled-in default: acting on the wrong install is worse than an error. A config file the ladder named but did not find fails the command that reads it, and `doctor` reports it as a failed `config` check. `$FARAMIR_CONFIG` is the override, and the only setting an operator needs to give. It names the config **file**, not its directory; a directory value is refused.
+If nothing answers, the command fails and names both places it asked. It does not fall back to the compiled-in default: acting on the wrong install is worse than an error. A config file the ladder named but did not find fails the command that reads it, and `doctor` reports it as a failed `config` check. `$FARAMIR_CONFIG` is the override, and the only setting an operator needs to give. It names the config **file**, not its directory; a directory value is refused. Listings, edits and rule generation use that exact filename. The enrollment record and managed store remain in its parent directory.
 
 Unit discovery handles quoted assignments, continuations and C-style escapes. Later assignments override earlier ones. An empty `Environment=` resets them. An unreadable file or malformed declaration stops discovery. The config path must be absolute: `%%` means a literal percent, but dynamic systemd specifiers are unsupported. Discovery does not read `EnvironmentFile=` contents. Use `$FARAMIR_CONFIG` explicitly if that is how the unit receives its path.
 
 `init` is the exception and takes `--config-dir`: a host with no install has no broker to ask and no unit to read, and `init`'s caller decides where the config goes. It asks the broker and reads the unit like the other commands, then falls back to `/etc/faramir` only if no install was found, not after a discovery error. It prints its choice before writing. `init` ignores `$FARAMIR_CONFIG`: it is a shell variable that `sudo -E` carries through, and a leftover from an earlier command must not decide where a host is provisioned.
 
-`enrol --dry-run` is the other exception. It runs without an install: it writes nothing, so it has no wrong install to act on, and reporting on a tree from an unprovisioned host is what it is for.
+`uninstall` can resume after an interrupted removal has deleted the units. It uses default paths only when discovery finds no install. An unreadable or malformed unit stops removal.
+
+`enrol --dry-run` also works without an install. It reports on the tree without writing changes.
 
 `$FARAMIR_CONFIG` selects the install and nothing else. It does not stop a command from asking the broker. `doctor` asks whichever broker it points at, because a check that needs the broker's version must ask before it can report that the broker did not answer. Asking activates a stopped socket, so `doctor` samples the socket states before the round trip and reports the host as it found it.
 

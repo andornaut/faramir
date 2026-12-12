@@ -3,6 +3,7 @@ package enrol
 import (
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
@@ -20,13 +21,13 @@ func TestARecordedTreeIsHeldToWhatAnEnrolmentWouldAllow(t *testing.T) {
 		"/etc/faramir/secrets",
 		"/var/log/faramir",
 	} {
-		if err := RefuseInstallDirs(dir, "/etc/faramir"); err == nil {
+		if err := RefuseInstallDirs(dir, config.FileIn("/etc/faramir")); err == nil {
 			t.Errorf("a recorded %s would be written into: enrol refuses to "+
 				"enrol it, and the step that reads the record asks the same question", dir)
 		}
 	}
 	// The ordinary case the check must not reach.
-	if err := RefuseInstallDirs("/home/op/project", "/etc/faramir"); err != nil {
+	if err := RefuseInstallDirs("/home/op/project", config.FileIn("/etc/faramir")); err != nil {
 		t.Errorf("a recorded project tree was refused: %v", err)
 	}
 }

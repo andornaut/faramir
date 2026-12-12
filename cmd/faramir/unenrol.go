@@ -6,7 +6,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/enrol"
 )
 
@@ -30,14 +29,14 @@ func newUnenrolCmd() *cobra.Command {
 			return atMostOneArg("directory")(c, args)
 		},
 		RunE: func(c *cobra.Command, args []string) error {
-			dir, err := resolveConfigDir(socketDefault())
+			file, err := resolveConfigFile(socketDefault())
 			if err != nil {
 				reportErr("unenrol", err)
 				return codeErr(1)
 			}
 			opts := enrol.UnenrolOptions{
-				Dir: firstArg(args), AgentUser: operatorFromConfig(config.FileIn(dir)),
-				ConfigDir: dir, DryRun: dryRun, Missing: missing,
+				Dir: firstArg(args), AgentUser: operatorFromConfig(file),
+				ConfigFile: file, DryRun: dryRun, Missing: missing,
 			}
 			if !asJSON {
 				opts.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }

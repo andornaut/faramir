@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -13,7 +14,6 @@ import (
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/fserr"
 	"github.com/andornaut/faramir/internal/hostfs"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/secretlink"
 	"github.com/andornaut/faramir/internal/sharetree"
 	"github.com/andornaut/faramir/internal/steps"
@@ -195,7 +195,7 @@ func AddLink(opts Options, link config.Link) (Report, bool, error) {
 	if err := config.ValidateLink(link); err != nil {
 		return Report{}, false, err
 	}
-	configDir := configDirOr(opts.ConfigDir)
+	configDir := filepath.Dir(config.FileOrDefault(opts.ConfigFile))
 	// The spelling the operator typed, kept before it is resolved. The entry has
 	// to name the file that holds the value, the group and mode check landing
 	// there whatever name reached it, so a symlink is resolved rather than
@@ -534,7 +534,7 @@ func RemoveLink(opts Options, ref string) (Report, config.Link, error) {
 		// The link was what refused the file to the agent. Said, unless a block
 		// entry still covers it, because nothing else would: the file is where
 		// it was and reads as it did.
-		if removed.Ref != "" && !stillBlocked(configDirOr(opts.ConfigDir), removed.Path) {
+		if removed.Ref != "" && !stillBlocked(opts.ConfigFile, removed.Path) {
 			report.Warnings = append(report.Warnings, fmt.Sprintf(
 				"%s is no longer refused to the agent\n"+
 					"  run `sudo faramir block add --path %s` to refuse it again",
@@ -547,8 +547,8 @@ func RemoveLink(opts Options, ref string) (Report, config.Link, error) {
 // stillBlocked is whether a block entry names path or a directory above it. A
 // config that cannot be read answers false, so the caller warns rather than
 // staying quiet.
-func stillBlocked(configDir, path string) bool {
-	entries, err := BlockedPaths(configDir)
+func stillBlocked(configFile, path string) bool {
+	entries, err := BlockedPaths(configFile)
 	if err != nil {
 		return false
 	}
@@ -584,15 +584,8 @@ func withoutLinkDerivation(opts Options, existing []config.BlockedPath,
 }
 
 // Links is what the install declares, for `faramir link ls`.
-func Links(configDir string) ([]config.Link, error) {
-	return config.BaseLinks(config.FileIn(configDirOr(configDir)))
-}
-
-func configDirOr(dir string) string {
-	if dir == "" {
-		return hostlayout.DefaultConfigDir
-	}
-	return dir
+func Links(configFile string) ([]config.Link, error) {
+	return config.BaseLinks(config.FileOrDefault(configFile))
 }
 
 // probeLink asks whether the broker's own account can read the file and get a

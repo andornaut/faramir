@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/layouttest"
 )
 
@@ -183,7 +184,7 @@ func TestMergedAgentAssetsAreJSON(t *testing.T) {
 			if !file.Merge {
 				continue
 			}
-			body, err := AssetFor(target, file, layout.ConfigDir)
+			body, err := AssetFor(target, file, config.FileIn(layout.ConfigDir))
 			if err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
@@ -218,7 +219,7 @@ func TestPluginAssetsNameTheirOwnHost(t *testing.T) {
 				continue
 			}
 			hosts++
-			body, err := AssetFor(target, file, layouttest.Layout().ConfigDir)
+			body, err := AssetFor(target, file, config.FileIn(layouttest.Layout().ConfigDir))
 			if err != nil {
 				t.Fatal(err)
 			}
