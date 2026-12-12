@@ -199,6 +199,8 @@ Form | Blocks | Matched against
 `--path` | one file or directory on this host, and everything under it | the path as written, so it must be absolute and in its shortest form
 `--command` | what may not be run, written as it would be typed | the start of a command, so `grep` naming one is left alone
 
+Command rules distinguish literal arguments from scripts passed to a shell. [What each form accepts](docs/configuration.md#what-each-form-accepts).
+
 **Name the directory, not the files in it.** `--path ~/.ssh` refuses every key under it, including one named `identity` and whatever an `IdentityFile` line points at. A list of file names covers only the ones you thought of.
 
 **A symlink is recorded at both names.** A rule matches the path a command names, so a dotfiles-managed config blocked under `~/.config/app/config.json` alone stays readable under the checkout path it points at. `block add` resolves the path and writes the target as a second entry; `block rm` on the one you declared takes both away.
@@ -354,7 +356,7 @@ These two are how a value reaches a command. `redact`, `status`, `version`, `hel
 
 ## Configuration
 
-Settings live in `<config-dir>/config.toml`, which `init` rewrites on every run from [etc/config.toml.tmpl](etc/config.toml.tmpl). It is faramir's file: change a value with the flag that sets it, and a re-run keeps what it finds.
+Settings live in the [selected config file](docs/operating.md#finding-the-install), normally `<config-dir>/config.toml`. Without `--config-dir`, `init` preserves the filename discovered from the broker or its unit. It ignores the shell's `FARAMIR_CONFIG` override, which other commands use. It rewrites the file on every run from [etc/config.toml.tmpl](etc/config.toml.tmpl). It is faramir's file: change a value with the flag that sets it, and a re-run keeps what it finds.
 
 There is no command allowlist. A brokered command is bounded by the executor's uid, then by `[command.env] PATH`, `[command] max_timeout_sec`, the output cap and `[secret] min_length`. Reference: [docs/configuration.md](docs/configuration.md).
 

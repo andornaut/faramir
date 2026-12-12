@@ -26,7 +26,7 @@ Every path the install creates, what owns it, and what each account can reach th
 <config-dir>/id_ed25519         0600 faramir-broker:faramir-broker, the key it lends; .pub 0644
 <config-dir>/secrets/           2750 root:<secrets-group>, the managed sops files, each 0640
 <config-dir>/.sops.yaml         0644 root:root, the creation rule; above the secrets directory, not in it
-<config-dir>/config.toml        0644 root:root, faramir's own, rewritten every run
+<config-file>                  0644 root:root, faramir's own, rewritten every run
 
 /var/lib/faramir-broker/        the broker's home, a StateDirectory=; .ssh/ 0700
 /var/lib/faramir-keeper/        the keeper's home, a StateDirectory= as well
@@ -39,6 +39,8 @@ Every path the install creates, what owns it, and what each account can reach th
 <config-dir>/enrolled.json      0600 root:root, which trees were enrolled and for what; advisory, and doctor's
 <any tree you enrol>            2770 <operator>:<client-group>, setgid
 ```
+
+The [selected config file](operating.md#finding-the-install), `<config-file>`, is normally `<config-dir>/config.toml`. Its parent is `<config-dir>` throughout this layout. An `init` re-run without `--config-dir` preserves the filename discovered from the broker or its unit.
 
 `sudo-env` is in `/usr/local/libexec/faramir` with the other files the install renders for its own use. It is not in `/etc/sudoers.d`, because sudo parses every file there, and not in `<config-dir>`, because an uninstall keeps that directory. It is owned by root, in a directory the executor's uid cannot write, because PAM reads it as root: if that uid could rewrite the file, it could set root's environment. It is not world-readable either, though nothing in it is a value: root is its only reader, so the bit grants nobody anything.
 
