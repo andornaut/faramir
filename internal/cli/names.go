@@ -46,6 +46,7 @@ var Operator = []string{
 	"vault add",
 	"vault edit",
 	"vault ls",
+	"vault migrate-age",
 	"vault rm",
 	"version",
 }

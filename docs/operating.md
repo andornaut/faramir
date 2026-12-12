@@ -248,6 +248,26 @@ A second reader and a backup cover different losses. Another reader keeps the *v
 - **The rule is `<config-dir>/.sops.yaml`, and no flag names another.** Both commands hand sops that file and judge it against the managed file's real path, not the tmpfs copy the plaintext passes through. Left to search, sops walks up from the current working directory, which may be a tree the coding agent writes, and an `unencrypted_regex` in a rule found there would write managed values in the clear. `$FARAMIR_CONFIG` moves the whole install, which is how to act on another one. If the file is removed, `edit` falls back to sops' defaults and `reseal` stops, because that file is where its recipients come from.
 - **A file no creation rule covers cannot be written back.** `edit` checks before opening the editor, so the result is a refusal rather than the loss of what you typed. `doctor` checks every managed file under `rule coverage`. This only happens when the rule was narrowed, or the managed store contains a file the shipped `*.sops.yml` rule does not match.
 
+## Migrating an existing age keeper to hybrid keys
+
+`faramir vault migrate-age --dry-run --json` previews the one-time migration of
+every managed vault in this install. An existing hybrid install reports
+`already_hybrid`. Resolve recipient drift and replace or remove any other legacy
+readers before migrating. A hybrid recovery recipient stays on the store.
+
+During a maintenance window, stop the keeper service and socket and pause other
+vault writers. Run `faramir vault migrate-age --json` as root. It first stages
+fresh ciphertext and verifies it with the new key. During publication the key
+file temporarily holds both identities, so an interrupted switch can be
+resumed with the same command. Keep the keeper offline until the command
+reports `ready_for_restart`.
+
+Start the keeper again and confirm it can serve the migrated vaults. Run
+`faramir vault migrate-age --finalize --json` as root to remove the private
+recovery snapshot after verification. The snapshot contains the prior identity,
+rule and ciphertext, so keep access restricted. A rollback must restore those
+files together. Old backups still use their original keys.
+
 ## Backing up and restoring
 
 Back up the config directory as a unit. `/etc/faramir` holds the age key, the creation rule and the ciphertext, and none of the three is useful without the others.
