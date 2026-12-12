@@ -46,7 +46,19 @@ func decide(command string) (string, bool) {
 			spellings = append(spellings, cleaned)
 		}
 	}
+	var commands denyrules.Commands
+	parsed := false
 	for _, p := range loadPatterns() {
+		if commandRule(p.source) {
+			if !parsed {
+				commands = denyrules.ShellCommands(stripped)
+				parsed = true
+			}
+			if _, hit := commands.Match(p.re); hit != "" {
+				return p.source, true
+			}
+			continue
+		}
 		for _, spelling := range spellings {
 			if !p.re.MatchString(spelling) {
 				continue
@@ -61,6 +73,10 @@ func decide(command string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func commandRule(pattern string) bool {
+	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindCommand))
 }
 
 // matchingSegment returns the one command in a line that the reported pattern
@@ -82,6 +98,10 @@ func matchingSegment(command, pattern string) string {
 	for _, p := range loadPatterns() {
 		if p.source != pattern {
 			continue
+		}
+		if commandRule(pattern) {
+			call, _ := denyrules.ShellCommands(stripFaramirCalls(command)).Match(p.re)
+			return call
 		}
 		for _, segment := range segments {
 			// The same readings decide asked, and the same exemption: without it

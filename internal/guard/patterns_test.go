@@ -8,9 +8,51 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/denyrules"
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
+
+func TestDeclaredCommandsFollowShellGrammar(t *testing.T) {
+	layout := hostlayout.Layout{Blocked: []config.BlockedPath{
+		{Command: "mrs"}, {Command: "op read"}, {Path: "/srv/private/input.txt", Strict: true},
+	}}
+	path := filepath.Join(t.TempDir(), "patterns")
+	rules, err := agentcfg.RenderDenyPatterns(layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, rules, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FARAMIR_DENY_PATTERNS", path)
+	for _, line := range []string{
+		`arbitrary --option '(github.com/andornaut/mrs)' | another "a; mrs"`,
+		"unknown 'one\nmrs' && other '(op read)'",
+		`sh -c 'arbitrary "a; mrs"'`,
+		`echo '$(mrs)' # mrs`,
+	} {
+		if _, denied := decide(line); denied {
+			t.Errorf("refused argument data in %q", line)
+		}
+	}
+	for _, line := range []string{
+		"mrs", "/usr/local/bin/mrs", "env mrs", "sh -c 'mrs'", `"mrs"`, `op 'read'`,
+		`arbitrary "$(mrs)"`, "sh <<'END'\nmrs\nEND", "echo 'broken; mrs",
+	} {
+		if pattern, denied := decide(line); !denied || !commandRule(pattern) {
+			t.Errorf("missing command refusal for %q", line)
+		}
+	}
+	if pattern, denied := decide(`unknown '(mrs)' '/srv/private/input.txt'`); !denied || commandRule(pattern) {
+		t.Error("quoted path lost its path refusal")
+	}
+	const compound = `unknown '(mrs)'; mrs real`
+	pattern, _ := decide(compound)
+	if got := matchingSegment(compound, pattern); got != "mrs real" {
+		t.Errorf("matched segment %q, want the invocation", got)
+	}
+}
 
 // The shipped file is a template, so the paths it refuses are the ones an
 // install writes into it. Rendered against the compiled defaults.

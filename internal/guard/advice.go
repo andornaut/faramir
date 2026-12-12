@@ -203,6 +203,10 @@ func matchedText(command, pattern string) string {
 		if p.source != pattern {
 			continue
 		}
+		if commandRule(pattern) {
+			_, hit := denyrules.ShellCommands(stripFaramirCalls(command)).Match(p.re)
+			return hit
+		}
 		for _, segment := range denyrules.Segments(stripFaramirCalls(command)) {
 			if !p.re.MatchString(segment) || !p.re.MatchString(withoutWrapper(segment)) {
 				continue

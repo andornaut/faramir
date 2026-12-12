@@ -94,6 +94,8 @@ linters:
           match-type: prefix
         - module: go.yaml.in/
           match-type: prefix
+        - module: mvdan.cc/sh/v3
+          match-type: exact
     gosec:
       excludes:
         - G109 # strconv.Atoi to int32 - uid and gid values from the passwd database

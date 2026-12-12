@@ -26,7 +26,9 @@ import (
 // than wrapped. A refusal of real work is what gets a deny list turned off.
 //
 // RE2 has no lookbehind, so what precedes is consumed rather than asserted.
-const CommandPosition = `(?:^|[;&|(){}\n])\s*` +
+const CommandPosition = `(?:^|[;&|(){}\n])\s*` + commandPrefixes
+
+const commandPrefixes = `(?:` +
 	// Anything that runs something else, repeated: `sudo nice op read` is the
 	// command at a position two prefixes deep.
 	//
@@ -34,7 +36,7 @@ const CommandPosition = `(?:^|[;&|(){}\n])\s*` +
 	// belong to it: that is what makes `sudo -u me op read` reach the command.
 	// RE2 finds a match where one exists, so the same expression still matches
 	// `sudo -n op read`, where the word after the flag is the command itself.
-	`(?:(?:sudo|doas|nohup|time|command|xargs|stdbuf|nice|ionice)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
+	`(?:sudo|doas|nohup|time|command|xargs|stdbuf|nice|ionice)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
 	`|env(?:\s+\S+=\S+)*\s+` +
 	`|\S+=\S+\s+` +
 	// A shell given a command string, where the opening quote is what the

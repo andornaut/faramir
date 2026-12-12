@@ -102,7 +102,19 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 		return declaredRule{}, false
 	}
 	spellings := declaredSpellings(cmd, cwd)
+	var commands denyrules.Commands
+	parsed := false
 	for _, rule := range d.rules {
+		if rule.Kind == denyrules.KindCommand {
+			if !parsed {
+				commands = denyrules.ArgvCommands(cmd)
+				parsed = true
+			}
+			if _, hit := commands.Match(rule.re); hit != "" {
+				return rule, true
+			}
+			continue
+		}
 		if slices.ContainsFunc(spellings, rule.re.MatchString) {
 			return rule, true
 		}
@@ -155,11 +167,6 @@ func appendSpelling(out []string, spelling string) []string {
 	return out
 }
 
-// shells whose -c argument is a command line rather than a file to run.
-var shellNames = map[string]bool{
-	"sh": true, "bash": true, "dash": true, "ash": true, "zsh": true, "ksh": true,
-}
-
 // shellScripts separates an argv's own words from the command lines it hands a
 // shell, so each is read as what it is.
 //
@@ -172,7 +179,7 @@ func shellScripts(cmd []string) (words, scripts []string) {
 	var shell bool
 	for i := 0; i < len(cmd); i++ {
 		word := cmd[i]
-		if shellNames[filepath.Base(word)] {
+		if denyrules.IsShell(filepath.Base(word)) {
 			shell = true
 		}
 		if shell && word == "-c" && i+1 < len(cmd) {

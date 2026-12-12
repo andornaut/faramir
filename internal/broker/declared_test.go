@@ -157,6 +157,31 @@ func TestADeclaredCommandIsRefusedThroughTheBroker(t *testing.T) {
 	}
 }
 
+func TestDeclaredCommandsRespectArgumentBoundaries(t *testing.T) {
+	check := blocking(config.BlockedPath{Command: "mrs"},
+		config.BlockedPath{Path: "/srv/private/input.txt", Strict: true})
+	for _, argv := range [][]string{
+		{"unknown", "import (github.com/andornaut/mrs)", "one; mrs"},
+		{"another", "one\nmrs"}, {"sh", "-c", "unknown '(mrs)'"},
+	} {
+		if _, denied := check.refuses(argv, "/tmp"); denied {
+			t.Errorf("refused argument data in %q", argv)
+		}
+	}
+	for _, argv := range [][]string{
+		{"mrs"}, {"/usr/local/bin/mrs"}, {"env", "mrs"},
+		{"sh", "-c", "unknown '(mrs)'; mrs"}, {"bash", "-lc", "echo ok | mrs"},
+	} {
+		if rule, denied := check.refuses(argv, "/tmp"); !denied || rule.Kind != denyrules.KindCommand {
+			t.Errorf("missing command refusal for %q", argv)
+		}
+	}
+	argv := []string{"unknown", "(mrs)", "/srv/private/input.txt"}
+	if rule, denied := check.refuses(argv, "/tmp"); !denied || rule.Kind != denyrules.KindBlockedStrict {
+		t.Error("lost strict path refusal")
+	}
+}
+
 // A host that declares nothing refuses nothing. Worth holding: the rules are
 // built from an alternation, and an empty one matches the empty string beside
 // any reader, which would refuse every command on every host that never ran
