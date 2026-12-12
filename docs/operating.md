@@ -255,14 +255,15 @@ every managed vault in this install. An existing hybrid install reports
 `already_hybrid`. Resolve recipient drift and replace or remove any other legacy
 readers before migrating. A hybrid recovery recipient stays on the store.
 
-During a maintenance window, stop the keeper service and socket and pause other
-vault writers. Run `faramir vault migrate-age --json` as root. It first stages
-fresh ciphertext and verifies it with the new key. During publication the key
+During a maintenance window, stop both the broker and keeper services and
+their sockets, and pause other vault writers. As root, run
+`faramir vault migrate-age --json` to stage fresh ciphertext and verify it
+with the new key. During publication the key
 file temporarily holds both identities, so an interrupted switch can be
 resumed with the same command. Keep the keeper offline until the command
 reports `ready_for_restart`.
 
-Start the keeper again and confirm it can serve the migrated vaults. Run
+Start both sockets again and confirm the broker can serve the migrated vaults. Run
 `faramir vault migrate-age --finalize --json` as root to remove the private
 recovery snapshot after verification. The snapshot contains the prior identity,
 rule and ciphertext, so keep access restricted. A rollback must restore those

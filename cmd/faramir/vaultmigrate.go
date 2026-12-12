@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -19,19 +18,21 @@ func newVaultMigrateAgeCmd() *cobra.Command {
 		Args:  noArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if dryRun && finalize {
-				return errors.New("--dry-run and --finalize are mutually exclusive")
+				return usagef("--dry-run and --finalize are mutually exclusive")
 			}
 			if !requireRoot("vault migrate-age") {
 				return codeErr(1)
 			}
-			cfg, err := loadResolved(socketDefault())
+			// Contacting the broker can activate it and start the keeper while
+			// an operator is trying to keep the installation offline.
+			cfg, err := loadDaemonConfig()
 			if err != nil {
-				return err
+				return migrationCommandError(c, err)
 			}
 			dir := filepath.Dir(cfg.Path)
-			report, err := vault.MigrateAge(dir, cfg.Secret.Patterns, dryRun, finalize, offlineKeeper)
+			report, err := vault.MigrateAge(dir, cfg.Secret.Patterns, dryRun, finalize, offlineVault)
 			if err != nil {
-				return err
+				return migrationCommandError(c, err)
 			}
 			if asJSON {
 				return codeErr(printJSON("vault migrate-age", report))
@@ -46,8 +47,13 @@ func newVaultMigrateAgeCmd() *cobra.Command {
 	return c
 }
 
-func offlineKeeper() error {
-	for _, unit := range []string{hostunit.KeeperUnit, "faramir-keeper.socket"} {
+func migrationCommandError(c *cobra.Command, err error) error {
+	c.PrintErrf("faramir vault migrate-age: %v\n", err)
+	return codeErr(1)
+}
+
+func offlineVault() error {
+	for _, unit := range []string{"faramir-broker.socket", hostunit.BrokerUnit, "faramir-keeper.socket", hostunit.KeeperUnit} {
 		state, ok := hostunit.State(unit)
 		if !ok || state != "inactive" && state != "failed" {
 			return fmt.Errorf("stop %s before migrating vaults", unit)
