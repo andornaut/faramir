@@ -36,20 +36,11 @@ func (r *runner) stepValidate() error {
 		return fmt.Errorf("broker --check report unreadable: %w", jsonErr)
 	}
 	if checkErr != nil {
-		// A configured file not yet created is what every first install looks like.
-		// The running broker still refuses to serve, but failing the install over it
-		// leaves no way to reach a working host. What is left is sorted by what it
-		// costs to leave standing: a managed file that is there and did not load is
-		// fatal, the broker withholding every command's output while it stands,
-		// while a linked ref or a value the redactor refused is one credential the
-		// broker names and refuses on its own, and is reported instead.
+		// A first install can have no managed files yet. Report the absence
+		// so the operator can finish setting up the store.
 		if report.NoSecretsYet() {
 			absent := report.Secrets.UnresolvedPatterns
-			// What it does is refuse, not run bare. Said that way round: a warning
-			// that reads as an exposure teaches the wrong reflex for the day a value
-			// set really does fail to load.
-			r.warnf("no managed file matches %s yet; the broker refuses every brokered command",
-				strings.Join(absent, ", "))
+			r.warnf("no managed file matches %s yet", strings.Join(absent, ", "))
 			r.step("validate", false, "no secrets yet")
 			return nil
 		}

@@ -53,10 +53,8 @@ func (c CheckReport) OnlyNotRedactable() bool {
 		!c.refStatesOtherThan(len(c.Secrets.NotRedactable))
 }
 
-// NoSecretsYet reports whether every configured pattern named no file, which
-// is what a first install looks like before the secrets directory is written.
-// The running broker refuses to serve, but failing the install over it leaves
-// no way to reach a working host.
+// NoSecretsYet reports whether every configured managed-file pattern was
+// unresolved, as on an install whose vaults have yet to be created.
 func (c CheckReport) NoSecretsYet() bool {
 	absent := c.Secrets.UnresolvedPatterns
 	return len(absent) > 0 && len(absent) == len(c.Secrets.Patterns)
