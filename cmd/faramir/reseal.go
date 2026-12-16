@@ -17,18 +17,8 @@ import (
 	"github.com/andornaut/faramir/internal/vault"
 )
 
-// Re-encrypting the managed store to what `.sops.yaml` says, which is the
-// second half of every recipient change and the whole of `recipient reseal`.
-// What that is for is docs/operating.md.
-//
-// It walks the managed files rather than leaving the operator to run `sops
-// updatekeys` per file, which rewrites in place with no regard for ownership: a
-// managed file that stops being readable by the secrets group is one the keeper
-// cannot open. Ownership is preserved by the same writeBack an edit uses, and
-// each file is recorded in the audit log.
-//
-// It runs as root for the same reason edit does: the age key is readable by the
-// keeper and by root, and re-encrypting means decrypting first.
+// Reader changes and reader reseal preserve file ownership so the keeper
+// retains access. Root reads the keeper identity and audits each rewritten file.
 
 // storeContext is what any command that re-encrypts the managed store needs:
 // where this install keeps its config, its rule and its key, and which files the

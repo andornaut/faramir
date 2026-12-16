@@ -1,9 +1,5 @@
-// Package config loads /etc/faramir/config.toml. There is no command
-// allowlist: the broker runs what it is asked to, as a uid that holds nothing,
-// and redacts the output.
-//
-// Decoded into a raw map and hand-validated rather than unmarshalled into
-// structs, so a mistyped key is named rather than ignored.
+// Package config loads and validates Faramir's TOML configuration.
+// It decodes a raw map so it can reject unknown keys by name.
 package config
 
 import (
@@ -97,31 +93,15 @@ var (
 	// KillGraceSec is the pause between SIGTERM and SIGKILL, a window that only
 	// opens once a command has already overrun its timeout.
 	KillGraceSec = 5
-	// MinRefreshSec is the soonest the broker will ask the keeper again whether a
-	// managed file changed. Checked when a command arrives rather than on a
-	// timer, so an idle host makes no round trip.
-	//
-	// Never a config key, having only one sensible value: the question is a stat
-	// per managed file and costs about 0.04 ms on a command that already costs
-	// two milliseconds, so a larger one saves nothing measurable. What it would
-	// spend is real -- this is how long a value rotated outside faramir stays
-	// outside the redactor, and that window opens exactly when an operator has
-	// just rotated a value and runs a command to see that it took. Every value
-	// above this one is worse in the only direction that leaks.
-	//
-	// It does not bound the linked files: the broker stats those on every
-	// request, so a credential another tool has just rotated is in the redactor
-	// at once.
+	// MinRefreshSec limits checks for managed file changes to once per second.
+	// Checks run on requests, so idle brokers make no round trips. Keep this
+	// interval short to limit how long rotated values can escape redaction.
+	// Linked files are checked on every request.
 	MinRefreshSec = 1
 )
 
-// MaxConcurrentRuns is the most brokered commands the executor will fork at
-// once, and so the ceiling on [command] concurrency. Here rather than in
-// internal/execserver so the loader can hold the setting to it: the executor is
-// a backstop against a broker with a bug, and a concurrency above it made the
-// executor the limiter instead, where the surplus met `exec_failed: busy` from
-// the wrong layer after the run had already been registered and recorded as
-// started.
+// MaxConcurrentRuns caps broker concurrency at the executor's limit.
+// The executor keeps its own cap as a backstop.
 const MaxConcurrentRuns = 16
 
 // MinRecordBytes is the smallest record limit internal/audit is built to

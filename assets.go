@@ -5,10 +5,8 @@ package faramir
 
 import "embed"
 
-// Assets is every file faramir writes to a host, by `init` or by
-// `enrol`. The units and the base config are
-// text/templates: the shared group and the service uids are named in both, and
-// rendering them from one set of values is what keeps them from disagreeing.
+// Assets contains the embedded install files. Unit and config templates share
+// rendering inputs so service accounts and groups agree.
 //
 //go:embed etc systemd agent docs README.md LICENSE
 var Assets embed.FS

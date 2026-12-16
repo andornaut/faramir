@@ -7,19 +7,8 @@ import (
 	"time"
 )
 
-// durationSeconds reads a duration flag. Every duration this CLI takes is
-// stored and sent as whole seconds, so this is what stands between the
-// spelling a caller types and the integer that travels.
-//
-// Two spellings, because both are already in use: a bare number is the
-// seconds these flags have always taken, and a Go duration is what an operator
-// or an agent types without thinking about it. `--timeout 10s` used to fail
-// with strconv's own error, which names the parser rather than the flag and
-// left the caller to guess that the unit was the problem.
-//
-// Sub-second precision is refused rather than rounded. The broker's unit is a
-// second, and a request that silently became 0 or 1 would be a timeout the
-// caller did not ask for; naming it is the only answer that cannot surprise.
+// durationSeconds accepts bare seconds and Go durations. It rejects fractional
+// seconds because the broker stores whole seconds.
 func durationSeconds(flag, value string) (int, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {

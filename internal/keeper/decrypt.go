@@ -15,16 +15,10 @@ import (
 	"github.com/andornaut/faramir/internal/sopsrule"
 )
 
-// DecryptAll decrypts every managed file. Per-file failures are returned as
-// errors rather than aborting, so one broken file does not blank the value
-// set.
-//
-// The third return is the refs two files define with different values. One
-// value wins and the other leaves the value set entirely, so it is injected by
-// nothing and redacted by nothing: the same consequence as a value below
-// [secret] min_length, and reported the same way rather than left to a daemon
-// log line. Two files holding the same value are not this, nothing being lost
-// when the one that does not win is byte for byte the one that does.
+// DecryptAll loads managed values and reports failures per file. When two files
+// define different values for the same ref, the last value wins and the third
+// return lists the conflicting files. Identical values do not count as a conflict.
+// The dropped value can no longer be injected or redacted.
 func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string, []string, map[string]string) {
 	values := map[string]string{}
 	// Every file that defined each ref, and whether any two of them disagreed

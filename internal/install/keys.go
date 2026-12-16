@@ -108,12 +108,9 @@ func (r *runner) stepAgeKey() error {
 	return nil
 }
 
-// stepSopsConfig writes .sops.yaml into the config directory rather than the
-// secrets directory: sops resolves it from the working directory upward, so it
-// is found from both. Written once, sealed to the keeper's own recipient, and
-// kept on every later run: adding or dropping a recipient means re-encrypting
-// every managed value, which `faramir reader add` does and an installer
-// should not.
+// stepSopsConfig writes the keeper's recipient rule above the secrets directory
+// so SOPS can find it from either directory. Reruns keep existing rules because
+// recipient changes require re-encrypting the managed files.
 func (r *runner) stepSopsConfig() error {
 	path := r.layout.SopsConfigPath()
 	if hostfs.Exists(path) {

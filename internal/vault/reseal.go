@@ -18,10 +18,8 @@ func AgeKeyPath(cfg *config.Config) string {
 	return filepath.Join(filepath.Dir(cfg.Path), "age.key")
 }
 
-// ResealTargets is every managed file, or just the ones named, which is for a
-// secrets directory where one file is meant to stay as it is. Either way a
-// path that is not managed is refused by resolveManaged, so a reseal cannot
-// walk out of the secrets directory.
+// ResealTargets returns all managed files when no names are supplied. Otherwise
+// it resolves the names against the managed set and removes duplicates.
 func ResealTargets(managed, named []string) ([]string, error) {
 	if len(named) == 0 {
 		if len(managed) == 0 {

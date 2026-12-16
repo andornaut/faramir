@@ -45,9 +45,7 @@ func warnMissingAccountRules(p *project, target *agentcfg.Target) {
 		target.Name, strings.Join(missing, ", "), target.Name)
 }
 
-// agentConfig writes each enrolled agent's configuration into the tree. What
-// the hook costs differs by agent, Claude Code being the only one with an
-// escalation to give, so the warning below names the agent it just enrolled.
+// agentConfig writes project settings for each selected agent.
 func (p *project) agentConfig() error {
 	if len(p.targets) == 0 {
 		// The tree is shared and the instructions are written either way; what is

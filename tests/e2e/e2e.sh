@@ -144,21 +144,14 @@ needs_download() {
   printf '%s' "$out"
 }
 
-# cmd_fetch downloads what `up` refuses to build without. What is already
-# beside the script is checked against the pin rather than downloaded again, so
-# this is safe to run before every up; delete a file to replace it, which is
-# also how a version bump is applied.
-# fetch_to downloads one file, retrying a connection that fails part way.
-#
-# The digest below is what says the bytes are right, so a retry cannot smuggle
-# anything in: what it buys is a run that survives one reset from a release
-# host, which is not a fault in this tree and used to fail the whole job.
-# --retry-all-errors so a 5xx is retried as well as a dropped connection, and
-# -C - so a partial file resumes rather than starting again.
+# Resume interrupted downloads and retry server errors. The caller verifies
+# the pinned digest before installing the result.
 fetch_to() {
   curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors -C - -o "$1" "$2"
 }
 
+# Verify existing tools against their pins. Delete an outdated copy before
+# fetching its replacement.
 cmd_fetch() {
   local missing
   missing=$(needs_download)

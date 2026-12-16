@@ -30,13 +30,8 @@ why()   { runuser -u faramir-broker -- env FARAMIR_CONFIG=$CFG /usr/local/bin/fa
 GRANT=$(grep -q '^\[sudo\]' $CFG && echo --allow-sudo || true)
 # shellcheck disable=SC2086  # GRANT is one flag or empty, deliberately unquoted
 reinit() { /usr/local/bin/faramir init --agent-user op --config-dir "$CONFIG_DIR" $GRANT "$@" >/tmp/init.log 2>&1; }
-# addkey puts a line inside a section that already exists. Appending the header
-# again would be a duplicate table, which TOML refuses before any of faramir's
-# own rules are reached, so the test would pass on the wrong refusal.
-# Replaces the key where the section already has one, and inserts it where it
-# does not. Appending a second copy is a duplicate key, which TOML refuses
-# before any of faramir's own rules is reached, so the test would pass on the
-# wrong refusal.
+# Replace or insert a key within its existing TOML table. Duplicate keys or
+# tables would fail to parse before reaching the validation under test.
 addkey() {
   local key=${2%% *}
   if sed -n "/^\[$1\]/,/^\[/p" $CFG | grep -q "^$key "; then
@@ -112,9 +107,7 @@ settle || bad "the host did not come back"
 # --------------------------------------------------------------------------
 head_ "5. the environment adds rather than replaces"
 #
-# The table this replaced was all-or-nothing: naming one variable dropped the
-# other four, so a file that set TERM left the broker resolving no bare program
-# name at all.
+# Updating one command environment entry must preserve PATH for bare commands.
 
 reinit --command-env ANSIBLE_NOCOWS=1 || bad "init refused --command-env"
 grep -q '^ANSIBLE_NOCOWS = "1"' $CFG && ok "the named variable is in the config" \

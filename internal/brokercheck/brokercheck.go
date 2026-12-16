@@ -1,12 +1,5 @@
-// Package brokercheck is the report `faramir-broker --check` prints, and the
-// questions asked of it.
-//
-// Two callers read the same report and must not disagree about it: the install
-// runs the check to decide whether what it just wrote serves anything, and a
-// diagnosis runs it to say whether a host still does. The judgements differ --
-// one refuses a run, the other files a finding -- but what counts as a store
-// holding nothing, a ref that will not redact, or a link that loaded degraded
-// is decided once, here.
+// Package brokercheck interprets faramir broker --check for init and doctor.
+// Both callers use the same rules for classifying store and policy problems.
 package brokercheck
 
 import (
@@ -18,8 +11,7 @@ import (
 	"github.com/andornaut/faramir/internal/secretstore"
 )
 
-// CheckReport is the part of `faramir-broker --check` this acts on; the rest is
-// passed through as the command's own output.
+// CheckReport holds the fields used by init and doctor.
 type CheckReport struct {
 	// Secrets is the type the broker writes the section from, so a field renamed
 	// on one side is a compile error on the other rather than a zero read here.
@@ -101,39 +93,14 @@ func RefsWithReasons(refs map[string]string) string {
 	return strings.Join(out, ", ")
 }
 
-// Serves reports whether the broker will run exec and redact: something was
-// read, and every file it read loaded. Store.Unreadable is the daemon's own
-// gate, mirrored here so a probe that runs a brokered command is skipped only
-// when it would really be refused.
-//
-// Links as well as files, because a [[secret.link]] entry fills the value set
-// without the keeper contributing anything, and an install whose whole set is
-// linked keeps no managed file at all. Counting files alone skipped the probes
-// that check redaction on exactly those hosts, and gave the broker refusing as
-// the reason when it was serving.
-//
-// Not a ref count: files that hold nothing still serve, the daemon asking what
-// was read rather than what was in it. Configured links rather than resolved
-// ones, which the report does not carry: a link whose file has gone reads as
-// serving here and the probe then fails on it, which names the fault. The other
-// direction skips the probe and reports nothing.
-// Serves reports whether the broker will run a brokered command at all, which
-// is what the probes that send one are gated on. An empty value set is not a
-// refusal: it holds no value for output to carry, so the command runs and comes
-// back redacted against nothing. What refuses is a managed file that was found
-// and did not load.
+// Serves reports whether the broker accepts exec and redact. An unreadable
+// managed file blocks those operations. An empty store can still serve them.
 func (c CheckReport) Serves() bool {
 	return len(c.Secrets.Errors) == 0
 }
 
-// StoreHolds is what the value set is made of beside an entry that named no
-// file, which is what separates a host keeping its secrets in links alone, or
-// in the files another entry did name, from one whose store went missing.
-//
-// Serving nothing is the last case and not the default: the daemon refuses exec
-// and redact on a store where no managed file loaded and nothing is linked, so
-// one entry naming nothing while another resolved is a value set that is served
-// and must not be described as one that is not.
+// StoreHolds describes the values available when a managed pattern matches
+// no files. Other patterns or links can still supply values.
 func (c CheckReport) StoreHolds() string {
 	switch {
 	case c.Secrets.Links > 0 && c.Secrets.Count > c.Secrets.Links:
@@ -141,9 +108,6 @@ func (c CheckReport) StoreHolds() string {
 			c.Secrets.Count, c.Secrets.Links, LinkEntries(c.Secrets.Links))
 	case c.Secrets.Links > 0:
 		return "every ref is from " + LinkEntries(c.Secrets.Links)
-	// A file that loaded and held nothing still opens the gate, which is on a
-	// managed file having been read and not on how many refs came out of it, so
-	// this is neither a store that serves values nor one that refuses the ops.
 	case len(c.Secrets.Files) > 0 && c.Secrets.Count == 0:
 		return fmt.Sprintf("%d file(s) loaded with no refs; nothing is injected "+
 			"or redacted", len(c.Secrets.Files))

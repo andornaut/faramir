@@ -135,20 +135,8 @@ func (l Layout) Validate() error {
 // share.
 var PrivateTmp = []string{"/tmp", "/var/tmp"}
 
-// privateTmpDir is the temporary hierarchy a path sits in, or "" for a path
-// outside both.
-//
-// Refused rather than left to fail at the daemons' next start. PrivateTmp=true
-// gives every unit a /tmp and a /var/tmp of its own, so a config directory
-// there is written by an install running in the host's namespace and looked for
-// by three daemons that each have a different one. What the operator sees is an
-// install reporting every step done and a broker that will not start, with the
-// directory sitting on disk exactly where they put it.
-//
-// Both hierarchies, since PrivateTmp= covers both. The check is on the path
-// rather than on the filesystem under it: a bind mount elsewhere is somebody's
-// deliberate arrangement, and what breaks the install is the unit directive
-// reading these two names.
+// privateTmpDir identifies paths hidden from the services by PrivateTmp=true.
+// Check the spelling because systemd isolates /tmp and /var/tmp by name.
 func privateTmpDir(dir string) string {
 	for _, tmp := range PrivateTmp {
 		if dir == tmp || strings.HasPrefix(dir, tmp+"/") {

@@ -16,14 +16,10 @@ import (
 	"strings"
 )
 
-// MergeJSON returns ours merged into existing. An unparseable or empty file is
-// an error rather than something to overwrite, losing an agent's configuration
-// to a stray comma not being a repair this is entitled to make.
-//
-// wrote is what faramir last rendered into this file; see writtenrules.go. A
-// string in that list and not in ours is one an entry no longer backs, and it
-// comes out. A string nobody recorded is the operator's and stays, whatever it
-// looks like.
+// MergeJSON applies ours to existing, treating empty input as an empty object.
+// Invalid JSON is rejected before the existing configuration can be overwritten.
+// The wrote list identifies values Faramir can remove when they become stale.
+// Operator-owned entries are preserved.
 func MergeJSON(existing, ours []byte, wrote []string) ([]byte, error) {
 	// An absent file still goes through the merge, so what is written the first
 	// time is what a merge would produce the second: returning the asset as it

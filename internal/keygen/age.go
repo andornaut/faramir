@@ -30,10 +30,8 @@ func formatAge(id fmt.Stringer, recipient string) string {
 	return fmt.Sprintf("# public key: %s\n%s\n", recipient, id)
 }
 
-// Age mints an age identity at path and returns its recipient. created is
-// false when the file was already there, in which case nothing is written:
-// overwriting an identity destroys access to every value it was a recipient
-// for, retroactively, so the file is opened O_EXCL and 0400.
+// Age creates a hybrid age identity with mode 0400. If the file exists,
+// it returns the existing recipient without overwriting the key.
 func Age(path string) (recipient string, created bool, err error) {
 	handle, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o400)
 	if errors.Is(err, os.ErrExist) {
@@ -203,10 +201,7 @@ func AgeRecipient(path string) (string, error) {
 	return found, nil
 }
 
-// settle makes a freshly written key durable: the contents are flushed before
-// the file is closed, and the directory entry after it, so a power loss cannot
-// leave the name pointing at a file whose data never landed. Every other file
-// an install writes it can write again; a private key is the one it cannot.
+// settle syncs the identity and its directory entry before reporting success.
 func settle(handle *os.File) error {
 	if err := handle.Sync(); err != nil {
 		_ = handle.Close()

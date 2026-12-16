@@ -10,34 +10,10 @@ import (
 	"github.com/andornaut/faramir/internal/denyrules"
 )
 
-// The brokered half of what this host declares: the [[secret.block]] entries
-// and the files [[secret.link]] entries read.
-//
-// The other half is the agent's own. `faramir init` renders every declared path
-// and name into each agent's deny rules and into the guard's pattern file, so
-// the agent's file tools and its shell are refused them. Neither reaches a
-// brokered command: the guard is a hook over the agent's own tools, and a
-// command on the far side of the broker is not one, while the executor holds
-// no policy of its own.
-// So a declared file was readable through the broker by anything the executor's
-// uid could open. That is not a corner: the executor carries the client group so
-// a brokered command can work in the enrolled tree, which makes a .env declared
-// inside that tree exactly the case that got through.
-//
-// Blocks and links are held to the same rule here, though what is at stake
-// differs. A block promises the value stays out of the conversation and nothing
-// else can keep it there: the point of a block is that faramir never reads the
-// file, so the redactor holds nothing to cover the output with. A linked file's
-// own ref is covered, but a file holds more than the key a link selects, and
-// the rest of it is in no redactor either. Both are refused before the command
-// runs rather than tokenised after it.
-//
-// denyrules.Disclosing is the set: reading, moving and re-encoding a declared
-// file, and nothing outside that vocabulary, writing over one included. See its comment for where that
-// line falls and why it is not the read/write one. An entry carrying strict is
-// held to denyrules.Naming instead, which is the subject with no verb in
-// front of it: the operator asked for every command naming that file to be
-// refused, `ls` and `chmod` with the rest.
+// declaredCheck applies blocked and linked path rules before a brokered
+// command runs. Linked files can hold values outside the selected ref that
+// redaction cannot cover. Ordinary rules use denyrules.Disclosing. Strict
+// entries use denyrules.Naming and refuse every mention of the path.
 type declaredCheck struct{ rules []declaredRule }
 
 // declaredRule is one compiled pattern beside the catalogue entry it came from,
@@ -52,25 +28,13 @@ type declaredRule struct {
 	re *regexp.Regexp
 }
 
-// newDeclaredCheck compiles the catalogue into the rules a brokered command is
-// held to. Built once, from the config the daemon started on: an entry changes
-// only by a command that re-runs the install, which rewrites config.toml and
-// restarts what reads it.
-//
-// A rule per pattern rather than one alternation over all of them. The guard's
-// rendered file packs them, having no message to keep beside one; here the
-// entry is the message.
-//
-// The catalogue itself comes from denyrules.For, which the installer renders
-// the guard's file from as well. That is the point of it: a rule reaching one
-// tier and not the other used to be a thing that could happen quietly, and the
-// commands that act on the install were exactly that.
+// newDeclaredCheck compiles rules from the same catalogue the installer uses
+// for the guard. Compiling each pattern separately keeps its refusal message
+// attached to the matching rule.
 func newDeclaredCheck(rules []denyrules.Rule) declaredCheck {
 	out := make([]declaredRule, 0, len(rules))
 	for _, rule := range rules {
 		for _, source := range rule.Broker() {
-			// Through denyrules, which is where how a rule is read is decided.
-			// One inventory read two ways is two inventories again.
 			re, err := denyrules.Compile(source)
 			// A pattern that will not compile is left out rather than failing the
 			// daemon: the loader has already held every entry to its form, so this
@@ -252,11 +216,8 @@ func declaredRefusal(rule declaredRule) string {
 	return refusalFor(rule).text()
 }
 
-// refusalFor is the message per kind, and the kinds come from the catalogue
-// both tiers are built from. The switch carries no default, so a kind added
-// there is a lint error here rather than a rule answered with the wrong
-// sentence: a command entry told what a reader may still do to a file is what
-// that used to look like.
+// refusalFor has no default so the exhaustiveness check catches a new rule
+// kind without a refusal message.
 func refusalFor(rule declaredRule) refusal {
 	switch rule.Kind {
 	case denyrules.KindOwn:

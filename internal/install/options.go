@@ -50,15 +50,9 @@ type Options struct {
 	// Re-running without it removes the grant.
 	AllowSudo bool
 
-	// NotifyCommand announces a pending escalation, "{prompt}" being the line the
-	// broker builds and "{id}" the question to answer. Empty leaves `faramir
-	// escalations --watch` as the only place a question shows up.
-	//
-	// A flag rather than a drop-in because the broker execs it as the uid holding
-	// every decrypted value. Requires AllowSudo: without the grant there is no
-	// [sudo] section and nothing to announce. Read back off the installed config
-	// when no flag names one, as the tunables below are, so a bare re-run keeps
-	// the notifier instead of installing a host that announces nothing.
+	// NotifyCommand announces pending escalations using "{prompt}" and "{id}".
+	// Without a notifier, use faramir sudo watch. Requires AllowSudo.
+	// Rerunning init without this flag preserves the installed notifier.
 	NotifyCommand []string
 
 	// The tunables, each named for what it bounds rather than for the section it

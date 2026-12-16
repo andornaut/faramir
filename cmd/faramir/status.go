@@ -6,7 +6,6 @@ import (
 	"github.com/andornaut/faramir/internal/brokerclient"
 )
 
-// newStatusCmd asks the broker the one no-argument question it serves.
 func newStatusCmd() *cobra.Command {
 	var o brokerOptions
 	c := &cobra.Command{

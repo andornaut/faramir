@@ -1,12 +1,6 @@
 package sopsrule
 
-// Reading recipients off a managed file rather than out of a rule: who it is
-// actually sealed to, as opposed to who the rule says it should be.
-//
-// Here beside the rule reader because the two answers are only useful together.
-// A caller that has one and not the other cannot tell a store that agrees with
-// its rule from one that has drifted, and a second implementation of either is
-// free to disagree with the first.
+// Read ciphertext recipients to detect drift from the creation rule.
 
 import (
 	"errors"
@@ -25,9 +19,6 @@ var ErrNoRecipients = errors.New("no age recipient")
 // encrypted, in every store it writes: `recipient: age1...` in YAML and JSON,
 // and sops_age__list_0__map_recipient=age1... in the dotenv and ini forms. The
 // metadata is cleartext, so this needs no key.
-//
-// A regex rather than a YAML library, which would undo keeping the sops
-// libraries out of the shipped binary for one cleartext field.
 var ageRecipient = regexp.MustCompile(`recipient"?\s*[:=]\s*"?(age1[0-9a-z]+)`)
 
 // SealedTo is the age recipients a managed file is already encrypted to.

@@ -247,8 +247,7 @@ func (s *Server) waitingLocked() string {
 	return s.waiting.run.Command()
 }
 
-// waitingForLocked is the outstanding question if it belongs to this runID, or
-// nil. The runID comparison is what the map key used to do.
+// waitingForLocked returns the outstanding question for this run, or nil.
 func (s *Server) waitingForLocked(runID string) *escalation {
 	if s.waiting != nil && s.waiting.runID == runID {
 		return s.waiting

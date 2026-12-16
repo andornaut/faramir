@@ -1,15 +1,7 @@
 package main
 
-// `faramir reader` manages who can decrypt the managed store: the rule and
-// the ciphertext together, in one command. Editing `.sops.yaml` on its own
-// leaves a state nothing reports -- a rule naming a reader the existing files
-// are not sealed to -- which surfaces whenever somebody reaches for a value
-// with a key they were told they had.
-//
-// So the rule is written and the store re-encrypted by the same command, and
-// the rule is judged before it is written. `reseal` stays for what this cannot
-// cover: a run that reached only some of the files, and a file edited by
-// hand.
+// Reader changes update the creation rule and reseal the managed files.
+// Use reader reseal after a manual rule edit or a partial update.
 
 import (
 	"encoding/json"
@@ -32,9 +24,8 @@ import (
 // now readable by and who asked for that.
 const opReader = "reader"
 
-// newReaderCmd is a group spelled like `link add|rm|ls`. The guard names a
-// subcommand by every token a person types, so the three here are three lines
-// in cli.Operator, held against the command tree by a test.
+// Register each reader subcommand by its full name in cli.Operator so the guard
+// can distinguish read-only listing from writes.
 func newReaderCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "reader",
