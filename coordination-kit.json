@@ -1,0 +1,8 @@
+{
+  "project": {
+    "id": "faramir",
+    "roles": ["maintainer"]
+  },
+  "review": "off",
+  "schema": 1
+}
