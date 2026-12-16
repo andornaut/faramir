@@ -361,13 +361,13 @@ rm -f /tmp/spent /tmp/handedover
 # An inherited file is left alone, which is what the flag is protecting: the
 # loop below reads three lines, and a run that drained them would leave it one.
 printf 'a\nb\nc\n' >/tmp/hosts.txt
-lines=0
+loop_count=0
 while read -r _; do
-  lines=$((lines + 1))
+  loop_count=$((loop_count + 1))
   runuser -u op -- /usr/local/bin/faramir run --quiet -t 20 -- /bin/true >/dev/null 2>&1
 done </tmp/hosts.txt
-[ "$lines" = 3 ] && ok "a run inside a read loop leaves the loop's input alone" \
-  || bad "the loop ran $lines time(s) of 3, so the run drained its input"
+[ "$loop_count" = 3 ] && ok "a run inside a read loop leaves the loop's input alone" \
+  || bad "the loop ran $loop_count time(s) of 3, so the run drained its input"
 # Past the cap it is refused rather than cut, and the refusal says so: an input
 # read by halves is worse than one that never started.
 out=$(head -c 200000 /dev/zero | tr '\0' 'x' \

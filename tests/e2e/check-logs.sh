@@ -463,10 +463,10 @@ done
 wait
 sleep 1
 
-lines=$(wc -l <"$LOG")
+log_line_count=$(wc -l <"$LOG")
 recs=$(jq -c . "$LOG" 2>/dev/null | wc -l)
-[ "$lines" -eq "$recs" ] && ok "every line of the log is one whole record ($recs)" \
-  || bad "$lines lines, $recs parse: a write interleaved"
+[ "$log_line_count" -eq "$recs" ] && ok "every line of the log is one whole record ($recs)" \
+  || bad "$log_line_count lines, $recs parse: a write interleaved"
 # Distinct per command rather than per record: an exec writes a pair sharing
 # one, so the id is counted once each half has been reduced to its command.
 ids=$(jq -r 'select(.op=="run" or .op=="run_started") | "\(.log_id) \(.op)"' "$LOG" | sort | wc -l)
