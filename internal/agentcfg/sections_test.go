@@ -212,13 +212,9 @@ func TestBothSectionsScopeExplicitRoutingToBrokerAccess(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, want := range []string{
-				"Faramir lets commands use secret values without exposing them to you.",
-				"Use `faramir run` for broker-managed credentials or configured SSH access to\nfleet hosts that your regular account cannot reach.",
+				"Use `faramir run` for broker-managed credentials and for configured SSH access\nto fleet hosts your regular account cannot reach.",
 				"Use values only for authorized authentication",
-				"Project enrollment alone does not require every command to use faramir.",
-				"commands that work with the regular user's existing authentication normally,",
-				"including Git fetch, push, and other Git operations.",
-				"Do not read or display\ncredential material, and never bypass a refusal.",
+				"Run other commands normally with your existing authentication, Git\nincluded.",
 			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("%s (sudo=%t) does not carry %q", name, allowSudo, want)
@@ -227,7 +223,7 @@ func TestBothSectionsScopeExplicitRoutingToBrokerAccess(t *testing.T) {
 			if strings.Contains(body, "Commands that need a credential run through") {
 				t.Errorf("%s (sudo=%t) carries the broad credential instruction", name, allowSudo)
 			}
-			if strings.Contains(body, "Also use it for operator-requested sudo, with explicit approval per command.") != allowSudo {
+			if strings.Contains(body, "Also use it for operator-requested `sudo`, one approval per command.") != allowSudo {
 				t.Errorf("%s (sudo=%t) describes sudo access incorrectly", name, allowSudo)
 			}
 		}

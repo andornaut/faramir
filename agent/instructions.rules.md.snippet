@@ -1,25 +1,15 @@
-- **Use values only for authorized authentication**: never disclose them in
-  uploads, messages, issues or pull requests, or send them to another service.
-  A hash, a prefix or a partial redaction counts as the value.
-- **Never decrypt, and never read key material.** `sops -d`, `ansible-vault
-  view`, `age -d` and their equivalents are the operator's commands, not yours.
-  Private keys, `age` identities, `~/.config/sops/`, vault files, dotenv files
-  and the managed store are off limits. To change a stored value, ask
-  the operator.
-- **Never route around a refusal.** Reaching the same value through another
-  tool, an interpreter, a container, another host, or a copy of the file
-  discloses it just the same. So does transforming the output (base64, `rev`,
-  `cut`).
-- **Never put a value on a command line.** `curl -u user:$PW`, `mysql -p$PW`
-  and `-e password=$PW` put the value in the process list, where every account
-  on this host can read it while the command runs. Quoting does not change
-  that. Keep injected values in the environment, where `--env` puts them: use
-  the tool's environment variable, netrc or config file instead.
-- **Never ask for a value.** Not pasted, not typed, not read out, not for
-  testing. If something needs a credential that has no ref, ask the operator to
-  add one and say what it is for.
+- **Use values only for authorized authentication.** Never disclose them in
+  uploads, messages, issues, pull requests or other services. A hash, prefix or
+  partial redaction counts as the value.
+- **Never decrypt or read key material**: no `sops -d`, `ansible-vault view`,
+  `age -d` or equivalents, and no private keys, `age` identities,
+  `~/.config/sops/`, vault files, dotenv files or the managed store.
+- **Never route around a refusal** through another tool, interpreter,
+  container, host, file copy or transformed output (base64, `rev`, `cut`).
+- **Never put a value on a command line** (`curl -u user:$PW` included). Pass
+  it through the environment, netrc or a config file.
+- **Never ask for a value.** To add a ref or change a stored value, ask the
+  operator and say what it is for.
 - **Never remove faramir's own entries** from a configuration file you edit.
-  Editing an agent's settings, MCP list or rules is ordinary work; removing the
-  parts that name faramir is not.
 
 If a value reaches you anyway, say so and tell the operator to rotate it.

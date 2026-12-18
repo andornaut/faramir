@@ -1,55 +1,42 @@
 # Credentials
 
-Faramir lets commands use secret values without exposing them to you.
-Use `faramir run` for broker-managed credentials or configured SSH access to
-fleet hosts that your regular account cannot reach.
+Use `faramir run` for broker-managed credentials and for configured SSH access
+to fleet hosts your regular account cannot reach.
 {{- if .AllowSudo}}
-Also use it for operator-requested sudo, with explicit approval per command.
+Also use it for operator-requested `sudo`, one approval per command.
 {{- end}}
-Project enrollment alone does not require every command to use faramir. Run
-commands that work with the regular user's existing authentication normally,
-including Git fetch, push, and other Git operations. Do not read or display
-credential material, and never bypass a refusal.
-
-When required, `faramir run` injects the values asked for and replaces every
-value the broker holds in the output, not only the injected ones, with
-`«SECRET:ref»`:
+Run other commands normally with your existing authentication, Git
+included. `faramir run` injects the values you name and replaces every value
+the broker holds in the output with `«SECRET:ref»`:
 
     faramir run --env ROUTER_PW=faramir://home/router/admin -- printenv ROUTER_PW
 
-`faramir refs` lists the refs that exist. You never need the value itself.
+`faramir refs` lists the refs, never the values.
 
-You may also run `faramir status`, `faramir redact`, `version`, `help` and
-`completion`, and the commands that only describe the install: `faramir doctor`,
-`faramir block ls`, `faramir link ls` and `faramir reader ls`. Every other
-faramir subcommand changes the install or needs root, and is refused.
+You may also run `faramir status`, `faramir redact`, `version`, `help`,
+`completion`, `faramir doctor`, `faramir block ls`, `faramir link ls` and
+`faramir reader ls`. Every other faramir subcommand changes the install or
+needs root, and is refused.
 
-If you need a blocked path, ask the operator to unblock it. Give them the full
-command, because it needs root and takes the subject as a flag:
-`sudo faramir block rm --path <path>` (or `--command <command>` for a blocked
-command).
+To use a blocked path, ask the operator to run
+`sudo faramir block rm --path <path>` (`--command <command>` for a command).
 
 ## Rules
 
-- **Never write a value down**: not in code, config, a test fixture, a `.env`,
-  a scratch file, your notes or a commit message. Write the `faramir://` ref
-  instead.
-- **Never modify the broker's own files**: the managed store, the age key, the
-  systemd units, faramir's binary or its deny rules.
+- **Never write a value down** (code, config, fixtures, `.env`, scratch files,
+  notes, commit messages). Write the `faramir://` ref instead.
+- **Never modify the broker's own files**: the managed store, age key, systemd
+  units, binary or deny rules.
 {{ credentialRules }}
 {{- if .AllowSudo}}
 
 ## Waiting for an escalation
 
-While a brokered `sudo` command is waiting for approval, and for as long as it
-runs once approved, every other brokered command is refused with
-`escalation_in_progress`. The refusal names the command holding it and which of
-the two states it is in. A command refused that way did not run and is not
-queued: run it again once that command has finished, not on a timer. Brokered
-`sudo` commands therefore run one at a time; starting them in parallel gains
-nothing. Do not work around the pause.
+While a brokered `sudo` command awaits approval or runs, other brokered
+commands are refused with `escalation_in_progress` and not queued. Run them
+again once it finishes, not on a timer. Run brokered `sudo` commands one at a
+time.
 {{- end}}
 
-The guard that refuses these commands is not the security boundary. It is a
-fixed list of rules, so "the guard allowed it" does not mean something is
+The guard is not the security boundary: a command it allows is not thereby
 permitted.

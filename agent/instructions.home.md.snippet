@@ -1,57 +1,43 @@
 # Credentials
 
-Your file tools are refused faramir's own directories on this machine, wherever
-you are working. Being able to reach a file is not permission to open it.
+Your file tools are refused faramir's directories on this machine, wherever
+you are working. Reaching a file is not permission to open it.
 
-Faramir lets commands use secret values without exposing them to you.
-Use `faramir run` for broker-managed credentials or configured SSH access to
-fleet hosts that your regular account cannot reach.
+Use `faramir run` for broker-managed credentials and for configured SSH access
+to fleet hosts your regular account cannot reach.
 {{- if .AllowSudo}}
-Also use it for operator-requested sudo, with explicit approval per command.
+Also use it for operator-requested `sudo`, one approval per command.
 {{- end}}
-Project enrollment alone does not require every command to use faramir. Run
-commands that work with the regular user's existing authentication normally,
-including Git fetch, push, and other Git operations. Do not read or display
-credential material, and never bypass a refusal.
-
-When required, `faramir run` injects the values asked for and redacts every value
-the broker holds from the output, not only the injected ones:
+Run other commands normally with your existing authentication, Git
+included. `faramir run` injects the values you name and redacts every value
+the broker holds from the output:
 
     faramir run --env ROUTER_PW=faramir://home/router/admin -- printenv ROUTER_PW
 
-`faramir refs` lists the refs that exist, never the values. Neither command
-needs an enrolled tree: the binary reaches the broker from anywhere on this
-host.
+`faramir refs` lists the refs, never the values. Both work anywhere on this
+host, in an enrolled tree or not.
 
-If you need a blocked path, ask the operator to unblock it. Give them the full
-command, because it needs root and takes the subject as a flag:
-`sudo faramir block rm --path <path>` (or `--command <command>` for a blocked
-command).
+To use a blocked path, ask the operator to run
+`sudo faramir block rm --path <path>` (`--command <command>` for a command).
+
+## Rules
 
 {{ credentialRules }}
 {{- if .AllowSudo}}
 
 ## Escalation
 
-A brokered command may run `sudo`, with one approval per command:
+Run `faramir run -C <directory> -- sudo <command>` only when the operator
+asked for that command.
 
-    faramir run -C <directory> -- sudo <command>
-
-Run one only when the operator asked for that command. Never decide on your own
-that a task needs root.
-
-- **Never background it, and allow a long timeout.** The command waits for the
-  operator to answer. The approval applies to a command that is still running;
-  one that has already ended is refused with `escalation run_ended`.
-- **Name the directory with `-C`.** Without it the command runs in the caller's
-  working directory.
+- **Never background it**, and allow a long timeout. The approval applies only
+  while the command is running.
+- **Name the directory with `-C`**. The default is the caller's.
 - **Read the reason before re-running.** `sudo` reports every refusal as
-  `a password is required`. The line after it on stderr says why:
-  `faramir run: escalation <code>: <reason>`. `rejected` means no: do not run
-  the command again. `expired`, `run_ended`, `other_command` and
-  `not_quiescent` mean the question was not answered in time, the command
-  ended first, another brokered command was running, or the host was not
-  quiet; running the command again asks again. `escalation_in_progress`
-  means another brokered `sudo` command is waiting for approval or running; the
-  command did not run, so run it again once that one has finished.
+  `a password is required`, then `faramir run: escalation <code>: <reason>`:
+  - `rejected`: do not run the command again.
+  - `expired`, `run_ended`, `other_command`, `not_quiescent`: running it again
+    asks again.
+  - `escalation_in_progress`: another brokered `sudo` command is pending or
+    running. Run it again once that one finishes.
 {{- end}}
