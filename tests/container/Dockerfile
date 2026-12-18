@@ -12,9 +12,9 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 COPY --from=node /opt/markdown /opt/markdown
 ENV PATH="/opt/markdown/node_modules/.bin:${PATH}"
-COPY --from=golangci/golangci-lint:v2.15.0 /usr/bin/golangci-lint /usr/local/bin/golangci-lint
+COPY --from=golangci/golangci-lint:v2.16.0 /usr/bin/golangci-lint /usr/local/bin/golangci-lint
 COPY --from=koalaman/shellcheck:v0.12.0 /bin/shellcheck /usr/local/bin/shellcheck
-COPY --from=goreleaser/goreleaser:v2.20.0 /usr/bin/goreleaser /usr/local/bin/goreleaser
+COPY --from=goreleaser/goreleaser:v2.20.6 /usr/bin/goreleaser /usr/local/bin/goreleaser
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && groupadd -g 19001 tester \
     && useradd -u 19001 -g tester -m tester \

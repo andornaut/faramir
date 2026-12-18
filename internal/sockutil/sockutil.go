@@ -91,7 +91,7 @@ func Listen(path string) (net.Listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.Chmod(path, bindMode); err != nil {
+	if err := os.Chmod(path, bindMode); err != nil { //nolint:gosec // G302: a socket its group must connect to
 		_ = ln.Close()
 		return nil, err
 	}

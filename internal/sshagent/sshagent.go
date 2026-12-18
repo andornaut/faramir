@@ -369,7 +369,7 @@ func (a *Agent) grantExecutorAccess(path string) {
 		log.Printf("cannot hand %s to group %s: %v\n  add the broker to group %s", path, group, err, group)
 		return
 	}
-	if err := os.Chmod(path, socketMode); err != nil {
+	if err := os.Chmod(path, socketMode); err != nil { //nolint:gosec // G302: a socket its group must connect to
 		log.Printf("cannot set mode on %s: %v", path, err)
 	}
 }
