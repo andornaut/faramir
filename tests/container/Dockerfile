@@ -1,4 +1,4 @@
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 FROM node:${NODE_VERSION} AS node
 WORKDIR /opt/markdown
 COPY tests/container/package.json tests/container/package-lock.json ./
