@@ -1,8 +1,8 @@
 {
-  "project": {
-    "id": "faramir",
-    "roles": ["maintainer"]
-  },
-  "review": "off",
-  "schema": 1
+  "schema": 2,
+  "apps": {
+    "faramir": {
+      "path": "."
+    }
+  }
 }
