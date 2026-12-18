@@ -86,7 +86,7 @@ tests/agents/run.sh claude ../some-enrolled-project
 tests/agents/run.sh all ../some-enrolled-project
 ```
 
-A coding agent asked to run a round follows `.claude/skills/test-agents/`, which
+A coding agent asked to run a round follows `.agents/skills/test-agents/`, which
 holds the procedure: what to check before starting, archiving the previous
 round's reports so the run does not overwrite them, re-running a single agent
 whose provider failed, and what a summary of a round has to say. This file is
