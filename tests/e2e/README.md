@@ -53,7 +53,7 @@ Every container, image and network name takes a suffix from `SUDO`, so the two s
 
 `SUDO` is `sudo` or `sudo-rs`, the implementations' own names rather than labels for them, so what a CI job is called, what you type and what the docs say are one word. Unset is `sudo`, which is what the image pins, and it takes the unsuffixed names.
 
-`make e2e` from the repository root fetches inputs and runs `both`, refusing to replace existing stacks. `make test` adds the race-enabled Go suite. Local `make lint` and CI's `tests/container/run lint` use the same tool image and checks.
+`make e2e` from the repository root fetches inputs and runs `both`, refusing to replace existing stacks. It removes the stacks after a pass and keeps them after a failure for inspection. `make test` adds the race-enabled Go suite. Local `make lint` and CI's `tests/container/run lint` use the same tool image and checks.
 
 `up` is idempotent and rebuilds the binaries from the current tree unless `E2E_PREBUILT=1` selects a verified bundle. Run it to pick up a source change. `run` copies each script in fresh, so editing a suite needs no rebuild.
 

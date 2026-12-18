@@ -18,7 +18,10 @@ case "$action" in
         echo 'tests: existing E2E stacks are not owned by this check; refusing to replace them' >&2; exit 1
       }
     done
-    exec "$root/tests/e2e/e2e.sh" both;;
+    # A failed run keeps its stacks for inspection; a pass removes them so the
+    # next check owns its names.
+    "$root/tests/e2e/e2e.sh" both
+    exec "$root/tests/e2e/e2e.sh" down;;
   test-go)
     "$root/tests/e2e/e2e.sh" fetch
     export CGO_ENABLED=1 FARAMIR_TEST_OUT="$root/bin"
