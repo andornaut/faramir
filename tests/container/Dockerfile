@@ -2,10 +2,9 @@ ARG NODE_VERSION=24
 FROM node:${NODE_VERSION} AS node
 WORKDIR /opt/markdown
 COPY tests/container/package.json tests/container/package-lock.json ./
-# WORKAROUND: Scoped overrides patch CLI dependencies for these advisories.
-# https://github.com/advisories/GHSA-gg6h-894w-4m9c
+# WORKAROUND: A scoped override patches a CLI dependency for this advisory.
 # https://github.com/advisories/GHSA-238p-pmpm-9mq7
-# Remove the overrides when the upstream CLI resolves patched versions unaided.
+# Remove the override when the upstream CLI resolves a patched version unaided.
 RUN npm ci --ignore-scripts --no-audit --no-fund
 FROM golang:1.27
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
