@@ -95,6 +95,7 @@ trap cleanup EXIT
   echo 'artifacts: container name already exists' >&2; exit 1
 }
 "$root/tests/source.sh" > "$scratch/source.tar"
+chmod 0444 "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
 docker create --name "$name" --cpus 2 --memory 3g --pids-limit 256 \
   --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
