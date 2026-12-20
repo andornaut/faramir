@@ -28,12 +28,13 @@ Agent | Registered in | Enrolment cost
 [Claude Code](https://claude.com/product/claude-code) | Deny rules and a deny-only `PreToolUse` hook in `~/.claude/settings.json`; in the tree, the routing hook in `.claude/settings.local.json` and a shared credentials section in `AGENTS.md` | Bash no longer prompts in an enrolled tree, except for what the deny list refuses. The list names credential disclosure only. [Cost per permission mode](docs/coding-agents.md#claude-code)
 [Codex](https://developers.openai.com/codex/cli/) | A deny-only `PreToolUse` hook in `~/.codex/hooks.json`; in the tree, the routing hook in `.codex/hooks.json` and a credentials section in `AGENTS.md` | Same as Claude Code, when Codex runs with approvals on. Codex has no rule file, so the hook alone refuses its file tools, `apply_patch` included
 [Kilo Code](https://kilo.ai/) | [`tool.execute.before` plugin](https://kilo.ai/docs/automate/extending/plugins) in `~/.config/kilo/plugin/`, loaded by the CLI and the VS Code extension; deny patterns in `~/.config/kilo/kilo.json` | None: a plugin cannot return an allow
+[Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) (`mistral`) | Deny-only hook in `~/.vibe/hooks.toml`, routing hook in the project's `.vibe/hooks.toml`, and credentials sections in both scopes' `AGENTS.md` | Vibe runs its usual approvals. The project must be trusted for routing. [Setup and verification](docs/coding-agents.md#mistral-vibe)
 [opencode](https://open-code.ai/) | [The same plugin API](https://open-code.ai/en/docs/plugins) in `~/.config/opencode/plugin/`; deny patterns in `~/.config/opencode/opencode.json` | Same as Kilo Code
 [Pi](https://pi.dev/) | [`tool_call` extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) in `~/.pi/agent/extensions/` | None: Pi loads an extension from the home for every project, without the project being trusted
 
 Choose agents with `--agent`, repeatable on `init` and `enrol`:
 
-- Names: `agy`, `antigravity`, `claude`, `codex`, `kilocode`, `opencode`, `pi`. `agy` is the Antigravity CLI and `antigravity` the IDE. They share one tree enrolment, so naming either writes the same files.
+- Names: `agy`, `antigravity`, `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi`. `agy` is the Antigravity CLI and `antigravity` the IDE. They share one tree enrolment, so naming either writes the same files.
 - The default is `auto`: whichever agents are already present. `init` looks in your home, `enrol` in the tree. Codex is detected from your home either way, since a tree holds no Codex files of its own.
 - A name configures that agent whether or not it is present, and composes with `auto`: `--agent auto --agent pi` means "whatever is installed, plus pi".
 
@@ -226,7 +227,7 @@ That refuses `ls` and `chmod` as well as `cat`, so nothing can rotate the file. 
 1. **Write the values**, one file per thing that consumes them. `sudo faramir vault add NAME` creates `NAME.sops.yml` in the secrets directory. The content comes from an editor faramir opens on a `0600` file in a tmpfs, so no plaintext reaches a disk. The editor runs as root over the decrypted value, so it must be a program only root can change: `--editor`, `$VISUAL` and `$EDITOR` each name one by absolute path with no arguments ([how the editor is chosen](docs/operating.md#choosing-the-editor)). Nothing restarts: the next refresh picks the file up. A credential another tool already owns is [linked](docs/integrations.md#linking-a-credential-another-tool-owns) instead of copied in.
 2. **Have the project read each credential from an environment variable** rather than a file or a vault of its own. Most tools already work this way; Ansible needs `lookup('env', 'NAME')`.
 3. **Write the refs beside the project**, one per line, in a file that holds refs and never values: [the two line forms](docs/integrations.md#onboarding-in-three-steps).
-4. **`cd <tree> && sudo faramir enrol`.** Shares the tree so a brokered command can run in it, writes the credentials section into the tree's instructions file ([which file, per agent](docs/layout.md)), and for Claude Code and Codex registers the routing hook in the tree.
+4. **`cd <tree> && sudo faramir enrol`.** Shares the tree so a brokered command can run in it, writes the credentials section into the tree's instructions file ([which file, per agent](docs/layout.md)), and registers the project routing hook for Claude Code, Codex, and Mistral Vibe.
 
 What to run in an enrolled tree: [below](#running-commands).
 

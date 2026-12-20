@@ -9,19 +9,19 @@ The [README](../README.md#supported-agents) lists the supported agents and what 
 **Yes** means faramir supports it. **No**
 means the agent cannot do it. **N/A** means the agent does not need it.
 
-Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | opencode | pi
---- | --- | --- | --- | --- | --- | --- | ---
-Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Yes | Yes
-Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-&nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No
-&nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-The route reaches the agent | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A
-Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions
-Runs a hook only once told to trust it | No | No | No | Yes | N/A | N/A | N/A
+Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | Mistral Vibe | opencode | pi
+--- | --- | --- | --- | --- | --- | --- | --- | ---
+Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Enrolled trusted trees | Yes | Yes
+Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+&nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No
+&nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+The route reaches the agent | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A | N/A
+Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions
+Runs a hook only once told to trust it | No | No | No | Yes | N/A | Project only | N/A | N/A
 
 Unless a cell says otherwise, everything in the table is account-wide:
 `faramir init` installs the guard into a home, and it applies in every
@@ -34,8 +34,9 @@ Four rows need explanation.
 what a `[[secret.block]]` entry is for: it describes the host, and the agent
 may work in any directory on it.
 
-**Command output routed for redaction.** Applies everywhere except on
-Claude Code and Codex, where it applies only in enrolled trees. They take the
+**Command output routed for redaction.** Applies account-wide on most agents.
+Claude Code, Codex, and Mistral Vibe route only in enrolled trees. Claude Code
+and Codex take the
 hook's decision as the permission decision, so a hook that rewrites a command
 must also approve it, and that approval covers every command the deny list does
 not name. Antigravity's hook returns a decision too and it approves nothing
@@ -63,6 +64,7 @@ Agent | Rule file
 Claude Code, Antigravity CLI | Yes, and it refuses the paths
 Antigravity IDE, pi | None
 Codex | None. Its `.rules` files are an exec policy: they decide commands and cannot name a path
+Mistral Vibe | Faramir uses its pre-tool hook
 opencode, Kilo Code | Yes, but a `deny` entry is a prompt to the operator, and an autonomous run approves it
 
 Where both a rule file and the hook exist, both apply. The duplication is
@@ -83,11 +85,12 @@ tools reach the deny list. `faramir doctor` reports a Claude Code registration
 that matches less than every tool: a registration matching `Bash` only never
 sends the file tools to the guard.
 
-**Runs a hook only once told to trust it.** Codex only. It skips new or changed
+**Runs a hook only once told to trust it.** Codex skips new or changed
 untrusted hooks and prints a startup warning directing you to `/hooks`. Open
 Codex in each affected project, open `/hooks`, then review and trust the hooks.
 Re-review changed definitions. `faramir init` and
-`faramir enrol` say so until Codex trusts every hook they wrote.
+`faramir enrol` say so until Codex trusts every hook they wrote. Mistral Vibe
+requires trusting the project before it loads its routing hook.
 
 ## Which agents an install configures
 
@@ -196,8 +199,8 @@ Rules are rendered from the selected configuration file. See
 [finding the install](operating.md#finding-the-install) for configuration
 selection.
 
-Five agents cannot rely on a rule file: pi, Codex and the Antigravity IDE have
-none, and on opencode and Kilo Code a `deny` rule is a prompt that an
+Pi, Codex, Mistral Vibe, and the Antigravity IDE rely on the guard for file
+refusals. On opencode and Kilo Code a `deny` rule is a prompt that an
 autonomous run approves. So faramir applies the same list for every agent
 itself, by the shape of the tool call rather than by tool name: a call
 carrying a path is checked whatever the tool is called. No agent carries a
@@ -397,6 +400,27 @@ only where Codex runs with approvals on: the hook that rewrites a command must
 approve it, and that approval covers every command the deny list does not
 name. With approvals bypassed there is no prompt, so enrolling removes
 nothing.
+
+## Mistral Vibe
+
+Select `--agent mistral` on `faramir init` and `faramir enrol` to install
+support explicitly. Faramir installs and checks the account-wide deny-only
+hook and credentials section in Vibe's default home, `~/.vibe`. A custom
+`VIBE_HOME` changes where Vibe reads those files. Enrolment adds the routing
+hook under the project's `.vibe` directory and updates the shared project
+instructions.
+
+Start a fresh Vibe session in the enrolled directory, review the project
+configuration, and trust the directory. Use `/hooks` to verify that both
+Faramir hooks are loaded. The project hook routes foreground and background
+commands through the wrapper, and Vibe applies its own approval policy. The
+account hook checks tool calls even in unenrolled directories. Faramir refuses
+stdin sent to a running process and environment overrides on background
+process launches. Set environment variables inside the checked command.
+
+Faramir preserves other hook entries, including session lifecycle hooks.
+Both Faramir hooks use Vibe's strict pre-tool mode, which denies the tool call
+when the guard fails. See [Vibe's hook reference](https://docs.mistral.ai/vibe/code/cli/hooks).
 
 ## Antigravity
 

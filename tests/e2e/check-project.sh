@@ -865,9 +865,8 @@ install -d -o "$OP" -g "$OP" "$D/.vibe"
 cat > "$D/.vibe/hooks.toml" <<'MISTRAL_FOREIGN'
 [[hooks]]
 name = "coordination-kit-fixture"
-type = "pre_tool"
-strict = true
-command = "printf coordination-fixture"
+type = "session_start"
+command = "true"
 MISTRAL_FOREIGN
 chown "$OP:$OP" "$D/.vibe/hooks.toml"
 enrol "$D" --agent mistral >/tmp/p-mistral.log 2>&1 \
@@ -907,15 +906,30 @@ out=$(mistral_call "$D" "$account_hook" "$payload")
 [ -z "$out" ] && ok "mistral: deny-only hook emits no approval or rewrite for a harmless command" \
   || bad "mistral: deny-only hook answered harmless command: ${out:0:160}"
 out=$(mistral_call "$D" "$project_hook" "$payload")
-jq -e '.hook_specific_output.tool_input.command | contains("wrap.sh") and contains("printf mistral-ready")' <<<"$out" >/dev/null 2>&1 \
-  && ok "mistral: routing hook emits the native tool_input rewrite" \
-  || bad "mistral: native rewrite missing: ${out:0:160}"
+if rewritten=$(jq -er '.hook_specific_output.tool_input.command |
+    select(contains("wrap.sh") and contains("printf mistral-ready"))' <<<"$out"); then
+  ok "mistral: routing hook emits the native tool_input rewrite"
+  payload=$(jq -cn --arg cwd "$D" --arg command "$rewritten" \
+    '{hook_event_name:"pre_tool",tool_name:"file_system.bash",cwd:$cwd,tool_input:{command:$command}}')
+  out=$(mistral_call "$D" "$account_hook" "$payload")
+  [ -z "$out" ] && ok "mistral: account hook accepts the project rewrite" \
+    || bad "mistral: account hook refused the project rewrite"
+  install -d -o "$OP" -g "$OP" -m 0700 "$D/runtime"
+  if out=$(runuser -u "$OP" -- env XDG_RUNTIME_DIR="$D/runtime" bash -c "$rewritten") &&
+    [ "$out" = mistral-ready ]; then
+    ok "mistral: rewritten command runs through the installed redactor"
+  else
+    bad "mistral: rewritten command did not return the expected output"
+  fi
+else
+  bad "mistral: native rewrite missing"
+fi
 
 /usr/local/bin/faramir unenrol "$D" >/tmp/p-mistral-unenrol.log 2>&1 \
   || bad "mistral unenrolment failed: $(tail -2 /tmp/p-mistral-unenrol.log)"
 python3 -c 'import sys,tomllib
 hooks=tomllib.load(open(sys.argv[1], "rb"))["hooks"]
-assert hooks==[{"name":"coordination-kit-fixture","type":"pre_tool","strict":True,"command":"printf coordination-fixture"}], hooks' \
+assert hooks==[{"name":"coordination-kit-fixture","type":"session_start","command":"true"}], hooks' \
   "$D/.vibe/hooks.toml" \
   && ok "mistral: unenrolment removes owned hooks and preserves the foreign hook unchanged" \
   || bad "mistral: unenrolment removed foreign hooks or retained owned hooks"

@@ -60,16 +60,17 @@ Antigravity IDE | none | the same hook | `~/.gemini/GEMINI.md` | It keeps its pe
 Claude Code | `~/.claude/settings.json` | a deny-only hook, in that same file | `~/.claude/CLAUDE.md` | A rule file and a section
 Codex | none | a deny-only hook in `~/.codex/hooks.json` | `~/.codex/AGENTS.md` | Its own `.rules` files are an exec policy: they decide commands and name no path. There is no rule file to write, so the hook refuses its file tools
 Kilo Code | `~/.config/kilo/kilo.json` | `~/.config/kilo/plugin/faramir.js` | `~/.kilocode/rules/faramir.md` | Its rule file is a prompt, not a refusal, so the plugin refuses. It has no single home instructions file, so the section goes in a file of faramir's own in the global rules directory, where every `.md` is loaded for every project
+Mistral Vibe | none | a deny-only hook in `~/.vibe/hooks.toml` | `~/.vibe/AGENTS.md` | The hook checks shell and file tools against the shared deny list
 opencode | `~/.config/opencode/opencode.json` | `~/.config/opencode/plugin/faramir.js` | `~/.config/opencode/AGENTS.md` | Its rule file is also a prompt, not a refusal, so the plugin refuses
 Pi | none | `~/.pi/agent/extensions/faramir.ts` | `~/.pi/agent/AGENTS.md` | No rule file an install can write, so the extension does everything. Pi loads a home's extensions for every project without the project being trusted
 
-Every one of these refuses a path by asking `faramir guard`. Every one except Claude Code's and Codex's also routes commands through the broker. Those two take the hook's decision as the permission decision, so a hook that rewrites a command must also approve it. Their account-wide hooks are `--deny-only`: each refuses what the list names and nothing else. An enrolment adds the routing.
+Every one of these refuses paths through `faramir guard`. Claude Code, Codex, and Mistral Vibe have account-wide deny-only hooks. Enrolment adds their routing hooks. Claude Code and Codex use the routing hook's decision to approve the rewritten command. Vibe still applies its own approval policy.
 
 The reasons behind each agent's files are in [coding-agents.md](coding-agents.md).
 
 In an enrolled tree, all harnesses share `AGENTS.md`. One managed section combines the credential policy and the notes for every enabled harness. Existing user text outside the section is preserved. Global harness instruction paths in the table above remain unchanged.
 
-Two agents also need a hook in the tree for routing: Claude Code gets `.claude/settings.local.json` and Codex gets `.codex/hooks.json`. Both name paths chosen on this machine, so both belong in git's ignores. An enrolment reports when they are not ignored.
+Claude Code reads routing from `.claude/settings.local.json`, Codex from `.codex/hooks.json`, and Mistral Vibe from `.vibe/hooks.toml`. These files contain machine-specific paths and belong in Git's ignores. Enrolment reports any that is visible to Git.
 
 No alternate project instruction files, import wrappers or symlinks are generated. Legacy files are reported and preserved for [operator migration](coding-agents.md#migrating-legacy-project-instructions).
 
