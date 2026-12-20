@@ -1,7 +1,7 @@
 #!/bin/bash
 # The opencode and Kilo Code plugins, executed.
 #
-# Three of the seven supported agents do not use a hook that runs a program. They
+# Three supported agents do not use a hook that runs a program. They
 # load JavaScript or TypeScript into their own process, and that file is the
 # whole enforcement path: it calls `faramir guard`, applies what comes back, and
 # refuses when it cannot. Nothing has ever run it. The project suite proved the file is

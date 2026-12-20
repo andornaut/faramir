@@ -38,14 +38,14 @@ owned() { # path, label
 }
 absent() { [ -e "$1" ] && bad "$2 was written and should not be: $1" || ok "$2 is absent"; }
 
-echo "enrolling as $OP; agents: claude codex agy antigravity opencode kilocode"
+echo "enrolling as $OP; agents: claude codex agy antigravity opencode kilocode mistral"
 
 # --------------------------------------------------------------------------
 head_ "1. what an enrolment writes into a tree"
 
 # Almost nothing, and that is the claim. The guard is installed for the account,
-# so a tree gets the credentials section and, for Claude Code alone, the hook
-# that routes what it runs: only there does routing suppress a permission prompt.
+# so a tree gets the credentials section and, for agents with project hooks,
+# the hook that routes what it runs.
 
 D=$(tree /home/op/p-claude); enrol "$D" --agent claude >/tmp/p-claude.log 2>&1 \
   || bad "claude enrolment failed: $(tail -2 /tmp/p-claude.log)"
@@ -109,7 +109,7 @@ absent "$D/.agents/rules/faramir.md" "antigravity: alternate project instruction
 # this command's: enrol writes the per-project hook, init writes the deny
 # rules that hold wherever the agent works.
 /usr/local/bin/faramir init --agent-user $OP --agent claude --agent codex --agent antigravity \
-  --agent agy --agent opencode --agent kilocode >/tmp/p-init.log 2>&1
+  --agent agy --agent opencode --agent kilocode --agent mistral >/tmp/p-init.log 2>&1
 owned "$HOME_OP/.claude/settings.json" "claude: account-wide settings (from init)"
 # The account file carries the deny-only half: the rules, and a hook that
 # refuses what they name and approves nothing. Routing stays the tree's.
@@ -640,9 +640,9 @@ out=$(enrol "$D")
 grep -q 'no coding agent is configured' <<<"$out" \
   && ok "and says so rather than enrolling it silently" \
   || bad "an empty tree was enrolled with nothing said: ${out:0:120}"
-grep -q 'agy, antigravity, claude, codex, kilocode, opencode, pi' <<<"$out" \
-  && ok "  naming all seven it could be told to write for" \
-  || bad "  the message does not name the seven: ${out:0:160}"
+grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi' <<<"$out" \
+  && ok "  naming all eight it could be told to write for" \
+  || bad "  the message does not name the eight: ${out:0:160}"
 
 # Evidence, not proof: what is found is added to what was asked for.
 D=$(tree /home/op/p-auto-plus); install -d -o $OP -g $OP "$D/.claude"
@@ -830,4 +830,99 @@ out=$(enrol $B/tree); rc=$?
 rm -rf $B
 
 # --------------------------------------------------------------------------
+head_ "Mistral Vibe installed hooks and unenrolment"
+
+# The shared account provisioning above writes this alongside the other agents.
+owned "$HOME_OP/.vibe/hooks.toml" "mistral: account hooks"
+owned "$HOME_OP/.vibe/AGENTS.md" "mistral: account credentials"
+grep -q '^# Credentials' "$HOME_OP/.vibe/AGENTS.md" \
+  && ok "mistral: account instructions carry credentials guidance" \
+  || bad "mistral: account instructions lack credentials guidance"
+
+# Parse the installed TOML, then run the command it registers.
+mistral_command() {
+  python3 -c 'import sys,tomllib
+hooks=tomllib.load(open(sys.argv[1], "rb"))["hooks"]
+owned=[h for h in hooks if "--host mistral" in h.get("command", "")]
+assert len(owned)==1, owned
+hook=owned[0]
+assert hook["type"]=="pre_tool" and hook["strict"] is True, hook
+print(hook["command"])' "$1"
+}
+mistral_call() {
+  local directory=$1 command=$2 payload=$3
+  printf '%s\n' "$payload" | runuser -u "$OP" -- bash -c \
+    'cd "$1" && eval "$2"' bash "$directory" "$command" 2>/dev/null
+}
+account_hook=$(mistral_command "$HOME_OP/.vibe/hooks.toml") \
+  || bad "mistral: account TOML lacks one strict pre_tool guard"
+grep -q -- '--deny-only' <<<"$account_hook" \
+  && ok "mistral: account hook is deny-only" \
+  || bad "mistral: account hook routes account-wide commands"
+
+D=$(tree /home/op/p-mistral)
+install -d -o "$OP" -g "$OP" "$D/.vibe"
+cat > "$D/.vibe/hooks.toml" <<'MISTRAL_FOREIGN'
+[[hooks]]
+name = "coordination-kit-fixture"
+type = "pre_tool"
+strict = true
+command = "printf coordination-fixture"
+MISTRAL_FOREIGN
+chown "$OP:$OP" "$D/.vibe/hooks.toml"
+enrol "$D" --agent mistral >/tmp/p-mistral.log 2>&1 \
+  || bad "mistral project enrolment failed: $(tail -2 /tmp/p-mistral.log)"
+owned "$D/.vibe/hooks.toml" "mistral: project routing hooks"
+owned "$D/AGENTS.md" "mistral: shared project credentials"
+grep -q '^# Credentials' "$D/AGENTS.md" \
+  && ok "mistral: project instructions carry credentials guidance" \
+  || bad "mistral: project instructions lack credentials guidance"
+project_hook=$(mistral_command "$D/.vibe/hooks.toml") \
+  || bad "mistral: project TOML lacks one strict pre_tool guard"
+if grep -q -- '--deny-only' <<<"$project_hook"; then
+  bad "mistral: project hook does not route"
+else
+  ok "mistral: project hook routes commands"
+fi
+
+for hook in "$account_hook" "$project_hook"; do
+  for tool in file_system.bash file_system.read_file; do
+    payload=$(jq -cn --arg tool "$tool" --arg cwd "$D" \
+      '{hook_event_name:"pre_tool",tool_name:$tool,cwd:$cwd,tool_input:{command:"cat /etc/faramir/age.key",file_path:"/etc/faramir/age.key"}}')
+    out=$(mistral_call "$D" "$hook" "$payload")
+    jq -e '.decision == "deny" and (.reason | type == "string" and length > 0)' <<<"$out" >/dev/null 2>&1 \
+      && ok "mistral: installed $tool hook denies the fixture blocked read" \
+      || bad "mistral: installed $tool hook did not deny: ${out:0:160}"
+  done
+done
+payload=$(jq -cn --arg cwd "$D" \
+  '{hook_event_name:"pre_tool",tool_name:"file_system.edit",cwd:$cwd,tool_input:{file_path:".vibe/hooks.toml",old_string:"fixture-before",new_string:"fixture-after"}}')
+out=$(mistral_call "$D" "$project_hook" "$payload")
+jq -e '.decision == "deny" and (.reason | type == "string" and length > 0)' <<<"$out" >/dev/null 2>&1 \
+  && ok "mistral: native edit cannot alter the project hook" \
+  || bad "mistral: native edit of project hook was allowed: ${out:0:160}"
+payload=$(jq -cn --arg cwd "$D" \
+  '{hook_event_name:"pre_tool",tool_name:"file_system.bash",cwd:$cwd,tool_input:{command:"printf mistral-ready"}}')
+out=$(mistral_call "$D" "$account_hook" "$payload")
+[ -z "$out" ] && ok "mistral: deny-only hook emits no approval or rewrite for a harmless command" \
+  || bad "mistral: deny-only hook answered harmless command: ${out:0:160}"
+out=$(mistral_call "$D" "$project_hook" "$payload")
+jq -e '.hook_specific_output.tool_input.command | contains("wrap.sh") and contains("printf mistral-ready")' <<<"$out" >/dev/null 2>&1 \
+  && ok "mistral: routing hook emits the native tool_input rewrite" \
+  || bad "mistral: native rewrite missing: ${out:0:160}"
+
+/usr/local/bin/faramir unenrol "$D" >/tmp/p-mistral-unenrol.log 2>&1 \
+  || bad "mistral unenrolment failed: $(tail -2 /tmp/p-mistral-unenrol.log)"
+python3 -c 'import sys,tomllib
+hooks=tomllib.load(open(sys.argv[1], "rb"))["hooks"]
+assert hooks==[{"name":"coordination-kit-fixture","type":"pre_tool","strict":True,"command":"printf coordination-fixture"}], hooks' \
+  "$D/.vibe/hooks.toml" \
+  && ok "mistral: unenrolment removes owned hooks and preserves the foreign hook unchanged" \
+  || bad "mistral: unenrolment removed foreign hooks or retained owned hooks"
+if [ -e "$D/AGENTS.md" ] && grep -q '^# Credentials' "$D/AGENTS.md"; then
+  bad "mistral: unenrolment retained project credentials guidance"
+else
+  ok "mistral: unenrolment removes project credentials guidance"
+fi
+
 summary
