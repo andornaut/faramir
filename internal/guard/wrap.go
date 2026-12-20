@@ -139,7 +139,7 @@ func wrap(h *host, command string, p *payload) (string, bool) {
 	// run_in_background hands the whole command to the host to background; it
 	// carries no "&" of its own, and the host reads its output later through
 	// BashOutput, which sees what the redactor already passed.
-	case p.ToolInput.InBackgd:
+	case p.ToolInput.InBackgd || h.backgroundTool != "" && p.ToolName == h.backgroundTool:
 		return "source " + wrapScript() + " --stream " + shellQuote(command), true
 	// Antigravity's run_command carries WaitMsBeforeAsync, after which the host
 	// takes the command async and polls, so a captured long command showed

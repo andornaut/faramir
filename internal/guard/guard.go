@@ -179,6 +179,11 @@ func Run(args []string) int {
 	if cwd == "" && activeHost.runsInAgentCwd {
 		cwd, _ = os.Getwd()
 	}
+	if activeHost.inspectInput != nil {
+		if reason := activeHost.inspectInput(p, cwd); reason != "" {
+			return emit(activeHost.deny(reason))
+		}
+	}
 	// Before the tool gate and before the command is read: a patch envelope is
 	// not a command, so scanning it as one would refuse a patch for the text
 	// inside it and routing one through the wrapper would produce a patch that no

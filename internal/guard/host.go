@@ -16,8 +16,10 @@ type host struct {
 	// left alone. wrapTool is the one whose input is rewritten; Claude Code's
 	// second tool reads a running command's buffer, recognised so it can be
 	// skipped deliberately.
-	shellTools []string
-	wrapTool   string
+	shellTools     []string
+	wrapTool       string
+	backgroundTool string
+	inspectInput   func(*payload, string) string
 	// streamsInPlace marks a host whose shell persists between calls and whose
 	// runner takes a long command async and polls it: a plain command is
 	// rewritten to --stream-state, which redacts live without a subshell, so an
@@ -131,6 +133,7 @@ var hosts = map[string]*host{
 	// put any.
 	"agy":         antigravityHost(),
 	"antigravity": antigravityHost(),
+	"mistral":     mistralHost(),
 }
 
 // hookDecision is the dialect Claude Code and Codex share: the payload names
@@ -311,7 +314,7 @@ func lookupHost(name string) (*host, error) {
 
 // wraps reports whether the named tool is the one whose input gets rewritten.
 func (h *host) wraps(toolName string) bool {
-	return h.anyShellTool || toolName == h.wrapTool
+	return h.anyShellTool || toolName == h.wrapTool || toolName == h.backgroundTool && h.backgroundTool != ""
 }
 
 // handles reports whether this host runs shell commands through the named tool.
