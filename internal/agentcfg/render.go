@@ -58,6 +58,7 @@ var renderFuncs = template.FuncMap{
 	"jsonDenyMap": jsonDenyMap,
 	"quote":       jsonString,
 	"tomlList":    tomlList,
+	"toml":        tomlString,
 }
 
 // jsonString is one JSON string, and the only thing that should render one.

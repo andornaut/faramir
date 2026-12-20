@@ -20,7 +20,7 @@ import (
 // pluginFiles is the one alternation both plugin-file rules carry: the plugin,
 // extension and hook file `faramir init` installs, which are faramir's own files
 // and the only thing refusing those agents' file tools.
-const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json)`
+const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml)`
 
 // Action is one rule about what a command does, and the phrase that says so.
 // A pattern is a regular expression, which is the one thing `faramir block ls`
@@ -100,9 +100,8 @@ var fallbackOwnFiles = []Action{
 	// The plugin, extension and hook file `faramir init` installs, which are
 	// faramir's own files and now the only thing refusing those agents' file
 	// tools: deleting one is deleting their cover. The directories are
-	// ~/.config/opencode, ~/.config/kilo, ~/.pi/agent and ~/.codex, and Codex's is
-	// also a tree's own file, so one spelling covers ~/.codex/hooks.json and a
-	// project's .codex/hooks.json.
+	// ~/.config/opencode, ~/.config/kilo and ~/.pi/agent. The Codex and Vibe
+	// hook suffixes cover both home and project registrations.
 	//
 	// Matched as a suffix with no leading dot, which is wider than those
 	// directories: "somecodex/hooks.json" matches too. Over-refusal, on files

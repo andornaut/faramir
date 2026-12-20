@@ -1,0 +1,8 @@
+# BEGIN faramir: mistral hook
+[[hooks]]
+name = "faramir-project"
+type = "pre_tool"
+command = {{ toml (printf "%s/faramir guard --host mistral" .BinDir) }}
+strict = true
+timeout = 10
+# END faramir: mistral hook

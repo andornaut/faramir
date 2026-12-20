@@ -103,6 +103,16 @@ func (p *project) refuseUnparsableAgentConfig() error {
 			if readErr != nil || len(bytes.TrimSpace(data)) == 0 {
 				continue
 			}
+			if file.MergeTOML {
+				rendered, err := agentcfg.AssetFor(target, file, p.opts.configFile())
+				if err == nil {
+					_, err = file.MergeConfig(data, rendered, nil)
+				}
+				if err != nil {
+					refused = append(refused, fmt.Sprintf("%s: %v", path, err))
+				}
+				continue
+			}
 			var into any
 			if err := json.Unmarshal(data, &into); err != nil {
 				refused = append(refused, fmt.Sprintf(

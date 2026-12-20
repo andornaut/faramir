@@ -101,12 +101,14 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 			// What an earlier run rendered into this file, so a rule the config
 			// no longer declares comes out rather than accumulating beside the
 			// new ones. See writtenrules.go.
-			merged, err := MergeJSON(was, data, ReadWrittenRules(configDir)[path])
+			merged, err := file.MergeConfig(was, data, ReadWrittenRules(configDir)[path])
 			if err != nil {
 				spot.Close()
 				return changed, written, fmt.Errorf("%s: %w", path, err)
 			}
-			rendered = jsonStrings(data)
+			if !file.MergeTOML {
+				rendered = jsonStrings(data)
+			}
 			data = merged
 		}
 		// Ownership is set on a file this creates and left alone on one already

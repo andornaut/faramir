@@ -530,3 +530,29 @@ func treeAsset(t *testing.T, agent, path, configDir string) []byte {
 	t.Fatalf("%s writes no file at %s", agent, path)
 	return nil
 }
+
+func TestVibeTreeConfigPreservesOtherHooksAndReportsGuardDrift(t *testing.T) {
+	configDir := t.TempDir()
+	tree := enrolTree(t, configDir, "mistral")
+	target := agentcfg.Targets["mistral"]
+	file := target.Files[0]
+	path := filepath.Join(tree, file.Path)
+	ours, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := append(ours, []byte("\n[[hooks]]\nname = \"coordination\"\ntype = \"session_start\"\ncommand = \"ck session\"\n")...)
+	if err := os.WriteFile(path, combined, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if good, err := carriesWhatWeWrite(target, file, path, filepath.Join(configDir, "config.toml")); err != nil || !good {
+		t.Fatalf("doctor rejected healthy hooks beside another hook: %v", err)
+	}
+	drifted := strings.Replace(string(combined), "strict = true", "strict = false", 1)
+	if err := os.WriteFile(path, []byte(drifted), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if good, err := carriesWhatWeWrite(target, file, path, filepath.Join(configDir, "config.toml")); err != nil || good {
+		t.Fatalf("doctor accepted a non-strict guard: %v", err)
+	}
+}

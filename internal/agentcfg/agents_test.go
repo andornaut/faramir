@@ -166,14 +166,20 @@ func TestAgentAssetsExist(t *testing.T) {
 	}
 }
 
-// Every merged file has to be JSON once rendered, an interpolated path holding
+// Every merged file has to parse once rendered, an interpolated path holding
 // a quote or backslash being a file the agent cannot load. Rendered the way
 // each half is in production: a tree's file against the target's own data, an
 // account file against the install layout.
-func TestMergedAgentAssetsAreJSON(t *testing.T) {
+func TestMergedAgentAssetsParse(t *testing.T) {
 	layout := layouttest.Layout()
 	check := func(t *testing.T, name string, file File, body []byte) {
 		t.Helper()
+		if file.MergeTOML {
+			if _, err := WithoutMistralHooks(body); err != nil {
+				t.Errorf("%s: invalid hook asset %s: %v", name, file.Asset, err)
+			}
+			return
+		}
 		var into any
 		if err := json.Unmarshal(body, &into); err != nil {
 			t.Errorf("%s: %s is not JSON: %v", name, file.Asset, err)
@@ -326,6 +332,7 @@ func TestDetectionFindsAnAgentsOwnConfiguration(t *testing.T) {
 		{"an empty tree", nil, nil},
 		{"a directory", []string{".claude/"}, []string{"claude"}},
 		{"a config file", []string{"opencode.json"}, []string{"opencode"}},
+		{"a Vibe directory", []string{".vibe/"}, []string{"mistral"}},
 		{"both, sorted", []string{"opencode.json", ".kilo/"}, []string{"kilocode", "opencode"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

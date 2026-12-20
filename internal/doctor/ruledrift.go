@@ -177,7 +177,7 @@ func reportAgentCode(report *Report, home, configFile string) {
 			checked++
 			same := bytes.Equal(onDisk, ours)
 			if !same && file.Merge {
-				if merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path]); err == nil {
+				if merged, err := file.MergeConfig(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path]); err == nil {
 					same = sameDocument(merged, onDisk)
 				}
 			}

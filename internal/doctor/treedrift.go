@@ -174,7 +174,7 @@ func diagnoseTreeConfig(report *Report, opts Options) {
 // A file that cannot be read or parsed is not reported here: it is absent, which
 // carriesWhatWeWrite calls drift, or unreadable, which it returns as an error.
 func staleTreeRules(target *agentcfg.Target, file agentcfg.File, path, configFile string) []string {
-	if !file.Merge {
+	if !file.Merge || file.MergeTOML {
 		return nil
 	}
 	ours, err := agentcfg.AssetFor(target, file, configFile)
@@ -210,7 +210,7 @@ func carriesWhatWeWrite(target *agentcfg.Target, file agentcfg.File, path, confi
 	// The same record the write uses: a rule this run would take out is a
 	// difference between the file and what a render produces, which is what
 	// drift means.
-	merged, err := agentcfg.MergeJSON(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path])
+	merged, err := file.MergeConfig(onDisk, ours, agentcfg.ReadWrittenRules(filepath.Dir(config.FileOrDefault(configFile)))[path])
 	if err != nil {
 		return false, err
 	}

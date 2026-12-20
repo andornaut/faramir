@@ -140,10 +140,10 @@ type File struct {
 	// DefaultExport renders a plugin as a default-exported { id, server } rather
 	// than a named export. The one thing the two plugin hosts disagree about.
 	DefaultExport bool
-	// Merge merges faramir's keys into an existing file rather than replacing it,
-	// and requires the asset to be JSON. True for every shared config; false
-	// only where the path is faramir's own.
+	// Merge updates a shared configuration. The default format is JSON.
 	Merge bool
+	// MergeTOML merges a named hook into a shared TOML document.
+	MergeTOML bool
 	// Without takes out of a merged file what its asset put there, for an asset
 	// whose entries are not hooks under "hooks". Nil means WithoutProjectConfig.
 	Without func(existing []byte) ([]byte, error)
@@ -344,6 +344,20 @@ var Targets = map[string]*Target{
 		Note:             pluginNote("pi"),
 	},
 
+	"mistral": {
+		Name: "mistral",
+		Files: []File{
+			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.tree.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Local: true, Without: WithoutMistralHooks},
+		},
+		AccountFiles: []File{
+			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Without: WithoutMistralHooks},
+		},
+		Detect:           []string{".vibe"},
+		DetectHome:       []string{".vibe"},
+		HomeInstructions: ".vibe/AGENTS.md",
+		Note:             "Vibe loads project hooks only in trusted workspaces.",
+		NoteStands:       true,
+	},
 	"kilocode": {
 		Name: "kilocode",
 		// Deny rules only, and no catch-all, for the reason given on opencode's.
