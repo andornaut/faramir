@@ -52,3 +52,35 @@ func TestMistralHooksRefuseAmbiguousOwnership(t *testing.T) {
 		}
 	}
 }
+
+func TestMistralInlineHooksRoundTripWithoutFormattingChanges(t *testing.T) {
+	target := Targets["mistral"]
+	file := target.Files[0]
+	rendered, err := AssetFor(target, file, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, existing := range []string{
+		"hooks = []",
+		"# Account hooks\n'hooks' = [{name = \"coord\", type = \"session_start\", command = \"ck start\"}] # keep\n",
+		"hooks = [ # comment\n  {name = \"coord\", type = \"session_end\", command = \"ck end\"},\n]\n",
+		"notes = \"\"\"\nhooks = []\n\"\"\"\n\"hooks\" = []\n",
+	} {
+		merged, err := file.MergeConfig([]byte(existing), rendered, nil)
+		if err != nil {
+			t.Fatalf("merge inline hook: %v", err)
+		}
+		_, hooks, err := decodeMistralTOML(merged)
+		if err != nil || len(hooks) == 0 || hooks[0]["name"] != "faramir-project" || hooks[0]["strict"] != true {
+			t.Fatalf("read installed inline hook: %v", err)
+		}
+		repeat, err := file.MergeConfig(merged, rendered, nil)
+		if err != nil || !bytes.Equal(merged, repeat) {
+			t.Fatalf("repeat changed inline hooks: %v", err)
+		}
+		removed, err := file.Without(merged)
+		if err != nil || string(removed) != existing {
+			t.Fatalf("removal changed original TOML: %v", err)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -541,7 +542,7 @@ func TestVibeTreeConfigPreservesOtherHooksAndReportsGuardDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	combined := append(ours, []byte("\n[[hooks]]\nname = \"coordination\"\ntype = \"session_start\"\ncommand = \"ck session\"\n")...)
+	combined := slices.Concat(ours, []byte("\n[[hooks]]\nname = \"coordination\"\ntype = \"session_start\"\ncommand = \"ck session\"\n"))
 	if err := os.WriteFile(path, combined, 0o640); err != nil {
 		t.Fatal(err)
 	}
