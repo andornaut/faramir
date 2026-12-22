@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/andornaut/faramir/internal/asaccount"
 	"github.com/andornaut/faramir/internal/brokercheck"
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostfs"
@@ -54,8 +55,8 @@ type Options struct {
 	SocketStates map[string]string
 	// deadProbers is the accounts this run could not ask anything as: the
 	// liveness probe against / failed for them, so a refusal from one is the
-	// asking failing rather than a boundary holding. Filled by
-	// diagnoseBoundaries; askable drops them. Unexported: a probe result, not a
+	// asking failing rather than a boundary holding. Filled by Diagnose before
+	// any check runs; askable drops them. Unexported: a probe result, not a
 	// caller's setting.
 	deadProbers map[string]bool
 }
@@ -143,11 +144,31 @@ func Diagnose(opts Options) Report {
 	var brokerReport Report
 	serves := diagnoseBroker(&brokerReport, configFile, opts.BrokerUser)
 
+	opts.deadProbers = unaskable(opts, os.Geteuid() == 0, accountAnswers)
 	ctx := checkCtx{opts: opts, cfg: cfg, serves: serves, broker: brokerReport}
 	for _, c := range checks {
 		c.run(&report, ctx)
 	}
 	return report
+}
+
+// accountAnswers is the liveness probe: every account can read /, so a refusal
+// there is the asking failing, not an answer.
+func accountAnswers(account string) bool { return asaccount.CanRead(account, "/") }
+
+// unaskable is the named accounts nothing can be asked as. Nil without root,
+// where no account can be asked as and each check says so itself.
+func unaskable(opts Options, root bool, answers func(account string) bool) map[string]bool {
+	if !root {
+		return nil
+	}
+	dead := map[string]bool{}
+	for _, account := range []string{opts.AgentUser, opts.BrokerUser, opts.KeeperUser, opts.ExecUser} {
+		if account != "" && !answers(account) {
+			dead[account] = true
+		}
+	}
+	return dead
 }
 
 // checkCtx is what every check is handed. One argument rather than the four

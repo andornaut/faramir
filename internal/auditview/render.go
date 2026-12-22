@@ -38,9 +38,9 @@ const (
 // which is what a lookup takes.
 func summarise(record map[string]any, paint termui.Palette) string {
 	var b strings.Builder
-	b.WriteString(paint.Dim(termui.Pad(str(record, "log_id"), logIDWidth)))
+	b.WriteString(paint.Dim(termui.Pad(termsafe.Line(str(record, "log_id")), logIDWidth)))
 	b.WriteString(" " + clockTime(record) + "  ")
-	b.WriteString(paint.Bold(termui.Pad(str(record, "op"), OpWidth)))
+	b.WriteString(paint.Bold(termui.Pad(termsafe.Line(str(record, "op")), OpWidth)))
 	b.WriteString(paintOutcome(record, paint))
 	b.WriteString(paint.Ref(termui.Pad(outputNotes(record), 12)))
 	b.WriteString(detail(record))
@@ -141,7 +141,7 @@ func outcome(record map[string]any) (string, bool) {
 	// so an operator handed a log_id can confirm they are reading the refusal
 	// that was cited.
 	if refused := str(record, "refused"); refused != "" {
-		return refused, true
+		return termsafe.Line(refused), true
 	}
 	code, ok := num(record, "exit_code")
 	if !ok {

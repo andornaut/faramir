@@ -213,7 +213,7 @@ func runWatch(path string, f logsFlags, paint termui.Palette) int {
 			return 1
 		}
 		if rotated {
-			switch err := follow.Reopen(); {
+			switch err := follow.Reopen(emit); {
 			case err == nil:
 				// Straight round again rather than waiting a poll: the file at the path
 				// is a new one, read from its start.

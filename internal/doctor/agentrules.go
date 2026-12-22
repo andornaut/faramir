@@ -30,7 +30,19 @@ func diagnoseAgentRules(report *Report, opts Options) {
 		report.unaskedf("agent rules", 1, "%s's home unreadable; not checked", opts.AgentUser)
 		return
 	}
-	enrolled, stale := agentcfg.EnrolledAgents(opts.configDir())
+	reportEnrolledAgentRules(report, home, opts.configDir())
+}
+
+// reportEnrolledAgentRules is diagnoseAgentRules past the account: the rules
+// judged against the enrolment record, and the record's stale trees.
+func reportEnrolledAgentRules(report *Report, home, configDir string) {
+	// A record that cannot be read names no enrolled agent, which would turn an
+	// enrolled agent's missing rules into n/a.
+	if _, err := agentcfg.ReadEnrolledWhy(configDir); err != nil {
+		report.unaskedf("agent rules", 1, "enrolment record not read, so agents are "+
+			"judged from %s alone; run doctor as root\n%v", home, err)
+	}
+	enrolled, stale := agentcfg.EnrolledAgents(configDir)
 	reportAgentRules(report, home, enrolled)
 	// A tree that has moved or been deleted since it was enrolled. Reported
 	// rather than removed: an unmounted tree is not a deleted one.
@@ -151,13 +163,23 @@ func diagnoseHookReach(report *Report, opts Options) {
 	if err != nil || home == "" {
 		return
 	}
+	reportHookReach(report, home, opts.configDir())
+}
+
+// reportHookReach is diagnoseHookReach past the account.
+func reportHookReach(report *Report, home, configDir string) {
 	var dirs []string
-	for _, tree := range agentcfg.ReadEnrolled(opts.configDir()) {
+	var narrow, unread []string
+	trees, err := agentcfg.ReadEnrolledWhy(configDir)
+	if err != nil {
+		// The trees' own files went unexamined, so the home file alone cannot pass.
+		unread = append(unread, agentcfg.EnrolledPath(configDir))
+	}
+	for _, tree := range trees {
 		if slices.Contains(tree.Agents, "claude") {
 			dirs = append(dirs, tree.Dir)
 		}
 	}
-	var narrow, unread []string
 	for _, path := range hookReachFiles(home, dirs) {
 		matchers, read := hookMatchers(path)
 		if !read {

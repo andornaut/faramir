@@ -1,7 +1,9 @@
 package doctor
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -28,16 +30,21 @@ import (
 // long as the link names the file, and is removed by naming it.
 func diagnoseDerivedPaths(report *Report, cfg *config.Config) {
 	const name = "derived paths"
-	checked := 0
+	checked, absent, unread := 0, 0, 0
 	var drifted []string
 	for _, entry := range cfg.Secret.Blocked {
 		if entry.DerivedFrom == "" {
 			continue
 		}
-		if _, err := os.Lstat(entry.DerivedFrom); err != nil {
+		_, sourceErr := os.Lstat(entry.DerivedFrom)
+		_, pathErr := os.Lstat(entry.Path)
+		switch {
+		case sourceErr == nil && pathErr == nil:
+		case notThere(sourceErr) && notThere(pathErr):
+			absent++
 			continue
-		}
-		if _, err := os.Lstat(entry.Path); err != nil {
+		default:
+			unread++
 			continue
 		}
 		checked++
@@ -56,16 +63,33 @@ func diagnoseDerivedPaths(report *Report, cfg *config.Config) {
 		}
 		drifted = append(drifted, drift)
 	}
+	if unread > 0 {
+		report.unaskedf(name, unread, "%d derived %s unreadable, not checked; "+
+			"run doctor as root", unread, entries(unread))
+	}
+	notJudged := ""
+	if absent > 0 {
+		notJudged = fmt.Sprintf("; %d not judged, the path being absent", absent)
+	}
 	switch {
 	case len(drifted) > 0:
-		report.addf(name, StatusFailed, "%d derived entr%s out of date\n%s",
-			len(drifted), plural(len(drifted), "y", "ies"), strings.Join(drifted, "\n"))
+		report.addf(name, StatusFailed, "%d derived %s out of date\n%s",
+			len(drifted), entries(len(drifted)), strings.Join(drifted, "\n"))
 	case checked > 0:
-		report.addf(name, StatusOK, "%d derived entr%s current", checked,
-			plural(checked, "y", "ies"))
-	default:
+		report.addf(name, StatusOK, "%d derived %s current%s", checked,
+			entries(checked), notJudged)
+	case absent > 0:
+		report.addf(name, StatusOK, "%d derived %s not judged, the path being absent",
+			absent, entries(absent))
+	case unread == 0:
 		report.addf(name, StatusOK, "no derived [[secret.block]] entries")
 	}
+}
+
+// notThere is a path that is absent, or nil where it is there. Any other error
+// is a path that could not be examined.
+func notThere(err error) bool {
+	return err == nil || errors.Is(err, fs.ErrNotExist)
 }
 
 // derivedDrift is what is wrong with one derived entry whose two paths are
@@ -91,10 +115,10 @@ func derivedDrift(entry config.BlockedPath) string {
 		config.Shown(entry.Path), config.Shown(entry.DerivedFrom))
 }
 
-// plural is the suffix a count takes.
-func plural(n int, one, many string) string {
+// entries is the noun a count of them takes.
+func entries(n int) string {
 	if n == 1 {
-		return one
+		return "entry"
 	}
-	return many
+	return "entries"
 }

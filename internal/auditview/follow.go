@@ -65,10 +65,14 @@ func (f *Follower) open() error {
 // Following is whether there is a file open to read from.
 func (f *Follower) Following() bool { return f.reader != nil }
 
-// Reopen is the file the path names now, read from its start. The half-written
-// line held from the file before is dropped with it: it belongs to a record in
-// the rotated file.
-func (f *Follower) Reopen() error {
+// Reopen is the file the path names now, read from its start. The file before
+// is drained into visit first: a record appended to it after the last pass and
+// before the rename is in no other file a watcher reads. The half-written line
+// still held after that is dropped: nothing will finish it.
+func (f *Follower) Reopen(visit func(line []byte)) error {
+	if err := f.Drain(visit); err != nil {
+		return err
+	}
 	f.Close()
 	return f.open()
 }

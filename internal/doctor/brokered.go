@@ -158,7 +158,7 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 	// Removed and refreshed out whatever happens below, so the probe never
 	// outlives the examination.
 	defer func() {
-		_ = os.Remove(target)
+		removeProbe(report, target)
 		_ = refreshStore(cfg.Server.SocketPath)
 	}()
 	if why := refreshStore(cfg.Server.SocketPath); why != "" {
@@ -181,6 +181,15 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 		return
 	}
 	report.addf(name, StatusOK, "probe value came back as its token")
+}
+
+// removeProbe takes the probe out of the store, and says so where it could not:
+// a probe left behind is a ref the store keeps serving.
+func removeProbe(report *Report, target string) {
+	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+		report.addf("redaction", StatusWarn, "probe not removed from the store; "+
+			"remove %s\n%v", target, err)
+	}
 }
 
 // refreshStore asks the running broker to re-read the managed store, the same

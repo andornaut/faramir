@@ -140,7 +140,7 @@ func TestFollowerReopensAfterRotation(t *testing.T) {
 	if !rotated {
 		t.Fatal("a new file at the path was not read as a rotation")
 	}
-	if err := f.Reopen(); err != nil {
+	if err := f.Reopen(func([]byte) {}); err != nil {
 		t.Fatal(err)
 	}
 	if ids := drained(t, f); !slices.Equal(ids, []string{"first-after-rotation"}) {
@@ -206,7 +206,7 @@ func TestFollowerWaitsForALogThatIsNotThereYet(t *testing.T) {
 	if !rotated {
 		t.Fatal("the log appearing was not noticed, so nothing would ever attach to it")
 	}
-	if err := f.Reopen(); err != nil {
+	if err := f.Reopen(func([]byte) {}); err != nil {
 		t.Fatal(err)
 	}
 	if ids := drained(t, f); !slices.Equal(ids, []string{"first"}) {
@@ -230,7 +230,7 @@ func TestFollowerSurvivesAReopenThatFindsNothing(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Reopen(); !os.IsNotExist(err) {
+	if err := f.Reopen(func([]byte) {}); !os.IsNotExist(err) {
 		t.Fatalf("reopen with no file at the path = %v, want a not-exist error", err)
 	}
 	if ids := drained(t, f); ids != nil {
@@ -245,10 +245,42 @@ func TestFollowerSurvivesAReopenThatFindsNothing(t *testing.T) {
 	if !rotated {
 		t.Fatal("the log coming back was not noticed")
 	}
-	if err := f.Reopen(); err != nil {
+	if err := f.Reopen(func([]byte) {}); err != nil {
 		t.Fatal(err)
 	}
 	if ids := drained(t, f); !slices.Equal(ids, []string{"b"}) {
 		t.Errorf("after the log came back the watcher read %v, want it to carry on", ids)
+	}
+}
+
+// A record appended to the old file after the last pass and before the rename
+// is in no file a watcher reads afterwards, so reopening hands it over first.
+func TestFollowerReopenDrainsTheRotatedFileFirst(t *testing.T) {
+	path := writeLog(t, `{"log_id":"a","op":"run"}`)
+	f, err := OpenFollower(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	drained(t, f)
+
+	appendLog(t, path, `{"log_id":"late","op":"run"}`)
+	if err := os.Rename(path, path+".1"); err != nil {
+		t.Fatal(err)
+	}
+	appendLog(t, path, `{"log_id":"new","op":"run"}`)
+
+	var ids []string
+	if err := f.Reopen(func(line []byte) {
+		record, _ := ParseLine(line)
+		ids = append(ids, str(record, "log_id"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ids, []string{"late"}) {
+		t.Errorf("reopening handed over %v, want the rotated file's last record", ids)
+	}
+	if ids := drained(t, f); !slices.Equal(ids, []string{"new"}) {
+		t.Errorf("the new log read as %v", ids)
 	}
 }

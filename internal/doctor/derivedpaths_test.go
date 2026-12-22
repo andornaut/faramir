@@ -135,8 +135,8 @@ func TestAnAbsentPathIsNotJudged(t *testing.T) {
 		{Path: target, DerivedFrom: absent},
 	} {
 		finding := findingFor(t, derivedReport(entry), "derived paths")
-		if finding.Status != StatusOK || !strings.Contains(finding.Detail, "no derived") {
-			t.Errorf("%+v: status = %s (%s), want ok with nothing checked", entry, finding.Status, finding.Detail)
+		if finding.Status != StatusOK || !strings.Contains(finding.Detail, "not judged") {
+			t.Errorf("%+v: status = %s (%s), want ok and said not to be judged", entry, finding.Status, finding.Detail)
 		}
 	}
 }

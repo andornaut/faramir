@@ -364,7 +364,8 @@ func reportEditableFiles(report *Report, home string, uid int, opts Options) {
 		targets = nil
 	}
 	refused := agentcfg.RefuseUnwritable(fs, home, uid, "", agentcfg.HomeEditedPaths(targets))
-	for _, tree := range agentcfg.ReadEnrolled(opts.configDir()) {
+	trees, recordErr := agentcfg.ReadEnrolledWhy(opts.configDir())
+	for _, tree := range trees {
 		if !hostfs.Exists(tree.Dir) {
 			continue
 		}
@@ -411,6 +412,11 @@ func reportEditableFiles(report *Report, home string, uid int, opts Options) {
 		refused = append(refused, agentcfg.RefuseUnwritable(fs, tree.Dir, treeUID, tree.Dir, paths)...)
 	}
 	sort.Strings(refused)
+	if len(refused) == 0 && recordErr != nil {
+		report.unaskedf("agent file ownership", 1, "enrolled trees not checked, only "+
+			"%s; run doctor as root\n%v", home, recordErr)
+		return
+	}
 	if len(refused) == 0 {
 		report.addf("agent file ownership", StatusOK, "every file an install edits "+
 			"is the agent's, or absent")

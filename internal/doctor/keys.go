@@ -74,6 +74,10 @@ func diagnoseOperatorKeys(report *Report, opts Options) {
 		report.unaskedf("agent keys", 1, "%s does not exist", home)
 		return
 	}
+	if opts.deadProbers[opts.ExecUser] {
+		report.unaskedf("agent keys", 1, "cannot run as %s; not checked", opts.ExecUser)
+		return
+	}
 	if asaccount.CanRead(opts.ExecUser, home) {
 		report.addf("agent keys", StatusFailed, "%s can list %s; enrol a tree "+
 			"inside the home, not the home itself", opts.ExecUser, home)
@@ -150,6 +154,10 @@ func diagnoseAuditLog(report *Report, opts Options, cfg *config.Config) {
 // protocol rather than the list and sign the relay forwards.
 func diagnoseSSHKey(report *Report, opts Options, cfg *config.Config) {
 	if cfg == nil || cfg.Ssh.Key == "" {
+		return
+	}
+	if opts.deadProbers[opts.ExecUser] {
+		report.unaskedf("ssh key", 1, "cannot run as %s; not checked", opts.ExecUser)
 		return
 	}
 	// The operator alongside the executor: the coding agent runs as that account,

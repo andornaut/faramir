@@ -88,19 +88,13 @@ func diagnoseBoundaries(report *Report, opts Options, cfg *config.Config, serves
 	// an answer. The keeper failing means runuser itself is broken and nothing
 	// can be asked; any other dead account has its questions dropped by
 	// askable, each check's own skipped bookkeeping saying so.
-	if !asaccount.CanRead(opts.KeeperUser, "/") {
+	if opts.deadProbers[opts.KeeperUser] {
 		// As above: this run has root and still cannot ask anything, so the checks
 		// below never run and the one that needs no asking is answered here.
 		noGrant(report, cfg)
 		report.unaskedf("boundaries", len(checks), "runuser not installed; %d "+
 			"checks not made", len(checks))
 		return
-	}
-	opts.deadProbers = map[string]bool{}
-	for _, account := range []string{opts.AgentUser, opts.BrokerUser, opts.ExecUser} {
-		if account != "" && !asaccount.CanRead(account, "/") {
-			opts.deadProbers[account] = true
-		}
 	}
 	if len(opts.deadProbers) > 0 {
 		report.unaskedf("boundaries", len(opts.deadProbers), "cannot run as %s "+

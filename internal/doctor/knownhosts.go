@@ -26,6 +26,12 @@ func diagnoseKnownHosts(report *Report, opts Options, cfg *config.Config) {
 	}
 	layout := hostlayout.Layout{ExecUser: opts.ExecUser}
 	path := layout.ExecKnownHosts()
+	// A refusal from an account nothing can run as would read as an unreadable
+	// file and print a chmod that fixes nothing.
+	if opts.deadProbers[opts.ExecUser] {
+		report.unaskedf("known hosts", 1, "cannot run as %s; not checked", opts.ExecUser)
+		return
+	}
 	if os.Geteuid() != 0 {
 		report.unaskedf("known hosts", 1, "%s needs root to read", path)
 		return

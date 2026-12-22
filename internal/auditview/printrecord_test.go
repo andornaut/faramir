@@ -105,3 +105,15 @@ func TestPrintRecordRendersTerminalControlsInCallerText(t *testing.T) {
 		t.Errorf("an escape from the record reached the terminal: %q", got)
 	}
 }
+
+// Every field of a record reaches a terminal escaped, the ones the broker
+// chooses included: the reader is also for a log something else wrote.
+func TestPrintRecordEscapesEveryField(t *testing.T) {
+	esc := `\u001b[2J`
+	got := renderRecord(t, `{"log_id":"id`+esc+`","op":"op`+esc+`","refused":"no`+esc+`",`+
+		`"from":["a`+esc+`"],"to":["b`+esc+`"],`+
+		`"redactions":[{"token":"T`+esc+`","count":1}]}`, termuitest.Plain(t))
+	if strings.Contains(got, "\x1b") {
+		t.Errorf("an escape byte reached the terminal: %q", got)
+	}
+}

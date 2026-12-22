@@ -28,7 +28,8 @@ func diagnoseLinkedAccess(report *Report, opts Options, cfg *config.Config) {
 	accounts, skipped := opts.askable(opts.BrokerUser, opts.ExecUser)
 	if skipped || len(accounts) < 2 {
 		report.unaskedf(name, len(cfg.Secret.Links), "broker or executor account "+
-			"unknown; %d linked file(s) not checked", len(cfg.Secret.Links))
+			"unknown, or nothing can run as it; %d linked file(s) not checked",
+			len(cfg.Secret.Links))
 		return
 	}
 	// The question is put by being those accounts, which runuser needs root for.

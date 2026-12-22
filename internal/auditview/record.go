@@ -127,7 +127,7 @@ func PrintRecord(record map[string]any, paint termui.Palette) {
 	// Public keys, so printing them discloses nothing the ciphertext does not
 	// already carry.
 	for _, field := range []string{"from", "to"} {
-		printField(paint, field, paint.Ref(strings.Join(list(record, field), ", ")))
+		printField(paint, field, paint.Ref(termsafe.Line(strings.Join(list(record, field), ", "))))
 	}
 	printField(paint, "redacted", paint.Ref(redactionCounts(record)))
 	// What the output is not. Each only where it happened: on an ordinary record
@@ -187,7 +187,7 @@ func redactionCounts(record map[string]any) string {
 	for _, entry := range counts {
 		out = append(out, fmt.Sprintf("%s×%d", entry.token, entry.count))
 	}
-	return strings.Join(out, ", ")
+	return termsafe.Line(strings.Join(out, ", "))
 }
 
 // joinCmd is the recorded argv as one line, rendered for a terminal: it is the
