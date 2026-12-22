@@ -296,7 +296,6 @@ head_ "7. a payload it cannot use is refused, not passed over"
 # nothing runnable, is the payload having changed shape: returning quietly there
 # leaves every command in the tree unwrapped and unredacted, which is what the
 # plugin already refuses to do on the same input.
-try() { echo "$1" | runuser -u op -- "$GUARD" guard 2>/dev/null; echo "rc=$?"; }
 decision() {
   echo "$1" | runuser -u op -- "$GUARD" guard 2>/dev/null \
     | jq -r '.hookSpecificOutput.permissionDecision // "none"'
