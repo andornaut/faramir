@@ -13,9 +13,7 @@
 package secretlink
 
 import (
-	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -143,11 +141,8 @@ func extract(kind, key string, data []byte) (string, error) {
 		}
 		return base64.StdEncoding.EncodeToString(data), nil
 	case kindJSON:
-		// Numbers kept as written: float64 holds an integer exactly only up to 2^53.
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.UseNumber()
-		var tree any
-		if err := decoder.Decode(&tree); err != nil || decoder.More() {
+		tree, err := DecodeJSON(data)
+		if err != nil {
 			return "", errors.New("is not valid JSON")
 		}
 		return selectPath(tree, key)

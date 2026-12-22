@@ -3,6 +3,8 @@ package keeper
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/andornaut/faramir/internal/secretlink"
 )
 
 func TestFlattenSkipsSopsMetadataAndBooleans(t *testing.T) {
@@ -61,7 +63,7 @@ func TestFlattenDropsWhatItCannotSpell(t *testing.T) {
 // An integer past 2^53 is not one a float64 holds, so it is kept as the text
 // the document spelled. A float keeps the rendering it had.
 func TestANumberIsSpelledAsADecodedDocumentWroteIt(t *testing.T) {
-	tree, err := decodeJSON([]byte(`{"big": 9007199254740993,
+	tree, err := secretlink.DecodeJSON([]byte(`{"big": 9007199254740993,
 		"huge": 123456789012345678901234567890, "neg": -9007199254740993,
 		"float": 1.50, "exp": 1e3, "small": 42}`))
 	if err != nil {

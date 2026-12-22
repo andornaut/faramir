@@ -3,9 +3,7 @@ package keeper
 // Running sops over the managed files.
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	goerrors "errors"
 	"fmt"
 	"log"
@@ -13,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/andornaut/faramir/internal/config"
+	"github.com/andornaut/faramir/internal/secretlink"
 	"github.com/andornaut/faramir/internal/sopsrule"
 )
 
@@ -78,7 +77,7 @@ func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string
 			continue
 		}
 
-		tree, err := decodeJSON(stdout)
+		tree, err := secretlink.DecodeJSON(stdout)
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("%s not decrypted: output is not JSON: %v", path, err))
 			continue
@@ -107,19 +106,4 @@ func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string
 			"; the last one read wins and the other value is not redacted"
 	}
 	return values, errors, shadowed
-}
-
-// decodeJSON decodes one document with its numbers kept as written: float64
-// holds an integer exactly only up to 2^53.
-func decodeJSON(data []byte) (any, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	var tree any
-	if err := decoder.Decode(&tree); err != nil {
-		return nil, err
-	}
-	if decoder.More() {
-		return nil, goerrors.New("more than one JSON document")
-	}
-	return tree, nil
 }
