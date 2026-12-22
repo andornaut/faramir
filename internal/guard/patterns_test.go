@@ -33,6 +33,7 @@ func TestDeclaredCommandsFollowShellGrammar(t *testing.T) {
 		`echo '$(mrs)' # mrs`,
 		`env NOTE='value sh -c mrs' echo ready`,
 		`sudo -u 'person sh -c mrs' echo ready`,
+		"timeout 10 ls", "timeout -k 5 10 ls mrs", "env FOO=1 make", "exec ls", "setsid ls",
 	} {
 		if _, denied := decide(line); denied {
 			t.Errorf("refused argument data in %q", line)
@@ -43,6 +44,8 @@ func TestDeclaredCommandsFollowShellGrammar(t *testing.T) {
 		`arbitrary "$(mrs)"`, "sh <<'END'\nmrs\nEND", "echo 'broken; mrs",
 		`env NOTE='value words' sh -c 'echo ready; mrs'`,
 		`sudo -u 'person name' sh -c 'echo ready; mrs'`,
+		"timeout 10 mrs", "timeout -k 5 10 op read x", "timeout 5 sh -c 'mrs'", "env -i mrs",
+		"env -u FOO op read x", "exec mrs", "setsid mrs",
 	} {
 		if pattern, denied := decide(line); !denied || !commandRule(pattern) {
 			t.Errorf("missing command refusal for %q", line)

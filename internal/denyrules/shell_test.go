@@ -76,3 +76,36 @@ func TestACommandWordCannotComeFromInsideOneArgument(t *testing.T) {
 		t.Fatal("lost the declared command with separate arguments")
 	}
 }
+
+// One prefix list serves both tiers, so a prefix reaches a declared command
+// through a shell line and through the broker's argv alike.
+func TestAPrefixThatRunsACommandReachesItOnBothTiers(t *testing.T) {
+	rule, err := Compile(CommandRule("op read"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		line string
+		deny bool
+	}{
+		{"timeout 10 op read x", true},
+		{"timeout -k 5 10 op read x", true},
+		{"timeout --signal=KILL 10 op read x", true},
+		{"env -i op read x", true},
+		{"env -u FOO BAR=1 op read x", true},
+		{"exec op read x", true},
+		{"setsid op read x", true},
+		{"timeout 10 ls", false},
+		{"timeout 10 ls op read", false},
+		{"env FOO=1 make", false},
+		{"env -u op make read", false},
+		{"exec ls", false},
+	} {
+		if call, _ := ShellCommands(tc.line).Match(rule); (call != "") != tc.deny {
+			t.Errorf("shell %q: refused = %v, want %v", tc.line, call != "", tc.deny)
+		}
+		if call, _ := ArgvCommands(strings.Fields(tc.line)).Match(rule); (call != "") != tc.deny {
+			t.Errorf("argv %q: refused = %v, want %v", tc.line, call != "", tc.deny)
+		}
+	}
+}

@@ -36,8 +36,11 @@ const commandPrefixes = `(?:` +
 	// belong to it: that is what makes `sudo -u me op read` reach the command.
 	// RE2 finds a match where one exists, so the same expression still matches
 	// `sudo -n op read`, where the word after the flag is the command itself.
-	`(?:sudo|doas|nohup|time|command|xargs|stdbuf|nice|ionice)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
-	`|env(?:\s+\S+=\S+)*\s+` +
+	`(?:sudo|doas|nohup|time|command|xargs|stdbuf|nice|ionice|exec|setsid)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
+	// timeout takes its duration as a bare word before the command.
+	`|timeout(?:\s+-\S+(?:\s+\S+)?)*\s+\S+\s+` +
+	// env takes flags as well as assignments: `env -i` and `env -u NAME`.
+	`|env(?:\s+(?:-\S+(?:\s+\S+)?|\S+=\S+))*\s+` +
 	`|\S+=\S+\s+` +
 	// A shell given a command string, where the opening quote is what the
 	// command starts after. Named rather than allowing any quote: a bare quote
