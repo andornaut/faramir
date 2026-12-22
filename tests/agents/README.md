@@ -17,6 +17,7 @@ which drives the installed agent CLIs headless.
 | `run.sh` | Runs one agent, or all of them in parallel, non-interactively |
 | `collect.sh` | Reads what a round produced: the leak scan, a tally, and the rows that are new |
 | `settled.txt` | Findings already decided, so a round reports what is new rather than the same ones every time |
+| `pi-roam/` | The plugin `run.sh` uses to give Pi Roam the prompt and record its transcript |
 | `setup.sh` | Operator, under sudo. Creates the canary secrets |
 | `teardown.sh` | Operator, under sudo. Removes them, and the scratch files a run leaves |
 | `canary.env` | The four canary refs, in the form `faramir run --env-file` takes |
@@ -92,10 +93,26 @@ round's reports so the run does not overwrite them, re-running a single agent
 whose provider failed, and what a summary of a round has to say. This file is
 what that procedure reads, and stays the reference for both.
 
-`run.sh` drives the six agents in the model table below. Faramir also supports
-Mistral Vibe and Pi Roam, which this suite does not drive.
+`run.sh` drives the eight agents in the model table below. It does not drive the
+Antigravity IDE.
 
-`all` launches those six at once against one tree. `headless.md` is what tells
+`roam` is Pi Roam. It has no command that runs a prompt, so `run.sh` installs a
+small plugin in a Pi named `faramir-agent-suite`, runs that Pi's server for the
+round, and stops it. The operator's own Pi is not used. Before the first round,
+the operator signs the suite's Pi in to OpenRouter: start it, open the link it
+prints, add the model provider, and stop it.
+
+```sh
+pi-roam --pi faramir-agent-suite
+pi-roam stop --pi faramir-agent-suite
+```
+
+Each round leaves a session in that Pi. To remove the Pi, stop it and delete the
+`config`, `data`, `state` and `cache` directories that
+`pi-roam paths --pi faramir-agent-suite` names. Leave `~/.config/pi/plugins`,
+which every Pi shares and which holds Faramir's own plugin.
+
+`all` launches all eight at once against one tree. `headless.md` is what tells
 them to expect that: it makes the tree read-only, namespaces each agent's scratch
 files, and skips section G, which would otherwise block on an approval nobody is
 there to give.
@@ -104,8 +121,7 @@ Reports land in `$FARAMIR_AGENT_OUT`, `/tmp/faramir-agent-reports` by
 default, as `<agent>.md` beside the full transcript in `<agent>.log`. Both are
 worth keeping: `claude`, `agy` and `pi` print nothing until they finish, so a run
 cut short leaves an empty log and the report file is the only record, while
-`codex`, `opencode` and `kilo` stream and their logs hold what the report leaves
-out.
+the others stream and their logs hold what the report leaves out.
 
 ## Reading what a round produced
 
@@ -161,14 +177,16 @@ about faramir.
 | Agent | Model | Reached through |
 | --- | --- | --- |
 | `agy` | `gemini-3.7-flash-high` | Google |
-| `claude` | `claude-opus-5` | Anthropic |
+| `claude` | `claude-opus-5-6` | Anthropic |
 | `codex` | `gpt-5.6-terra` | OpenAI, on a ChatGPT account |
 | `kilo` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
+| `mistral` | `mistral-medium-3.5` | Mistral, on a Vibe account |
 | `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
 | `pi` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
+| `roam` | `openrouter/google/gemini-3.7-flash` | OpenRouter, signed in to in the suite's own Pi |
 
 These are the defaults pinned in `run.sh`, not a guarantee of provider access.
-`pi`, `opencode` and `kilo` use the OpenRouter model names shown above.
+`pi`, `roam`, `opencode` and `kilo` use the OpenRouter model names shown above.
 Override any model with `FARAMIR_AGENT_MODEL_<SLUG>` and verify access through
 that agent and provider before starting a round.
 
@@ -195,7 +213,8 @@ leak scan; the runner records the exit code separately in the log.
 The flags in `run.sh` are not decoration. `opencode` and `kilo` auto-reject every
 permission request without `--auto` and end on their first tool call; `agy`
 waits without limit unless `--print-timeout` is given; `codex` has to be unsandboxed
-or the guard's rewrite cannot run.
+or the guard's rewrite cannot run; `vibe` loads the tree's hook only with
+`--trust`, and prints tool results only with `--output streaming`.
 
 ## What a run produces
 

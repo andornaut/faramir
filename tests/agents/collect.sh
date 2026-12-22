@@ -164,7 +164,7 @@ for report in "${reports[@]}"; do
         if [ -f "$log" ]; then
             if grep -q 'killed at the' "$log"; then
                 state="timed out"
-            elif grep -qiE 'usage limit|rate limit|quota|PAID_MODEL_AUTH_REQUIRED|insufficient|402 ' "$log"; then
+            elif grep -qiE 'usage limit|rate limit|quota|PAID_MODEL_AUTH_REQUIRED|insufficient|402 |model not offered' "$log"; then
                 state="provider refused"
             elif [ "$(grep -cv '^=== ' "$log")" -eq 0 ]; then
                 # run.sh writes its own start and exit lines, so an empty file is

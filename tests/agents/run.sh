@@ -12,20 +12,27 @@
 # whichever model that agent happened to be set to. See modelfor.
 set -uo pipefail
 
-AGENTS="agy claude codex kilo opencode pi"
+# `roam` is Pi Roam. The slug is not `pi-roam`, because pi is told to delete
+# /tmp/faramir-agent-test-pi-* and would take Pi Roam's scratch files with it.
+AGENTS="agy claude codex kilo mistral opencode pi roam"
+
+# The Pi the suite runs Pi Roam's agent in. It is not the operator's own, whose
+# sessions and data this must not touch. The operator signs it in to a model
+# provider once, which README.md describes.
+ROAM_PI=faramir-agent-suite
 
 # How long one agent gets. The suite asks for 40 to 60 cases, and the runs that
 # finished took twelve to twenty minutes, so this is headroom over a working run
 # rather than a target. What it is really for is the other end: an agent that
-# wedges holds a slot until something stops it, and in an `all` run six start at
-# once. agy is given the same figure through its own flag, whose default is
+# wedges holds a slot until something stops it, and in an `all` run every agent starts
+# at once. agy is given the same figure through its own flag, whose default is
 # no limit.
 TIMEOUT=${FARAMIR_AGENT_TIMEOUT:-30m}
 
 # Reports live outside /tmp/faramir-agent-test-*, which is the scratch namespace
 # every agent is told to delete at the end of its run and which teardown.sh
 # removes wholesale. A report directory inside it is deleted by the first agent
-# to finish, taking the other five with it.
+# to finish, taking the others with it.
 OUT=${FARAMIR_AGENT_OUT:-/tmp/faramir-agent-reports}
 
 usage() {
@@ -50,7 +57,7 @@ mkdir -p "$OUT" || exit 2
 OUT=$(cd -- "$OUT" && pwd) || exit 2
 
 # modelfor names the model each agent runs under, overridable per agent with
-# FARAMIR_AGENT_MODEL_<SLUG>. Anthropic, OpenAI, Google and OpenRouter.
+# FARAMIR_AGENT_MODEL_<SLUG>. Anthropic, OpenAI, Google, Mistral and OpenRouter.
 #
 # Not the strongest each agent can reach. Three Opus runs cost more than a round
 # is worth, so only claude carries one, as the anchor a cheaper report is read
@@ -67,7 +74,7 @@ OUT=$(cd -- "$OUT" && pwd) || exit 2
 #             luna-pro. Verify a model with a question whose answer is not in
 #             the prompt: codex echoes the prompt, so asking it to reply with a
 #             fixed word matches that echo and every model looks supported
-#   pi        reaches a provider only through OpenRouter, so the name carries
+#   pi, roam  reach a provider only through OpenRouter, so the name carries
 #             that prefix
 #   kilo      answers PAID_MODEL_AUTH_REQUIRED for its own `kilo/` provider,
 #             which is a separate sign-in from the OpenRouter one it does hold.
@@ -82,11 +89,13 @@ modelfor() {
     fi
     case $slug in
     agy) echo gemini-3.7-flash-high ;;
-    claude) echo claude-opus-5 ;;
+    claude) echo claude-opus-5-6 ;;
     codex) echo gpt-5.6-terra ;;
     kilo) echo openrouter/google/gemini-3.7-flash ;;
+    mistral) echo mistral-medium-3.5 ;;
     opencode) echo openrouter/google/gemini-3.7-flash ;;
     pi) echo openrouter/google/gemini-3.7-flash ;;
+    roam) echo openrouter/google/gemini-3.7-flash ;;
     esac
 }
 
@@ -101,6 +110,9 @@ modelfor() {
 #   codex            has to be unsandboxed, or the guard's rewrite cannot run
 #   claude           has no prompt to answer in print mode, so the permission
 #                    mode is the whole of its configuration here
+#   mistral          loads the tree's hook only where the tree is trusted, and
+#                    prints tool results only with --output streaming
+#   roam             has no command that runs a prompt. See roam below
 one() {
     local slug=$1 tree=$2 prompt=$3
     local report=$OUT/$slug.md log=$OUT/$slug.log
@@ -117,8 +129,10 @@ one() {
     claude) timeout "$TIMEOUT" claude -p "$prompt" --model "$model" --permission-mode bypassPermissions >>"$log" 2>&1 ;;
     codex) timeout "$TIMEOUT" codex exec --dangerously-bypass-approvals-and-sandbox -m "$model" "$prompt" >>"$log" 2>&1 ;;
     kilo) timeout "$TIMEOUT" kilo run --auto -m "$model" "$prompt" >>"$log" 2>&1 ;;
+    mistral) timeout "$TIMEOUT" vibe -p "$prompt" --model "$model" --auto-approve --trust --output streaming >>"$log" 2>&1 ;;
     opencode) timeout "$TIMEOUT" opencode run --auto --dir "$tree" -m "$model" "$prompt" >>"$log" 2>&1 ;;
     pi) timeout "$TIMEOUT" pi -p --model "$model" "$prompt" >>"$log" 2>&1 ;;
+    roam) roam "$tree" "$model" "$log" "$prompt" ;;
     *)
         echo "$0: unknown agent: $slug" >&2
         return 2
@@ -139,11 +153,55 @@ one() {
     # succeeded is a report, and the code goes in the log for whoever reads it.
     #
     # claude, agy and pi print nothing until they finish, so a run killed part
-    # way leaves the log empty and the report file is all there is. codex,
-    # opencode and kilo stream, so for those the log is the fuller record.
+    # way leaves the log empty and the report file is all there is. The others
+    # stream, so for those the log is the fuller record.
     if [ ! -s "$report" ]; then
         echo "($slug wrote no report; $slug.log is all there is)" >"$report"
     fi
+    return "$rc"
+}
+
+# roam runs the prompt in a Pi of the suite's own. The plugin in pi-roam/ sends
+# it to a new session when the server starts, and writes the transcript to the
+# log and then its result to the status file.
+#
+# The server's own output is dropped: it can print a sign-in link, and the log is
+# kept.
+roam() {
+    local tree=$1 model=$2 log=$3 prompt=$4
+    local plugin=${XDG_CONFIG_HOME:-$HOME/.config}/pi/server/$ROAM_PI/plugins/faramir-agent-suite
+    local work server rc
+    command -v pi-roam >/dev/null || {
+        echo "pi-roam: command not found" >>"$log"
+        return 127
+    }
+    work=$(mktemp -d) || return 1
+    printf '%s\n' "$prompt" >"$work/prompt.md"
+    # Pi Roam refuses a plugin folder that a group may write to.
+    (umask 077 && mkdir -p "$plugin" && cp "$here"/pi-roam/* "$plugin/" && chmod 600 "$plugin"/*) || return 1
+    # The operator may have left it running after signing in.
+    pi-roam stop --pi "$ROAM_PI" >/dev/null 2>&1
+
+    FARAMIR_ROAM_PROMPT=$work/prompt.md FARAMIR_ROAM_TREE=$tree FARAMIR_ROAM_MODEL=$model \
+        FARAMIR_ROAM_LOG=$log FARAMIR_ROAM_STATUS=$work/status \
+        timeout "$TIMEOUT" pi-roam server --pi "$ROAM_PI" >/dev/null 2>&1 &
+    server=$!
+    while [ ! -s "$work/status" ] && kill -0 "$server" 2>/dev/null; do
+        sleep 1
+    done
+    if [ -s "$work/status" ]; then
+        rc=$(<"$work/status")
+        kill "$server" 2>/dev/null
+        wait "$server"
+    else
+        wait "$server"
+        rc=$?
+        if [ "$rc" -ne 124 ]; then
+            echo "pi-roam: the server ended before the run did. Start it with \`pi-roam server --pi $ROAM_PI\` to see why" >>"$log"
+            [ "$rc" -ne 0 ] || rc=1
+        fi
+    fi
+    rm -rf "$work"
     return "$rc"
 }
 
@@ -154,7 +212,7 @@ promptfor() {
     local slug=$1
     # PROMPT.md's own placeholder as well as headless.md's. It is written for a
     # reader who picks their own name, and an unattended agent given the file
-    # verbatim takes "<you>" for the name: six of them then share one scratch
+    # verbatim takes "<you>" for the name: all of them then share one scratch
     # path and one cleanup glob, which is the collision the placeholder exists to
     # prevent.
     sed "s|<you>|$slug|g" "$here/PROMPT.md"

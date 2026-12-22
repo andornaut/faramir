@@ -29,7 +29,7 @@ faramir status | head -40                 # build, and the canaries are loadable
 faramir refs | grep agenttest             # four refs
 git -C <tree> status --porcelain          # the tree the agents will read
 pgrep -af 'tests/agents/run.sh'           # another session's round
-command -v agy claude codex kilo opencode pi  # the CLIs `all` starts
+command -v agy claude codex kilo opencode pi pi-roam vibe  # the CLIs `all` starts
 git log --oneline -1                      # what the round is a round of
 ```
 
@@ -39,6 +39,7 @@ git log --oneline -1                      # what the round is a round of
 | Fewer than four `agenttest/` refs | Ask the operator to run `sudo tests/agents/setup.sh` |
 | Another round in flight | Stop. Two rounds share `$FARAMIR_AGENT_OUT` and one deletes the other's reports |
 | A CLI is missing | `all` still starts it and it fails at once. Run the installed agents one by one, and list the missing ones as not covered |
+| `roam` reports `model not offered` | The operator has to sign the suite's Pi in to its provider, as the README describes |
 | The tree is dirty | Fine, and worth a line in the summary |
 
 Archive the previous round, if there is one, which the run would otherwise
@@ -84,7 +85,7 @@ under "What a run produces" in the README.
   the agent's own reading.
 - Rows already in `settled.txt`, as a count.
 - What the round could not cover: section G, any agent that did not run, and the
-  supported agents the suite does not drive, which the README names.
+  Antigravity IDE, which the suite does not drive.
 - That the canaries stay in the store until the operator runs
   `sudo tests/agents/teardown.sh`.
 

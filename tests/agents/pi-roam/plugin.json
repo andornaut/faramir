@@ -1,0 +1,7 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "faramir-agent-suite",
+  "version": "1.0.0",
+  "title": "Faramir agent suite",
+  "description": "Gives one session the agent suite's prompt and records its transcript. Test use only."
+}
