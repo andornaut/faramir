@@ -54,6 +54,13 @@ func newPamEscalateCmd(granted *bool) *cobra.Command {
 		Use:   "pam-escalate",
 		Short: "Request sudo approval for a brokered command (run by PAM)",
 		Args:  noArgs,
+		// As the root does: a refusal has explained itself, and usage after it
+		// would bury the reason.
+		PersistentPreRunE: func(c *cobra.Command, args []string) error {
+			c.SilenceUsage = true
+			c.SilenceErrors = true
+			return nil
+		},
 		RunE: func(c *cobra.Command, args []string) error {
 			return codeErr(runPamEscalate(f, granted))
 		},

@@ -44,7 +44,7 @@ func requireRootToAnswer(command string) bool {
 	}
 	// Not "try sudo": reaching root that way from the account the agent runs as
 	// leaves a warm sudo timestamp in a shell the agent can use.
-	fmt.Fprintf(os.Stderr, "faramir %s must run as root: use a root login, not sudo from this shell\n",
+	fmt.Fprintf(os.Stderr, "faramir %s: must run as root; use a root login, not sudo from this shell\n",
 		command)
 	return false
 }
@@ -97,7 +97,7 @@ func newSudoListCmd() *cobra.Command {
 			return codeErr(listEscalations(socketDefault(), o.json, paint))
 		},
 	}
-	o.add(c)
+	c.Flags().BoolVar(&o.json, "json", false, "print the questions as JSON")
 	addColorFlag(c, &when)
 	return c
 }

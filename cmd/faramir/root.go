@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/andornaut/faramir/internal/cli"
 	"github.com/andornaut/faramir/internal/version"
 )
 
@@ -118,7 +120,7 @@ func newRootCmd() *cobra.Command {
 
 	root.AddGroup(
 		&cobra.Group{ID: groupAgent, Title: "Commands:"},
-		&cobra.Group{ID: groupOperator, Title: "Operator commands (need root, except doctor, block ls, link ls and reader ls):"},
+		&cobra.Group{ID: groupOperator, Title: operatorGroupTitle()},
 		&cobra.Group{ID: groupInternal, Title: "Internal commands (run by systemd, PAM, doctor and the coding agent):"},
 	)
 
@@ -185,6 +187,14 @@ func newRootCmd() *cobra.Command {
 		if c.Name() == "help" {
 			c.Short = "Show help for a command"
 			c.Long = "Shows the help for a command. Without a command, shows this listing."
+			// cobra shows the nearest command it did find, and exits 0.
+			c.Args = func(c *cobra.Command, args []string) error {
+				found, rest, err := c.Root().Find(args)
+				if err == nil && len(rest) > 0 {
+					return usagef("unknown command %q for %q", rest[0], found.CommandPath())
+				}
+				return nil
+			}
 		}
 	}
 	// A flag cobra could not parse is a wrong invocation, and exits 2 like one.
@@ -197,6 +207,24 @@ func newRootCmd() *cobra.Command {
 	// invocation to a caller reading the command's output. Help still reaches
 	// stdout, which cobra writes through OutOrStdout.
 	return root
+}
+
+// operatorGroupTitle names the commands that need no root from cli.ReadOnly,
+// the list the guard leaves open to the agent for the same reason.
+func operatorGroupTitle() string {
+	// Whole commands before subcommands, each in the list's own order.
+	var names, grouped []string
+	for _, name := range cli.ReadOnly {
+		if strings.Contains(name, " ") {
+			grouped = append(grouped, name)
+			continue
+		}
+		names = append(names, name)
+	}
+	names = append(names, grouped...)
+	last := len(names) - 1
+	return "Operator commands (need root, except " +
+		strings.Join(names[:last], ", ") + " and " + names[last] + "):"
 }
 
 // noArgs refuses operands. cobra.NoArgs reports them as an unknown command,

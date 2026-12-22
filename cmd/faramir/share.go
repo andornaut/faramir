@@ -20,8 +20,8 @@ func newShareCmd() *cobra.Command {
 			"Only group-readable, non-hidden descendants are shared. Hidden entries,\n" +
 			"private files and directories, declared credential paths and symlinks are\n" +
 			"left alone. Name a required hidden subtree directly. User ownership is\n" +
-			"preserved. No agent\n" +
-			"configuration or enrollment record is written. Ancestors are only checked.",
+			"preserved. No agent configuration or enrolment record is written.\n" +
+			"Ancestors are only checked.",
 		GroupID: groupOperator,
 		Args:    exactlyOneArg("directory"),
 		RunE: func(c *cobra.Command, args []string) error {
@@ -60,7 +60,7 @@ func newShareCmd() *cobra.Command {
 				if dryRun {
 					verb = "dry run: would share"
 				}
-				fmt.Fprintf(os.Stderr, "%s %s (group %s), without enrollment\n", verb, report.Dir, report.ClientGroup)
+				fmt.Fprintf(os.Stderr, "%s %s (group %s), without enrolment\n", verb, report.Dir, report.ClientGroup)
 			}
 			return nil
 		},

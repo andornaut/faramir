@@ -4,7 +4,6 @@ package main
 // Use reader reseal after a manual rule edit or a partial update.
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -295,13 +294,7 @@ func runReaderList(f readerFlags) int {
 	// to the same set should print the same thing.
 	slices.Sort(recipients)
 	if f.json {
-		out, err := json.Marshal(recipients)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "faramir reader ls: %v\n", err)
-			return 1
-		}
-		fmt.Println(string(out))
-		return 0
+		return printJSON("reader ls", recipients)
 	}
 	// Which of these is this host's own means reading the age key, which is the
 	// keeper's and root's. So the note appears where it can be known and the
