@@ -269,7 +269,7 @@ func (p *project) warnLegacyInstructions() {
 		}
 	}
 	for dir := p.opts.Dir; ; dir = filepath.Dir(dir) {
-		for _, rel := range []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"} {
+		for _, rel := range legacyInstructionFiles {
 			// The native user-level Claude file is not a project override.
 			if (dir == home || dir == p.agentHome) && rel == agentcfg.Targets["claude"].HomeInstructions {
 				continue

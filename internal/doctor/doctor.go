@@ -67,6 +67,11 @@ func (o Options) configFile() string {
 
 func (o Options) configDir() string { return filepath.Dir(o.configFile()) }
 
+// layout is where this install keeps what sits beside its config.
+func (o Options) layout() hostlayout.Layout {
+	return hostlayout.Layout{ConfigDir: o.configDir()}
+}
+
 // brokerServes is what the --check probe established about the value set. A
 // probe that did not run stays distinct from one that ran and found nothing:
 // --check needs root, so conflating them would report every broker examined

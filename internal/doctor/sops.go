@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/andornaut/faramir/internal/hostfs"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/keeper"
 	"github.com/andornaut/faramir/internal/keygen"
 	"github.com/andornaut/faramir/internal/sopsrule"
@@ -21,8 +20,7 @@ import (
 // seals to, which of the managed files it governs, and whether the store still
 // matches it.
 func diagnoseSopsConfig(report *Report, opts Options) {
-	layout := hostlayout.Layout{ConfigDir: opts.configDir()}
-	current := layout.SopsConfigPath()
+	current := opts.layout().SopsConfigPath()
 	if !hostfs.Exists(current) {
 		report.addf("sops config", StatusWarn, "no %s; sops cannot encrypt a new "+
 			"managed file", current)

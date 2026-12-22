@@ -319,13 +319,18 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 	return edits, seen, nil
 }
 
+// legacyInstructionFiles are the per-agent instruction files a tree carried
+// before every agent shared one, relative to the tree. Removed with the
+// migration below.
+var legacyInstructionFiles = []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"}
+
 // CLEANUP (added 2026-10-31): the legacy instruction-file migration. Remove
 // once every enrolled tree has been re-enrolled once on a release that carries
 // the migration.
 func checkUnenrolLegacy(report *UnenrolReport, seen map[string]bool, uid int, dir string) error {
 	// Legacy instruction files are retained. An alias of the shared file is
 	// covered by that one edit; an independent managed block needs attention.
-	for _, rel := range []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"} {
+	for _, rel := range legacyInstructionFiles {
 		path := filepath.Join(dir, rel)
 		spot, err := (hostfs.FS{}).EditedFile(path, uid, dir)
 		if err != nil {

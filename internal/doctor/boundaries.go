@@ -151,7 +151,7 @@ func diagnoseStore(report *Report, opts Options, cfg *config.Config) {
 	}
 	// The group is half of it: world-readable secrets are reachable by accounts
 	// no group names.
-	dir := filepath.Join(opts.configDir(), "secrets")
+	dir := opts.layout().SecretsDir()
 	if cfg != nil && len(cfg.Secret.Patterns) > 0 {
 		dir = filepath.Dir(cfg.Secret.Patterns[0])
 	}
@@ -181,7 +181,7 @@ func diagnoseConfigWritable(report *Report, opts Options) {
 	// The creation rule is kept if it already exists, so an operator-created one
 	// never went through the install's own writeFile. Whoever can write it
 	// chooses which age keys future values are readable by.
-	sopsConfig := filepath.Join(opts.configDir(), ".sops.yaml")
+	sopsConfig := opts.layout().SopsConfigPath()
 	if hostfs.Exists(sopsConfig) && asaccount.CanWrite(opts.AgentUser, sopsConfig) {
 		report.addf("config ownership", StatusFailed, "%s can write %s, which "+
 			"names the age recipients", opts.AgentUser, sopsConfig)

@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// shareTree is the walk as an enrolment runs it: nothing preserved or excluded.
+func shareTree(root string, gid int, keep, sticky map[string]bool, progress func(int)) (int, error) {
+	return shareTreePolicy(false, nil, gid, keep, sticky, progress, root)
+}
+
 func ownershipStat(t *testing.T, info os.FileInfo) *syscall.Stat_t {
 	t.Helper()
 	st, ok := info.Sys().(*syscall.Stat_t)

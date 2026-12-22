@@ -93,10 +93,15 @@ func reportAgentRules(report *Report, home string, enrolled []string) {
 // tree's. Claude Code only, being the one agent whose registration ever carried
 // a matcher narrower than every tool.
 func hookReachFiles(home string, dirs []string) []string {
+	claude := agentcfg.Targets["claude"]
 	paths := make([]string, 0, 1+len(dirs))
-	paths = append(paths, filepath.Join(home, ".claude/settings.json"))
+	for _, file := range claude.AccountFiles {
+		paths = append(paths, filepath.Join(home, file.Path))
+	}
 	for _, dir := range dirs {
-		paths = append(paths, filepath.Join(dir, ".claude/settings.local.json"))
+		for _, file := range claude.Files {
+			paths = append(paths, filepath.Join(dir, file.Path))
+		}
 	}
 	return paths
 }

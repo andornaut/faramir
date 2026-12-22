@@ -16,9 +16,9 @@ type Measure interface {
 	Suffix(s string, budget int) string
 }
 
-// Encoded prices what json.Marshal will spend; Raw, what the bytes are.
+// encoded prices what json.Marshal will spend; Raw, what the bytes are.
 var (
-	Encoded Measure = encodedMeasure{}
+	encoded Measure = encodedMeasure{}
 	Raw     Measure = rawMeasure{}
 )
 
@@ -118,7 +118,7 @@ type Collector struct {
 }
 
 func NewCollector(budget int) *Collector {
-	return &Collector{Bounded{budget: max(budget, minOutputBudget), m: Encoded}}
+	return &Collector{Bounded{budget: max(budget, minOutputBudget), m: encoded}}
 }
 
 // Output is what was kept and how much was not.

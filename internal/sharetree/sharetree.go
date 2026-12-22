@@ -229,10 +229,6 @@ func (o Options) logf(format string, args ...any) {
 //
 // os.Lchown is already symlink-safe; it is inside the root for the confinement
 // rather than for the follow.
-func shareTree(root string, gid int, keep, sticky map[string]bool, progress func(int)) (int, error) {
-	return shareTreePolicy(false, nil, gid, keep, sticky, progress, root)
-}
-
 func shareTreePolicy(preservePrivate bool, exclude func(string) bool, gid int, keep, sticky map[string]bool, progress func(int), root string) (int, error) {
 	dir, err := os.OpenRoot(root)
 	if err != nil {
