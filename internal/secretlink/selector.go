@@ -122,12 +122,29 @@ func scalar(node any, key string) (string, error) {
 		return strconv.FormatInt(value, 10), nil
 	case float64:
 		return strconv.FormatFloat(value, 'f', -1, 64), nil
+	case uint64:
+		return strconv.FormatUint(value, 10), nil
 	case json.Number:
-		return value.String(), nil
+		return numberText(value), nil
 	case bool:
 		return "", fmt.Errorf("%s is a boolean, not a value", key)
 	case nil:
 		return "", fmt.Errorf("%s is null", key)
 	}
 	return "", fmt.Errorf("%s is a table or a list, not a value", key)
+}
+
+// numberText spells a JSON number: an integer literal as written, anything
+// else as the float it decodes to.
+func numberText(n json.Number) string {
+	text := n.String()
+	if digits := strings.TrimPrefix(text, "-"); digits != "" &&
+		strings.Trim(digits, "0123456789") == "" {
+		return text
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return text
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64)
 }

@@ -223,3 +223,18 @@ func TestADisagreementIsFoundWhereverItFalls(t *testing.T) {
 		}
 	}
 }
+
+// Through the real sops: an unquoted integer past 2^53 reaches the value set
+// with every digit, which is what is injected and what the redactor matches.
+func TestALargeIntegerSurvivesDecryption(t *testing.T) {
+	secrets, keys := fixture(t, sopstest.Branch{
+		{Key: "pin", Value: int64(9007199254740993)},
+	})
+	values, errs, _ := DecryptAll(secrets, keys)
+	if len(errs) > 0 {
+		t.Fatalf("errors: %v", errs)
+	}
+	if got := values["pin"]; got != "9007199254740993" {
+		t.Errorf("pin = %q, want 9007199254740993", got)
+	}
+}

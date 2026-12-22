@@ -18,6 +18,15 @@ func TestANumericValueIsReadAsTheTextItWasWritten(t *testing.T) {
 		{kindJSON, `{"pin": 1.5}`, "1.5"},
 		{KindYAML, "pin: 1.5\n", "1.5"},
 		{kindTOML, "pin = 1.5\n", "1.5"},
+		// Past 2^53, where a float64 no longer holds every integer.
+		{kindJSON, `{"pin": 9007199254740993}`, "9007199254740993"},
+		{kindJSON, `{"pin": 123456789012345678901234567890}`, "123456789012345678901234567890"},
+		{KindYAML, "pin: 9007199254740993\n", "9007199254740993"},
+		{KindYAML, "pin: 18446744073709551615\n", "18446744073709551615"},
+		{kindTOML, "pin = 9007199254740993\n", "9007199254740993"},
+		// A float keeps the rendering it had.
+		{kindJSON, `{"pin": 1.50}`, "1.5"},
+		{kindJSON, `{"pin": 1e3}`, "1000"},
 	} {
 		t.Run(tc.kind+" "+tc.want, func(t *testing.T) {
 			got, err := extract(tc.kind, "pin", []byte(tc.body))

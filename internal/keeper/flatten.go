@@ -5,6 +5,7 @@ package keeper
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 )
 
 // Flatten walks decrypted JSON into "path/to/key" -> string pairs.
@@ -49,11 +50,38 @@ func flattenNode(node any, prefix string, out map[string]string) {
 	case float64:
 		out[prefix] = strconv.FormatFloat(v, 'f', -1, 64)
 	case json.Number:
-		out[prefix] = v.String()
+		out[prefix] = numberText(v)
 		// Anything else -- a timestamp a YAML parser typed, a scalar with no JSON
 		// shape -- is dropped rather than rendered with %v: a Go rendering is a
 		// spelling no tool prints, so it would sit in the redactor matching
 		// nothing and be injected as text nothing chose. secretlink's scalar()
 		// refuses the same shapes with a reason.
 	}
+}
+
+// numberText spells a JSON number: an integer literal as written, anything
+// else as the float it decodes to.
+func numberText(n json.Number) string {
+	text := n.String()
+	if isIntegerLiteral(text) {
+		return text
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return text
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64)
+}
+
+func isIntegerLiteral(text string) bool {
+	digits := strings.TrimPrefix(text, "-")
+	if digits == "" {
+		return false
+	}
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
