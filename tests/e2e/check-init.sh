@@ -142,9 +142,9 @@ out=$(agentStep)
 grep -q 'no coding agent found in /home/op' <<<"$out" \
   && ok "a home carrying no agent gets no deny rules, and is told so" \
   || bad "auto found something in a home with no agent in it: $out"
-grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi' <<<"$out" \
-  && ok "and the message names all eight it could be told to write for" \
-  || bad "the message does not name the eight: $out"
+grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi, pi-roam' <<<"$out" \
+  && ok "and the message names all nine it could be told to write for" \
+  || bad "the message does not name the nine: $out"
 
 # The marker is made and removed here: init asks the home, so a directory left
 # behind would answer for every suite after this one.

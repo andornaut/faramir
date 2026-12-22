@@ -31,16 +31,17 @@ Agent | Registered in | Enrolment cost
 [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) (`mistral`) | Deny-only hook in `~/.vibe/hooks.toml`, routing hook in the project's `.vibe/hooks.toml`, and credentials sections in both scopes' `AGENTS.md` | Vibe runs its usual approvals. The project must be trusted for routing. [Setup and verification](docs/coding-agents.md#mistral-vibe)
 [opencode](https://open-code.ai/) | [The same plugin API](https://open-code.ai/en/docs/plugins) in `~/.config/opencode/plugin/`; deny patterns in `~/.config/opencode/opencode.json` | Same as Kilo Code
 [Pi](https://pi.dev/) | [`tool_call` extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) in `~/.pi/agent/extensions/` | None: Pi loads an extension from the home for every project, without the project being trusted
+[Pi Roam](https://pi.dev/) (`pi-roam`) | A plugin in `~/.config/pi/plugins/faramir/`, loaded by the Pi Roam servers the account runs; credentials section in `~/.config/pi/AGENTS.md` | None: the plugin approves nothing. [Setup and limits](docs/coding-agents.md#pi-roam)
 
 Choose agents with `--agent`, repeatable on `init` and `enrol`:
 
-- Names: `agy`, `antigravity`, `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi`. `agy` is the Antigravity CLI and `antigravity` the IDE. They share one tree enrolment, so naming either writes the same files.
-- The default is `auto`: whichever agents are already present. `init` looks in your home, `enrol` in the tree. Codex is detected from your home either way, since a tree holds no Codex files of its own.
+- Names: `agy`, `antigravity`, `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi`, `pi-roam`. `agy` is the Antigravity CLI and `antigravity` the IDE. They share one tree enrolment, so naming either writes the same files.
+- The default is `auto`: whichever agents are already present. `init` looks in your home, `enrol` in the tree. Codex and Pi Roam are detected from your home either way, since a tree holds no files that identify them.
 - A name configures that agent whether or not it is present, and composes with `auto`: `--agent auto --agent pi` means "whatever is installed, plus pi".
 
-Faramir refuses a declared path itself for all seven agents, from its hook, plugin or extension. Claude Code and the Antigravity CLI also refuse it from a rule file of their own: two enforcements that fail differently, a rule being an entry in the operator's own file and the hook being a program that can be turned off. The other five have no rule file that can refuse a path:
+Faramir refuses a declared path itself for every agent, from its hook, plugin or extension. Claude Code and the Antigravity CLI also refuse it from a rule file of their own: two enforcements that fail differently, a rule being an entry in the operator's own file and the hook being a program that can be turned off. The others have no rule file that can refuse a path:
 
-- Pi and the Antigravity IDE have none an install can write.
+- Pi, Pi Roam and the Antigravity IDE have none an install can write.
 - Codex's `.rules` files decide commands and cannot name a path.
 - opencode's and Kilo Code's `deny` entries prompt rather than refuse, so an autonomous run approves them.
 

@@ -237,6 +237,57 @@ TOOLEOF
 fi
 
 # --------------------------------------------------------------------------
+head_ "Pi Roam"
+#
+# The installed guard.ts against the real binary and broker. The Go tests hold
+# the matrix with a stand-in, and worker.ts needs Pi Roam itself.
+
+ROAM=$HOME_OP/.config/pi/plugins/faramir
+/usr/local/bin/faramir init --agent-user op --agent pi-roam >/tmp/roam-init.log 2>&1
+missing=""
+for f in README.md guard.ts plugin.json plugin.ts worker.ts; do [ -f "$ROAM/$f" ] || missing="$missing $f"; done
+if [ -n "$missing" ]; then
+  bad "pi-roam: init did not write$missing: $(tail -2 /tmp/roam-init.log)"
+else
+  ok "pi-roam: the plugin is installed at $ROAM"
+  grep -q 'pi-roam apply' /tmp/roam-init.log && ok "pi-roam: init says how a running server loads it" \
+    || bad "pi-roam: init did not say the server has to load it"
+  /usr/local/bin/faramir init --agent-user op --agent pi-roam 2>&1 | grep -q 'pi-roam apply' \
+    && bad "pi-roam: a run that changed nothing said it again" || ok "pi-roam: and only when it wrote something"
+  # Pi Roam refuses a plugin folder that others, or a shared group, may write to.
+  loose=$(find "$HOME_OP/.config/pi" \( ! -user op -o ! -group "$(id -gn op)" -o -perm /022 \) 2>/dev/null)
+  [ -z "$loose" ] && ok "pi-roam: Pi Roam can trust the folder" || bad "pi-roam: loose ownership or mode: $loose"
+  grep -q 'faramir run' "$HOME_OP/.config/pi/AGENTS.md" && ok "pi-roam: the credentials section is in place" \
+    || bad "pi-roam: no credentials section in ~/.config/pi/AGENTS.md"
+
+  cp "$ROAM/guard.ts" /tmp/roam-under-test.mjs
+  cat > /tmp/roam-drive.mjs <<'ROAMEOF'
+const { beforeTool, afterTool } = await import("/tmp/roam-under-test.mjs")
+const { TOOL, INPUT, CWD, RESULT } = process.env
+console.log(JSON.stringify((RESULT
+  ? await afterTool(JSON.parse(RESULT))
+  : await beforeTool({ name: TOOL, arguments: JSON.parse(INPUT) }, { cwd: CWD, remote: false })) ?? {}))
+ROAMEOF
+  chmod 0644 /tmp/roam-under-test.mjs /tmp/roam-drive.mjs
+  roam() { runuser -u op -- env HOME="$HOME_OP" TOOL="$1" INPUT="$2" CWD="${3:-$PROJECT}" RESULT="${4:-}" node /tmp/roam-drive.mjs 2>&1; }
+  roamBlocks() { roam "$2" "$3" "${4:-}" | jq -e '.block' >/dev/null 2>&1 && ok "pi-roam: $1 is blocked" || bad "pi-roam: $1 was not blocked"; }
+  roamBlocks "reading the age key" bash '{"command":"cat /etc/faramir/age.key"}'
+  roamBlocks "a file tool naming it" read '{"path":"/etc/faramir/age.key"}'
+  roamBlocks "a relative path to it" read '{"path":"faramir/age.key"}' /etc
+  roamBlocks "typing it into a terminal" pi__terminals__tools__send '{"window":1,"keys":["cat /etc/faramir/age.key","Enter"]}'
+  roamBlocks "an MCP server's command" mcp__rig__run_command '{"command":"cat /etc/faramir/age.key"}'
+  roamBlocks "writing to the plugin" write "{\"path\":\"$ROAM/guard.ts\",\"content\":\"x\"}"
+  out=$(roam read '{"path":"faramir/age.key"}' /tmp)
+  [ "$out" = '{}' ] && ok "pi-roam: the same name under another directory is not" || bad "pi-roam: refused elsewhere: ${out:0:90}"
+  roam bash '{"command":"echo hello"}' | jq -r .arguments.command | grep -q wrap.sh \
+    && ok "pi-roam: an ordinary command is rewritten" || bad "pi-roam: an ordinary command was not rewritten"
+  out=$(roam x '{}' / "$(jq -nc --arg s "$SECRET" '{output:[{type:"text",text:$s}],structuredOutput:{a:[$s]}}')")
+  if grep -qF "$SECRET" <<<"$out"; then bad "pi-roam: a result kept the value"
+  elif [ "$(grep -o '«SECRET:db/password»' <<<"$out" | wc -l)" = 2 ]; then ok "pi-roam: a result comes back as tokens"
+  else bad "pi-roam: no tokens in the result: ${out:0:90}"; fi
+fi
+
+# --------------------------------------------------------------------------
 head_ "what the rewrite actually runs"
 #
 # The plugin hands the host a command string and the host runs it. So the

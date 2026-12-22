@@ -63,6 +63,7 @@ Kilo Code | `~/.config/kilo/kilo.json` | `~/.config/kilo/plugin/faramir.js` | `~
 Mistral Vibe | none | a deny-only hook in `~/.vibe/hooks.toml` | `~/.vibe/AGENTS.md` | The hook checks shell and file tools against the shared deny list
 opencode | `~/.config/opencode/opencode.json` | `~/.config/opencode/plugin/faramir.js` | `~/.config/opencode/AGENTS.md` | Its rule file is also a prompt, not a refusal, so the plugin refuses
 Pi | none | `~/.pi/agent/extensions/faramir.ts` | `~/.pi/agent/AGENTS.md` | No rule file an install can write, so the extension does everything. Pi loads a home's extensions for every project without the project being trusted
+Pi Roam | none | `~/.config/pi/plugins/faramir/`: `guard.ts`, `worker.ts`, `plugin.ts`, `plugin.json`, `README.md` | `~/.config/pi/AGENTS.md` | Reads neither Pi's extensions nor Pi's `AGENTS.md`, so it needs files of its own. The plugin checks calls and redacts results
 
 Every one of these refuses paths through `faramir guard`. Claude Code, Codex, and Mistral Vibe have account-wide deny-only hooks. Enrolment adds their routing hooks. Claude Code and Codex use the routing hook's decision to approve the rewritten command. Vibe still applies its own approval policy.
 

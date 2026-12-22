@@ -89,7 +89,7 @@ grep -q 'without its own sandbox' /tmp/p-codex.log \
   || bad "nothing said Codex must run unsandboxed, so every command's output is withheld with no reason given"
 
 # Every other agent gets the prose and nothing else.
-for a in antigravity agy opencode kilocode pi; do
+for a in antigravity agy opencode kilocode pi pi-roam; do
   D=$(tree "/home/op/p-$a"); enrol "$D" --agent "$a" >"/tmp/p-$a.log" 2>&1 \
     || bad "$a enrolment failed: $(tail -2 "/tmp/p-$a.log")"
   for stray in .agents/hooks.json .agents/mcp_config.json .mcp.json \
@@ -640,7 +640,7 @@ out=$(enrol "$D")
 grep -q 'no coding agent is configured' <<<"$out" \
   && ok "and says so rather than enrolling it silently" \
   || bad "an empty tree was enrolled with nothing said: ${out:0:120}"
-grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi' <<<"$out" \
+grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi, pi-roam' <<<"$out" \
   && ok "  naming all eight it could be told to write for" \
   || bad "  the message does not name the eight: ${out:0:160}"
 

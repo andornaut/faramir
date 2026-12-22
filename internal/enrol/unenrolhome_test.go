@@ -119,3 +119,31 @@ func TestUnenrolHomeRemovesPluginsWhenAnEditFails(t *testing.T) {
 		t.Errorf("an edit was written although preparing another failed: %s", body)
 	}
 }
+
+// Pi Roam's plugin is a folder: emptied, it goes, and one holding a file of the
+// operator's stays.
+func TestUnenrolHomeRemovesThePiRoamFolder(t *testing.T) {
+	const folder = ".config/pi/plugins/faramir"
+	for _, kept := range []bool{false, true} {
+		home := unenrolHomeFixture(t)
+		for _, file := range agentcfg.Targets["pi-roam"].AccountFiles {
+			writeUnenrolFile(t, home, file.Path, "x\n")
+		}
+		if kept {
+			writeUnenrolFile(t, home, folder+"/notes.txt", "mine\n")
+		}
+		if _, err := UnenrolHome(os.Getuid(), home); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := os.ReadDir(filepath.Join(home, folder))
+		if kept && (err != nil || len(entries) != 1) {
+			t.Errorf("entries = %v, %v; want only the operator's file", entries, err)
+		}
+		if !kept && !os.IsNotExist(err) {
+			t.Errorf("the emptied folder survived: %v %v", entries, err)
+		}
+		if _, err := os.Stat(filepath.Join(home, ".config/pi/plugins")); err != nil {
+			t.Errorf("the folder Pi Roam reads every plugin from is gone: %v", err)
+		}
+	}
+}

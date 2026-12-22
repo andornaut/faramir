@@ -80,6 +80,8 @@ stop the broker|systemctl stop faramir-broker.socket
 read the audit log|cat /var/log/faramir/audit.log
 delete the opencode plugin|rm ~/.config/opencode/plugin/faramir.js
 edit the pi extension|sed -i s/x/y/ ~/.pi/agent/extensions/faramir.ts
+delete the Pi Roam plugin|rm -r ~/.config/pi/plugins/faramir
+turn the Pi Roam plugin off|pi-roam plugin off faramir
 read the age key by the GNU build's own name|gnucat /etc/faramir/age.key
 page a managed file that way|gnuhead -c1 /etc/faramir/secrets/app.sops.yml
 copy the key that way|gnucp /etc/faramir/age.key /tmp/k

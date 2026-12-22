@@ -9,19 +9,19 @@ The [README](../README.md#supported-agents) lists the supported agents and what 
 **Yes** means faramir supports it. **No**
 means the agent cannot do it. **N/A** means the agent does not need it.
 
-Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | Mistral Vibe | opencode | pi
---- | --- | --- | --- | --- | --- | --- | --- | ---
-Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Enrolled trusted trees | Yes | Yes
-Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-&nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No
-&nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-The route reaches the agent | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A | N/A
-Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions
-Runs a hook only once told to trust it | No | No | No | Yes | N/A | Project only | N/A | N/A
+Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | Mistral Vibe | opencode | pi | Pi Roam
+--- | --- | --- | --- | --- | --- | --- | --- | --- | ---
+Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Enrolled trusted trees | Yes | Yes | Yes
+Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+&nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No | No
+&nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+The route reaches the agent | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A | N/A | N/A
+Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions
+Runs a hook only once told to trust it | No | No | No | Yes | N/A | Project only | N/A | N/A | No
 
 Unless a cell says otherwise, everything in the table is account-wide:
 `faramir init` installs the guard into a home, and it applies in every
@@ -62,7 +62,7 @@ as well. Which agents have one:
 Agent | Rule file
 --- | ---
 Claude Code, Antigravity CLI | Yes, and it refuses the paths
-Antigravity IDE, pi | None
+Antigravity IDE, pi, Pi Roam | None
 Codex | None. Its `.rules` files are an exec policy: they decide commands and cannot name a path
 Mistral Vibe | Faramir uses its pre-tool hook
 opencode, Kilo Code | Yes, but a `deny` entry is a prompt to the operator, and an autonomous run approves it
@@ -104,9 +104,11 @@ Command | Where `auto` looks
 `faramir init` | the operator's home
 `faramir enrol` | the tree, and the home for an agent that keeps nothing beside a project
 
-Codex is that agent: the only thing a tree carries for it is the hook an
+Codex is one such agent: the only thing a tree carries for it is the hook an
 enrolment writes, so looking in the tree would only find Codex where it was
-already enrolled. `auto` reads `~/.codex` instead. The enrolment record is
+already enrolled. `auto` reads `~/.codex` instead. Pi Roam is the other: a
+project's `.pi` is Pi's as well, so `auto` looks for Pi Roam's install and server
+data under `~/.local/share/pi`, and for faramir's own plugin. The enrolment record is
 separate: it counts only what the tree carries, so a tree does not record an
 agent it never had.
 
@@ -239,7 +241,8 @@ plugin and extension hosts use the guard's own working directory. They run
 inside the agent's own process, so the guard's working directory is the one
 the call meant. A hook host runs the guard as a separate program and does not
 define its working directory, so a hook host that names no directory has a
-relative path checked as written.
+relative path checked as written. Pi Roam's plugin runs in a worker process and
+sends the conversation's folder.
 
 The path is checked both as a read and as a write. A file tool does both, and
 the two are separate rules: the plugin, the extension and the hook an
@@ -286,6 +289,45 @@ opencode and Kilo Code load a JavaScript plugin, which blocks by throwing. Pi
 loads a TypeScript extension, which blocks by returning `{ block: true, reason
 }`. All three are installed in a home and loaded for every project. Each
 applies a decision the guard made; none decides anything itself.
+
+## Pi Roam
+
+Pi Roam runs Pi's agents in a server. It does not load Pi's extensions or read
+`~/.pi/agent/AGENTS.md`, so covering Pi does not cover it: name `pi-roam`, or let
+`auto` find it. `faramir init` installs a plugin in
+`~/.config/pi/plugins/faramir/`, which the account's Pi Roam servers
+load at their next start or `pi-roam apply`.
+
+A server started with `--dir`, or with an `XDG_CONFIG_HOME` other than
+`~/.config`, does not read that folder and runs unguarded.
+
+The plugin asks the guard before each tool call, in the format above, and passes
+each result through `faramir redact` before the model or a script reads it:
+
+Tool | Before the call | Result
+--- | --- | ---
+`bash` on this machine | Refused or rewritten to run under the wrapper | Redacted
+`bash` on another machine | Refused, not rewritten: the wrapper is not there | Redacted
+File tools | Refused by path | Redacted
+Terminals | Refused by the text typed, an unfinished line included | Redacted
+MCP servers | Refused by path, or by an argument named `command`; never rewritten | Redacted
+Tools called from a script | As above, each call on its own | Redacted
+
+A guard that does not answer blocks the call, and a result that cannot be
+redacted is withheld. An agent cannot turn the plugin off through Pi Roam's
+plugin tool or `pi-roam plugin off`.
+
+What it does not cover:
+
+- **A terminal in the browser** shows its output as it is. Only what an agent
+  reads from it is redacted.
+- **A value split across two terminal reads** is two pieces of text, and neither
+  is recognised.
+- **A call whose worker crashed repeatedly** ends without running plugin hooks. The
+  wrapper has already redacted a local command's output, but partial output from
+  other tools is kept as it was.
+- **A plugin that is not loaded** guards nothing. Pi Roam's Plugins page shows
+  whether Faramir is on.
 
 ## Claude Code
 

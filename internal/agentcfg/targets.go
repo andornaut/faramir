@@ -101,7 +101,9 @@ type Target struct {
 	// AccountNote is warned about by `init`, for a condition that holds on the
 	// account-wide half as well as in a tree. Its own field rather than a scope
 	// on Note: every other note is about what an enrolment traded away, and one
-	// of those repeated on every `init` would be noise nobody reads.
+	// of those repeated on every `init` would be noise nobody reads. Said on
+	// every run where NoteStands is set, and otherwise only on one that wrote an
+	// account file.
 	AccountNote string
 
 	// NoteStands says the Note describes what this tree is rather than what this
@@ -182,6 +184,8 @@ const (
 	antigravityHooks = ".agents/hooks.json"
 	// pi's extension, which goes into a home rather than a tree.
 	piExtensionAsset = "agent/pi/extension.ts.tmpl"
+	// The folder Pi Roam loads faramir's plugin from, under a home.
+	piRoamPlugin = ".config/pi/plugins/faramir"
 	// The plugin the two plugin hosts load, written into a tree by an enrolment
 	// and into a home by `init`. One asset: the two copies differ only in what
 	// the guard is asked, which is rendered.
@@ -342,6 +346,32 @@ var Targets = map[string]*Target{
 		// agent prompts as it would have.
 		AutoApprovesBash: false,
 		Note:             pluginNote("pi"),
+	},
+
+	// Pi Roam runs pi's agents in a server, and loads neither pi's extensions nor
+	// pi's own instructions file. It loads plugins from a folder shared by every
+	// Pi on the machine.
+	"pi-roam": {
+		Name: "pi-roam",
+		AccountFiles: []File{
+			// The manifest last: Pi Roam refuses a folder without one, so a run
+			// that stops part way leaves no half-written plugin to load.
+			{Path: piRoamPlugin + "/README.md", Asset: "agent/pi-roam/README.md.tmpl", Mode: 0o640, NoRules: true},
+			{Path: piRoamPlugin + "/plugin.ts", Asset: "agent/pi-roam/plugin.ts.tmpl", Mode: 0o640, NoRules: true},
+			{Path: piRoamPlugin + "/guard.ts", Asset: "agent/pi-roam/guard.ts.tmpl", Mode: 0o640, NoRules: true},
+			{Path: piRoamPlugin + "/worker.ts", Asset: "agent/pi-roam/worker.ts.tmpl", Mode: 0o640, NoRules: true},
+			{Path: piRoamPlugin + "/plugin.json", Asset: "agent/pi-roam/plugin.json.tmpl", Mode: 0o640, NoRules: true},
+		},
+		// A project's .pi is pi's as much as Pi Roam's, and ~/.config/pi can hold
+		// files for either, so neither is evidence. These are the server's data,
+		// its install and this plugin.
+		DetectHome:       []string{".local/share/pi/pis", ".local/share/pi/install/pi-roam", piRoamPlugin},
+		DetectsFromHome:  true,
+		HomeInstructions: ".config/pi/AGENTS.md",
+		TreeInstructions: treeRules{Path: ProjectInstructions},
+		AutoApprovesBash: false,
+		AccountNote: "a running Pi Roam keeps the plugins it started with. Run `pi-roam apply` " +
+			"or restart it to load this one",
 	},
 
 	"mistral": {

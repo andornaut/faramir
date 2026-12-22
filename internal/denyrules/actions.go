@@ -20,7 +20,7 @@ import (
 // pluginFiles is the one alternation both plugin-file rules carry: the plugin,
 // extension and hook file `faramir init` installs, which are faramir's own files
 // and the only thing refusing those agents' file tools.
-const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml)`
+const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|pi/plugins/faramir\b)`
 
 // Action is one rule about what a command does, and the phrase that says so.
 // A pattern is a regular expression, which is the one thing `faramir block ls`
@@ -100,7 +100,8 @@ var fallbackOwnFiles = []Action{
 	// The plugin, extension and hook file `faramir init` installs, which are
 	// faramir's own files and now the only thing refusing those agents' file
 	// tools: deleting one is deleting their cover. The directories are
-	// ~/.config/opencode, ~/.config/kilo and ~/.pi/agent. The Codex and Vibe
+	// ~/.config/opencode, ~/.config/kilo and ~/.pi/agent, and Pi Roam's is a
+	// folder of faramir's own, ~/.config/pi/plugins/faramir. The Codex and Vibe
 	// hook suffixes cover both home and project registrations.
 	//
 	// Matched as a suffix with no leading dot, which is wider than those
@@ -158,6 +159,12 @@ var fallbackOwnUnits = []Action{
 	{
 		Pattern: `\bsystemctl\b.*\b(stop|disable|mask|kill|edit)\b.*\bfaramir-`,
 		Refuses: "stopping, disabling, masking, killing or editing one of faramir's units",
+	},
+	// Pi Roam turns a plugin off from the shell, which leaves its agents
+	// unguarded without touching a file.
+	{
+		Pattern: `\bpi-roam\b.*\bplugin\s+(off|remove)\b.*\bfaramir\b`,
+		Refuses: "turning off faramir's plugin in Pi Roam",
 	},
 }
 

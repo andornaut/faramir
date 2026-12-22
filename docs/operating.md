@@ -66,7 +66,7 @@ Daemons | Skip the broker query to avoid activating a competing daemon. Under sy
 
 There are two kinds, and the kind decides what a run may do to the file.
 
-**Faramir's own** are replaced whole and owned by faramir: the plugins and Pi's extension. Nothing else is.
+**Faramir's own** are replaced whole and owned by faramir: the plugins, Pi's extension and Pi Roam's plugin folder. Nothing else is.
 
 **Yours** are edited and left yours. An agent's settings file gets only faramir's keys merged in.
 
@@ -167,6 +167,7 @@ Malformed ref metadata can still be confirmed for removal, without displaying
 values. `--force` skips the question, never the change check.
 
 - **The keeper must be up before the broker.** On a cold start there is no previous value set, so a broker that cannot reach the keeper has nothing to redact with and refuses `run` and `redact`. Its unit `Requires=` the keeper socket. A keeper lost *later* does not stop a running broker: it keeps its current set and retries.
+- **Load the plugin in a running Pi Roam.** Pi Roam keeps the plugins it started with, so run `pi-roam apply` or restart it after an `init` that wrote the plugin. Until then its agents run unguarded or on the earlier version.
 - **Run `init` before enrolling a tree with opencode, Kilo Code or pi.** Their plugins fail closed, so a binary that predates support for the agent refuses every command in that tree instead of running it unredacted. [What those plugins ask the guard](coding-agents.md#opencode-kilo-code-and-pi).
 - **Child environment.** The broker starts with `[command.env]`, adds the SSH agent socket and the configured `FARAMIR_OPERATOR` when available, then injects requested values. The executor supplies its own `HOME` if none was set.
 - **Interactive prompts fail rather than hang.** Stdin is `/dev/null` unless the caller piped something in with `faramir run -i`, and the child gets no controlling terminal either way. A prompt falls back to stderr, which is redacted and recorded; one written only to `/dev/tty` is lost ([why](redaction.md#why-a-pty-and-not-a-pipe)). A prompt that reads piped input gets the caller's first line, not a typed passphrase. Pass non-interactive flags.

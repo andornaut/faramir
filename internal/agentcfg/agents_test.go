@@ -155,7 +155,7 @@ func TestAgentAssetsExist(t *testing.T) {
 		if len(target.Files)+len(target.AccountFiles) == 0 {
 			t.Errorf("%s writes nothing", name)
 		}
-		if len(target.Detect) == 0 {
+		if len(target.Detect) == 0 && !target.DetectsFromHome {
 			t.Errorf("%s cannot be detected, so a tree carrying it is never reported", name)
 		}
 		for _, file := range append(append([]File{}, target.Files...), target.AccountFiles...) {
@@ -224,11 +224,15 @@ func TestPluginAssetsNameTheirOwnHost(t *testing.T) {
 			if !strings.HasSuffix(file.Path, ".js") && !strings.HasSuffix(file.Path, ".ts") {
 				continue
 			}
-			hosts++
 			body, err := AssetFor(target, file, config.FileIn(layouttest.Layout().ConfigDir))
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Pi Roam's plugin is several files, and one of them asks the guard.
+			if !strings.Contains(string(body), `"guard", "--host"`) {
+				continue
+			}
+			hosts++
 			if want := `const HOST = "` + name + `"`; !strings.Contains(string(body), want) {
 				t.Errorf("%s: %s does not name %s", name, file.Asset, want)
 			}
@@ -236,7 +240,7 @@ func TestPluginAssetsNameTheirOwnHost(t *testing.T) {
 	}
 	// Counted, so a selector matching nothing fails here rather than passing as
 	// a loop that ran zero times.
-	if want := 3; hosts != want {
+	if want := 4; hosts != want {
 		t.Errorf("checked %d plugin hosts, want %d: the selector no longer matches "+
 			"what is installed", hosts, want)
 	}
@@ -406,5 +410,28 @@ func TestAutoFindsATreelessAgentFromTheHome(t *testing.T) {
 	// The home must not answer it, or a tree would keep an agent it never had.
 	if got := detect(ScopeTree, tree); slices.Contains(got, "codex") {
 		t.Errorf("the tree reports codex it does not carry: %v", got)
+	}
+}
+
+// Pi and Pi Roam share a project's .pi and ~/.config/pi, so neither directory
+// may stand for Pi Roam.
+func TestPiRoamIsFoundByItsOwnData(t *testing.T) {
+	for _, tc := range []struct {
+		marker string
+		want   []string
+	}{
+		{".pi", []string{"pi"}},
+		{".config/pi", nil},
+		{".local/share/pi/pis", []string{"pi-roam"}},
+		{".local/share/pi/install/pi-roam", []string{"pi-roam"}},
+		{".config/pi/plugins/faramir", []string{"pi-roam"}},
+	} {
+		home := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(home, tc.marker), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if got := names(t, []string{Auto}, ScopeHome, home); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: names = %v, want %v", tc.marker, got, tc.want)
+		}
 	}
 }

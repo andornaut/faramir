@@ -106,7 +106,7 @@ func (r *runner) stepAgentConfig() error {
 		// Held rather than said here: this run rewrites every enrolled tree's
 		// files below, and whether the agent has recorded that the condition is met
 		// is a question about the files as they are left. See warnAccountNotes.
-		if target.AccountNote != "" && stood {
+		if target.AccountNote != "" && stood && (made || target.NoteStands) {
 			r.accountNotes = append(r.accountNotes, target)
 		}
 	}

@@ -125,6 +125,9 @@ var hosts = map[string]*host{
 	// call and a rewrite into a mutation of the call's own input.
 	"pi":       pluginHost(),
 	"kilocode": pluginHost(),
+	// Pi Roam runs its agents in a worker process whose directory is not theirs,
+	// so its plugin sends the directory and nothing is resolved without one.
+	"pi-roam": piRoamHost(),
 
 	// The Antigravity family: the CLI and the IDE ship one hook contract and one
 	// language server between them, so they speak one dialect under two names,
@@ -283,6 +286,14 @@ func pluginHost() *host {
 			return map[string]any{"decision": "rewrite", "tool_input": updated}
 		},
 	}
+}
+
+// piRoamHost is the plugin dialect from a process that does not run in the
+// agent's directory.
+func piRoamHost() *host {
+	h := pluginHost()
+	h.runsInAgentCwd = false
+	return h
 }
 
 // knownHosts names the dialects, sorted, for a stable error message.

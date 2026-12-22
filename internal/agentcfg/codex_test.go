@@ -153,10 +153,10 @@ func TestCodexSaysWhatItCannotCheck(t *testing.T) {
 		t.Error("the note is warned about only on the run that writes, so an operator " +
 			"enrolling a second tree is never told")
 	}
-	// Codex is the one agent with a condition of this kind. Another would need
-	// its own reason, not this one's.
+	// Codex is the one agent whose account note stands. Another agent's is said
+	// only on the run that wrote its files.
 	for _, name := range Known() {
-		if name != "codex" && Targets[name].AccountNote != "" {
+		if name != "codex" && Targets[name].AccountNote != "" && Targets[name].NoteStands {
 			t.Errorf("%s carries an account-wide note, which is printed on every "+
 				"`init` whether or not it changed anything", name)
 		}

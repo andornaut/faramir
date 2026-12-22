@@ -80,6 +80,11 @@ func removeOwnedHomeFiles(report *UnenrolReport, uid int, home string, owned []s
 			failures = append(failures, err)
 			continue
 		}
+		// Pi Roam's plugin is a folder of faramir's own, and an empty one is listed
+		// there as a broken plugin. One holding anything else stays.
+		if dir := filepath.Dir(path); filepath.Base(dir) == "faramir" {
+			_ = os.Remove(dir)
+		}
 		report.Record("agent configuration", true, path)
 	}
 	return errors.Join(failures...)

@@ -248,6 +248,7 @@ func TestAFileToolIsRefusedTheFileThatRefusesIt(t *testing.T) {
 	}
 	for _, rel := range []string{
 		".pi/agent/extensions/faramir.ts",
+		".config/pi/plugins/faramir/guard.ts",
 		".config/opencode/plugin/faramir.js",
 		".config/kilo/plugin/faramir.js",
 		".codex/hooks.json",

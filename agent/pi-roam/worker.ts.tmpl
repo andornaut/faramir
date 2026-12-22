@@ -1,0 +1,46 @@
+// faramir: installs the hooks in guard.ts for every conversation of a session.
+//
+// `faramir init --agent {{.Agent}}` writes this into {{.Path}}. Pi Roam loads the
+// folder for every Pi on this machine. The decisions are in guard.ts, which
+// imports nothing from Pi Roam so that the tests can run the shipped file.
+import { contribute, defineFacet } from "@earendil-works/pi-roam/v1"
+import { ThisDevice } from "@earendil-works/pi-roam/v1/environments"
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness"
+import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker"
+import { HarnessPlugins, HeldThings, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness"
+import { afterTool, beforeTool } from "./guard.ts"
+import { faramirPlugin } from "./plugin.ts"
+
+export default defineFacet((host) => {
+  contribute(host, faramirPlugin.id("guard"), (self) => {
+    const harness = self.registry(SessionHarness)
+    const held = self.registry(HeldThings)
+
+    // Where the conversation works: the folder a relative path is relative to,
+    // and whether it is on another machine, which has no wrapper to run. A
+    // machine this cannot identify counts as this one, so its commands are
+    // rewritten and fail there rather than run unredacted.
+    const place = async (api, context) => {
+      const at = await harness.value?.location(conversationKey(api.conversationId), context)
+      if (!at) return { cwd: "", remote: false }
+      const things = [...(held.value?.things.values() ?? [])].flat()
+      const machine = things.find(({ thing }) => thing === at.machine)
+      return { cwd: at.folder, remote: machine !== undefined && machine.kind !== ThisDevice.name }
+    }
+
+    self.contribute(HarnessPlugins, [
+      defineExtension({
+        name: faramirPlugin.id("guard"),
+        hooks: [
+          hook(ToolTask, {
+            // Pi Roam blocks the call when this throws.
+            beforeTool: async (call, api, context) => beforeTool(call, await place(api, context)),
+            // Pi Roam keeps the result as it was when this throws, so
+            // afterTool never does.
+            afterTool: async (_call, result) => afterTool(result),
+          }),
+        ],
+      }),
+    ])
+  })
+})

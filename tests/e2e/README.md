@@ -81,7 +81,7 @@ In run order, which is what the prefix rule above is about: a set named to `run`
 | `check-project.sh` | `faramir enrol`: the enrolment that protects a tree, the record of what was enrolled, and the credentials section |
 | `check-config.sh` | changing a configuration: a flag plus a reload |
 | `check-disclose.sh` | what the broker tells the account it keeps values from |
-| `check-plugin.sh` | the opencode and Kilo Code plugins and pi's extension, executed |
+| `check-plugin.sh` | the opencode and Kilo Code plugins, pi's extension and Pi Roam's plugin, executed |
 | `check-guard.sh` | the guard's decision surface |
 | `check-wrap.sh` | the rewrite the guard hands back, executed |
 | `check-leak.sh` | the leak hunt: every place a value could come back out |
