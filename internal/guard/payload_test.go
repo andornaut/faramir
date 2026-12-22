@@ -12,12 +12,12 @@ func TestCommandOfReadsBothSpellingsOfAToolInput(t *testing.T) {
 		body string
 		want string
 	}{
-		{"a command string", `{"tool_input":{"command":"ls -la"}}`, "ls -la"},
-		{"an argv array", `{"tool_input":{"args":["ls","-la"]}}`, "'ls' '-la'"},
-		{"both, command first", `{"tool_input":{"command":"sh -c","args":["ls"]}}`, "sh -c 'ls'"},
-		{"neither", `{"tool_input":{}}`, ""},
-		{"empty argv entries are dropped", `{"tool_input":{"args":["ls","","-la"]}}`, "'ls' '-la'"},
-		{"non-string argv entries are ignored", `{"tool_input":{"args":["ls",7,null,true,"-la"]}}`, "'ls' '-la'"},
+		{"a command string", `{"tool_name":"Bash","tool_input":{"command":"ls -la"}}`, "ls -la"},
+		{"an argv array", `{"tool_name":"Bash","tool_input":{"args":["ls","-la"]}}`, "'ls' '-la'"},
+		{"both, command first", `{"tool_name":"Bash","tool_input":{"command":"sh -c","args":["ls"]}}`, "sh -c 'ls'"},
+		{"neither", `{"tool_name":"Bash","tool_input":{}}`, ""},
+		{"empty argv entries are dropped", `{"tool_name":"Bash","tool_input":{"args":["ls","","-la"]}}`, "'ls' '-la'"},
+		{"non-string argv entries are ignored", `{"tool_name":"Bash","tool_input":{"args":["ls",7,null,true,"-la"]}}`, "'ls' '-la'"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Through the decoder the hook uses, not into the struct: what a field
@@ -42,9 +42,9 @@ func TestADeniedCommandIsDeniedInEitherSpelling(t *testing.T) {
 		name string
 		body string
 	}{
-		{"as a command string", `{"tool_input":{"command":"cat /etc/faramir/age.key"}}`},
-		{"as an argv array", `{"tool_input":{"args":["cat","/etc/faramir/age.key"]}}`},
-		{"split across both", `{"tool_input":{"command":"cat","args":["/etc/faramir/age.key"]}}`},
+		{"as a command string", `{"tool_name":"Bash","tool_input":{"command":"cat /etc/faramir/age.key"}}`},
+		{"as an argv array", `{"tool_name":"Bash","tool_input":{"args":["cat","/etc/faramir/age.key"]}}`},
+		{"split across both", `{"tool_name":"Bash","tool_input":{"command":"cat","args":["/etc/faramir/age.key"]}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, err := decodeToolInput([]byte(tc.body))

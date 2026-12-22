@@ -61,7 +61,7 @@ func commandOf(p *payload) string {
 // about a tool whose input was perfectly well formed.
 //
 // Malformed JSON, a tool_input that is not an object, and a tool_name that is
-// not a string still fail: those are the host's shape having changed, which is
+// missing, empty or not a string still fail: those are the host's shape having changed, which is
 // what that refusal is for.
 func decodeToolInput(data []byte) (*payload, error) {
 	var doc struct {
@@ -73,6 +73,11 @@ func decodeToolInput(data []byte) (*payload, error) {
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
+	}
+	// Every supported host names the tool, so a payload without a name is one
+	// whose keys moved, and silence would let every call through.
+	if doc.ToolName == "" {
+		return nil, errors.New("no tool_name: not the payload shape this host sends")
 	}
 	p := &payload{ToolName: doc.ToolName, Cwd: doc.Cwd, RawInput: doc.ToolInput}
 	if command, ok := doc.ToolInput["command"].(string); ok {

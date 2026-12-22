@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/andornaut/faramir/internal/denyrules"
@@ -67,6 +68,16 @@ func matchCommand(command string) (commandMatch, bool) {
 		return match, true
 	}
 	return commandMatch{}, false
+}
+
+// withoutCommand is a tool's input less the field its command arrives under.
+func withoutCommand(h *host, input map[string]any) map[string]any {
+	if _, carried := input[h.commandField()].(string); !carried {
+		return input
+	}
+	rest := maps.Clone(input)
+	delete(rest, h.commandField())
+	return rest
 }
 
 func commandRule(pattern string) bool {
@@ -206,8 +217,11 @@ func Run(args []string) int {
 	// through, so gating on the name first would leave every read unexamined on
 	// the host that has nothing else to refuse one.
 	command := commandOf(p)
-	if command == "" && activeHost.refusesPaths {
-		if path, pattern, denied := refusedPath(cwd, p.RawInput); denied {
+	// A shell tool's command is left to the command rules below, and its other
+	// fields with it. Any other tool is asked about even beside a command
+	// field: an editor tool carries a verb there and the file under another key.
+	if activeHost.refusesPaths && (command == "" || !slices.Contains(activeHost.shellTools, p.ToolName)) {
+		if path, pattern, denied := refusedPath(cwd, withoutCommand(activeHost, p.RawInput)); denied {
 			// The kind's own message, not the pattern: the list is asked about a
 			// read of this path, so what answered is a reader-verb alternation that
 			// describes how the question was put rather than why the file is

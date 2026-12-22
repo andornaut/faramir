@@ -272,6 +272,9 @@ const runCommandTool = "run_command"
 func pluginHost() *host {
 	return &host{
 		anyShellTool: true,
+		// The names the plugins hold as SHELL_TOOLS. Not a gate here: they say
+		// which calls carry a command and nothing else worth asking about.
+		shellTools: []string{"bash", "shell", "exec"},
 		// These hosts' own rule files are prompts rather than refusals, so a path
 		// is refused here. Asked of the guard rather than applied in the plugin:
 		// the plugin decides nothing, and one implementation of a rule cannot
