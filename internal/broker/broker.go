@@ -220,6 +220,25 @@ func (s *Server) extend(conn net.Conn, d time.Duration, writeOnly bool) bool {
 	return true
 }
 
+// closingReplyWait bounds the reply to a request that was being served when
+// Close ran. Shutdown waits for a running command, so its answer is still owed,
+// and this is what a peer that does not read can add to the stop: it has to
+// stay well under the unit's TimeoutStopSec. A variable so a test can shorten it.
+var closingReplyWait = 5 * time.Second
+
+// replyDeadline gives the reply to a served request its write deadline. Unlike
+// extend it also sets one while the broker is closing, replacing the past
+// deadline of Close's sweep with a short one.
+func (s *Server) replyDeadline(conn net.Conn) {
+	s.connsMu.Lock()
+	defer s.connsMu.Unlock()
+	wait := peerWait
+	if s.closing {
+		wait = min(wait, closingReplyWait)
+	}
+	_ = conn.SetWriteDeadline(time.Now().Add(wait))
+}
+
 func (s *Server) serveConnection(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 	if !s.track(conn) {
@@ -260,7 +279,8 @@ func (s *Server) serveConnection(conn net.Conn) {
 					fmt.Sprintf("request exceeds %d bytes", config.MaxRequestBytes), ""))
 				return
 			}
-			if os.IsTimeout(err) {
+			// The read's deadline was the write's too, so the reply needs its own.
+			if os.IsTimeout(err) && s.extend(conn, peerWait, true) {
 				_ = sockutil.Send(conn, protocol.ErrorResponse("timeout", "no request received", ""))
 			}
 			return
@@ -293,7 +313,7 @@ func (s *Server) serveConnection(conn net.Conn) {
 		// asking. A run nobody is waiting for is killed rather than left to its
 		// timeout.
 		response := s.dispatch(request, peer, stream, s.watchPeer(conn, request.Op))
-		s.extend(conn, peerWait, true)
+		s.replyDeadline(conn)
 		if err := sockutil.Send(conn, response); err != nil {
 			return
 		}

@@ -1,10 +1,14 @@
 package broker
 
 import (
+	"encoding/json"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/andornaut/faramir/internal/execclient"
+	"github.com/andornaut/faramir/internal/redact"
 	"github.com/andornaut/faramir/internal/sockutil"
 	"github.com/andornaut/faramir/internal/version"
 )
@@ -131,5 +135,90 @@ func TestARefusedChunkEndsTheConnection(t *testing.T) {
 	}
 	if next != nil {
 		t.Errorf("a second response arrived: %s", next)
+	}
+}
+
+// runThroughClose starts a run, closes the broker while it is in flight and
+// then lets it finish with this output. It returns the caller's connection and
+// a channel closed when Serve returns.
+func runThroughClose(t *testing.T, output string) (net.Conn, <-chan struct{}) {
+	t.Helper()
+	s := newServer(t, map[string]string{"a/b": goodValue})
+	started, release := make(chan struct{}), make(chan struct{})
+	s.exec = func(_ *redact.Redactor, sink func(string), _ execclient.Request) (*execclient.Result, error) {
+		close(started)
+		<-release
+		sink(output)
+		return &execclient.Result{ExitCode: 7, Output: output}, nil
+	}
+	if _, err := s.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan struct{})
+	go func() { defer close(served); _ = s.Serve() }()
+	t.Cleanup(func() { _ = s.Close() })
+
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "unix", s.Config.Server.SocketPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := sockutil.Send(conn, map[string]any{
+		"version": version.Version, "op": "run",
+		"cmd": []string{"true"}, "cwd": t.TempDir(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the run never started")
+	}
+	_ = s.Close()
+	close(release)
+	return conn, served
+}
+
+// Shutdown waits for a command that is running, so its caller is still owed
+// the answer: without it a command that ran reads as a broker that went away,
+// and gets run again.
+func TestARunThatOutlivesCloseStillAnswersItsCaller(t *testing.T) {
+	conn, served := runThroughClose(t, "done")
+	_ = conn.SetReadDeadline(time.Now().Add(15 * time.Second))
+	line, err := sockutil.NewLineReader(conn, 1<<20).Next()
+	if err != nil || len(line) == 0 {
+		t.Fatalf("no reply to a run that finished after Close: %q, %v", line, err)
+	}
+	var response struct {
+		ExitCode *int   `json:"exit_code"`
+		Output   string `json:"output"`
+	}
+	if err := json.Unmarshal(line, &response); err != nil {
+		t.Fatalf("reply %q: %v", line, err)
+	}
+	if response.ExitCode == nil || *response.ExitCode != 7 || response.Output != "done" {
+		t.Errorf("reply = %s, want exit 7 and the output", line)
+	}
+	select {
+	case <-served:
+	case <-time.After(15 * time.Second):
+		t.Fatal("Serve did not return after the reply")
+	}
+}
+
+// And a caller that does not read that answer holds the stop for no longer
+// than closingReplyWait, which is what keeps it under TimeoutStopSec.
+func TestAReplyOwedAfterCloseDoesNotHoldShutdown(t *testing.T) {
+	original := closingReplyWait
+	closingReplyWait = 200 * time.Millisecond
+	t.Cleanup(func() { closingReplyWait = original })
+
+	// Larger than a socket buffer, so the write blocks on a peer not reading.
+	_, served := runThroughClose(t, strings.Repeat("x", 8<<20))
+	select {
+	case <-served:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve did not return: a peer that never reads its reply is " +
+			"holding shutdown past closingReplyWait")
 	}
 }

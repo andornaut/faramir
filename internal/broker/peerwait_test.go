@@ -9,6 +9,7 @@ import (
 
 	"github.com/andornaut/faramir/internal/execclient"
 	"github.com/andornaut/faramir/internal/redact"
+	"github.com/andornaut/faramir/internal/sockutil"
 	"github.com/andornaut/faramir/internal/version"
 )
 
@@ -138,5 +139,35 @@ func readReply(conn net.Conn) (string, error) {
 		if err != nil {
 			return "", err
 		}
+	}
+}
+
+// A peer that connects and sends nothing is told why it was dropped. The read's
+// deadline covers the write as well, so the answer needs a deadline of its own
+// or it is refused before a byte of it is written.
+func TestASilentPeerIsAnsweredWithATimeout(t *testing.T) {
+	original := peerWait
+	peerWait = 200 * time.Millisecond
+	t.Cleanup(func() { peerWait = original })
+
+	s := newServer(t, map[string]string{"a/b": "hunter2-correct-horse"})
+	if _, err := s.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = s.Serve() }()
+	t.Cleanup(func() { _ = s.Close() })
+
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "unix", s.Config.Server.SocketPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	line, err := sockutil.NewLineReader(conn, 1<<20).Next()
+	if err != nil {
+		t.Fatalf("no answer: %v", err)
+	}
+	if !bytes.Contains(line, []byte(`"code":"timeout"`)) {
+		t.Errorf("answer = %q, want the timeout code", line)
 	}
 }
