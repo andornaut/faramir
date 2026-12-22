@@ -35,7 +35,11 @@ func TestAPathBesideACommandFieldIsStillRefused(t *testing.T) {
 			`"tool_input":{"command":"view",` + age + `}}`},
 	} {
 		got := guardOutput(t, []string{"--host", tc.host}, tc.body)
-		if text, _ := json.Marshal(got); !strings.Contains(string(text), denyDecision) {
+		text, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(text), denyDecision) {
 			t.Errorf("%s: a declared path beside a command was not refused: %s", tc.host, text)
 		}
 	}
