@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -69,7 +68,7 @@ func loadStore(label, socket string, named []string,
 		return &storeContext{
 			cfg:      cfg,
 			keyPath:  keyPath,
-			rulePath: filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml"),
+			rulePath: sopsRulePath(cfg),
 		}, 0
 	}
 	if err != nil {
@@ -93,7 +92,7 @@ func loadStore(label, socket string, named []string,
 	return &storeContext{
 		cfg:      cfg,
 		keyPath:  keyPath,
-		rulePath: filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml"),
+		rulePath: sopsRulePath(cfg),
 		targets:  targets,
 	}, 0
 }

@@ -278,3 +278,13 @@ func firstArg(args []string) string {
 	}
 	return args[0]
 }
+
+// requiresSubcommand is the argument check a grouping command takes: naming a
+// subcommand is how anything happens, so a bare parent is a wrong invocation.
+// The same rule the root command follows.
+func requiresSubcommand(c *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return usagef("unknown command %q for %q", args[0], c.CommandPath())
+	}
+	return usagef("%s requires a command", c.CommandPath())
+}

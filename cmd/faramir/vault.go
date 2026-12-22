@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/steps"
 	"github.com/andornaut/faramir/internal/version"
 )
@@ -36,16 +38,6 @@ func newVaultCmd() *cobra.Command {
 	}
 	c.AddCommand(newAddCmd(), newEditCmd(), newVaultListCmd(), newVaultRemoveCmd())
 	return c
-}
-
-// requiresSubcommand is the argument check a grouping command takes: naming a
-// subcommand is how anything happens, so a bare parent is a wrong invocation.
-// The same rule the root command follows.
-func requiresSubcommand(c *cobra.Command, args []string) error {
-	if len(args) > 0 {
-		return usagef("unknown command %q for %q", args[0], c.CommandPath())
-	}
-	return usagef("%s requires a command", c.CommandPath())
 }
 
 // The step names a store edit reports under. "sops config" is the name `init`
@@ -103,4 +95,10 @@ func (e *storeEdit) done(label string, code int) int {
 		return printed
 	}
 	return code
+}
+
+// sopsRulePath is the creation rule every store command reads: beside the
+// config, above the secrets directory.
+func sopsRulePath(cfg *config.Config) string {
+	return filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml")
 }

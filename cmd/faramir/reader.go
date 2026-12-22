@@ -6,7 +6,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -284,7 +283,7 @@ func runReaderList(f readerFlags) int {
 		fmt.Fprintf(os.Stderr, "faramir reader ls: %v\n", err)
 		return 1
 	}
-	rulePath := filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml")
+	rulePath := sopsRulePath(cfg)
 	recipients, err := vault.RuleRecipients(rulePath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir reader ls: %v\n", err)

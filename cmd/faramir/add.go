@@ -13,7 +13,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -77,7 +76,7 @@ func runAdd(f addFlags, name string) int {
 		fmt.Fprintf(os.Stderr, "faramir %s: %v\n", label, err)
 		return 1
 	}
-	rulePath := filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml")
+	rulePath := sopsRulePath(cfg)
 
 	editorPath := ""
 	if f.from == "" {
