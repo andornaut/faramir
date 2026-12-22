@@ -301,7 +301,7 @@ decision() {
   echo "$1" | runuser -u op -- "$GUARD" guard 2>/dev/null \
     | jq -r '.hookSpecificOutput.permissionDecision // "none"'
 }
-[ "$(try '{}')" = "rc=0" ] && ok "a payload naming no tool: no decision" || bad "an empty object was answered"
+[ "$(decision '{}')" = deny ] && ok "a payload naming no tool is denied" || bad "an empty object was passed over: [$(decision '{}')]"
 [ "$(decision 'not json at all')" = deny ] \
   && ok "malformed JSON is denied rather than passed over" \
   || bad "malformed JSON was passed over: [$(decision 'not json at all')]"
