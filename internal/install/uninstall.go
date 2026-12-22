@@ -92,7 +92,6 @@ type uninstallOps struct {
 
 func uninstall(ops uninstallOps, configFile string) (UninstallReport, error) {
 	configFile = config.FileOrDefault(configFile)
-	configDir := filepath.Dir(configFile)
 	// The accounts and group this install runs as, read before the units that
 	// name them are removed: an adopted account need not have the default name,
 	// and the list below tells the operator what to delete.
@@ -164,18 +163,54 @@ func uninstall(ops uninstallOps, configFile string) (UninstallReport, error) {
 			failures = append(failures, err)
 		}
 	}
-	report.Kept = []string{
+	report.Kept = keptState(configFile, accounts)
+	return report, errors.Join(failures...)
+}
+
+// keptState is what an uninstall leaves on the host, one line per item. The
+// first four are named whether or not they are there, being what a reinstall
+// reads. The rest are named only where they exist, and no file is opened but the
+// shell profile, which is searched for one line.
+func keptState(configFile string, accounts serviceAccounts) []string {
+	configDir := filepath.Dir(configFile)
+	kept := []string{
 		filepath.Join(configDir, "age.key") + " (the only key to the managed files)",
 		filepath.Join(configDir, "secrets") + "/",
 		configFile,
 		hostlayout.DefaultLogDir + "/ (the audit log)",
+	}
+	keep := func(path, note string) {
+		if _, err := os.Lstat(path); err == nil {
+			kept = append(kept, path+note)
+		}
+	}
+	sshKey := accounts.sshKey
+	if sshKey == "" {
+		sshKey = filepath.Join(configDir, "id_ed25519")
+	}
+	keep(sshKey, " and "+sshKey+".pub (the broker's SSH key, still authorized wherever its public half was added)")
+	keep(filepath.Join(configDir, ".sops.yaml"), " (who the managed files are encrypted to)")
+	keep(agentcfg.EnrolledPath(configDir), " (the enrolment record)")
+	for _, account := range []string{accounts.broker, accounts.keeper, accounts.exec} {
+		if home, err := homeDir(account); err == nil {
+			keep(home, "/ ("+account+"'s home)")
+		}
+	}
+	kept = append(kept,
 		fmt.Sprintf("users %s, %s and %s, group %s (lock %s: `usermod -L %s`)",
 			accounts.broker, accounts.keeper, accounts.exec, accounts.client,
 			accounts.exec, accounts.exec),
 		"each shared tree's group, setgid bits and traversal grants",
 		"each enrolled tree's permission rules, and each agent's account-wide deny rules",
+	)
+	if accounts.agent != "" {
+		if home, err := homeDir(accounts.agent); err == nil {
+			if profile := filepath.Join(home, ".bashrc"); setsOperatorUmask(profile) {
+				kept = append(kept, "the `"+operatorUmask+"` line in "+profile)
+			}
+		}
 	}
-	return report, errors.Join(failures...)
+	return kept
 }
 
 // unenrolAgents takes faramir out of every enrolled tree and the agent
@@ -226,7 +261,11 @@ func unenrolAgents(ops uninstallOps, report *UninstallReport, configFile, agent 
 
 // serviceAccounts is the names an install runs as, and the agent account it
 // was installed for.
-type serviceAccounts struct{ broker, keeper, exec, client, agent string }
+type serviceAccounts struct {
+	broker, keeper, exec, client, agent string
+	// sshKey is [ssh] key, empty where the config names none or does not load.
+	sshKey string
+}
 
 // installedAccounts reads the accounts off the units' own User= and the client
 // group and agent account off the config, as init adopts them, each service
@@ -250,6 +289,7 @@ func installedAccounts(configFile string) serviceAccounts {
 			accounts.client = cfg.Server.AllowedGroup
 		}
 		accounts.agent = cfg.Server.AgentUser
+		accounts.sshKey = cfg.Ssh.Key
 	}
 	return accounts
 }

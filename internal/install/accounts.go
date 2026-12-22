@@ -317,17 +317,43 @@ func (r *runner) ensureOperatorUmask() (bool, error) {
 		skip("%s: %v", profile, err)
 		return false, nil
 	}
-	for line := range strings.Lines(string(current)) {
-		if strings.HasPrefix(strings.TrimSpace(line), "umask 007") {
-			return false, nil
-		}
+	if hasOperatorUmask(current) {
+		return false, nil
 	}
 	if r.opts.DryRun {
 		return true, nil
 	}
 	_, err = handle.WriteString(
-		"\n# shared dev tree: let group members edit each other's files\numask 007\n")
+		"\n# shared dev tree: let group members edit each other's files\n" + operatorUmask + "\n")
 	return err == nil, err
+}
+
+// operatorUmask is the line ensureOperatorUmask adds.
+const operatorUmask = "umask 007"
+
+func hasOperatorUmask(profile []byte) bool {
+	for line := range strings.Lines(string(profile)) {
+		if strings.HasPrefix(strings.TrimSpace(line), operatorUmask) {
+			return true
+		}
+	}
+	return false
+}
+
+// setsOperatorUmask reports whether a shell profile carries the line. Only a
+// regular file is opened: the path is in a home, and this runs as root.
+func setsOperatorUmask(profile string) bool {
+	info, err := os.Stat(profile)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	handle, err := os.OpenFile(profile, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = handle.Close() }()
+	body, err := io.ReadAll(handle)
+	return err == nil && hasOperatorUmask(body)
 }
 
 // resolveIDs reads back the accounts created above, everything after this

@@ -624,3 +624,50 @@ func TestAReservedNameThatWouldReachRootIsReported(t *testing.T) {
 		t.Error("LD_PRELOAD was dropped without a word, so nobody learns it was ignored")
 	}
 }
+
+// A dry run compares the grant on disk with the one it would write, and does
+// not answer for a file it cannot read.
+func TestADryRunReportsWhetherTheGrantWouldChange(t *testing.T) {
+	layouttest.SudoStacks(t)
+	layout := sudoGrantLayout(t)
+	rendered, err := agentcfg.Render("etc/sudoers.tmpl", layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		body    []byte
+		mode    os.FileMode
+		changed bool
+		skipped bool
+	}{
+		{name: "absent", changed: true},
+		{name: "current", body: rendered, mode: 0o600},
+		{name: "stale", body: []byte("# an older grant\n"), mode: 0o600, changed: true},
+		{name: "unreadable", body: rendered, mode: 0, skipped: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.skipped && os.Geteuid() == 0 {
+				t.Skip("root reads every mode")
+			}
+			_ = os.Remove(hostlayout.SudoersFile)
+			if tc.body != nil {
+				if err := os.WriteFile(hostlayout.SudoersFile, tc.body, tc.mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := &runner{layout: layout, opts: Options{DryRun: true}, fs: hostfs.FS{DryRun: true}}
+			if err := r.stepSudoGrant(); err != nil {
+				t.Fatal(err)
+			}
+			if len(r.report.Steps) != 1 {
+				t.Fatalf("steps = %+v, want one", r.report.Steps)
+			}
+			step := r.report.Steps[0]
+			if step.Changed != tc.changed || step.Skipped != tc.skipped {
+				t.Errorf("changed %v skipped %v, want %v and %v: %s",
+					step.Changed, step.Skipped, tc.changed, tc.skipped, step.Detail)
+			}
+		})
+	}
+}

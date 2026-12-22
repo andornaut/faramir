@@ -30,6 +30,21 @@ func TestEveryShippedTemplateRenders(t *testing.T) {
 	}
 }
 
+// Every unit names the documentation where this install put it.
+func TestEveryUnitNamesTheInstalledDocs(t *testing.T) {
+	layout := testLayout()
+	layout.DocDir = "/opt/faramir-doc"
+	for _, asset := range unitValues() {
+		body, err := agentcfg.Render(asset, layout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(body), "Documentation=file:///opt/faramir-doc/README.md\n") {
+			t.Errorf("%s does not name the documentation under DocDir", asset)
+		}
+	}
+}
+
 func unitValues() []string {
 	names := agentcfg.UnitNames()
 	out := make([]string, 0, len(names))

@@ -20,7 +20,9 @@ package install
 // branch comes out, and the account's password is locked.
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -53,9 +55,8 @@ func (r *runner) stepSudoGrant() error {
 		if r.layout.SudoRs {
 			stack = "a faramir block in " + r.layout.SudoPamFile()
 		}
-		r.step("sudo grant", !hostfs.Exists(hostlayout.SudoersFile), "would grant "+r.layout.ExecUser+
-			" sudo, authenticated by "+stack)
-		return nil
+		return r.reportSudoGrant("would grant " + r.layout.ExecUser +
+			" sudo, authenticated by " + stack)
 	}
 	if !hostfs.Exists(hostlayout.SudoersDir) || !hostfs.Exists(hostlayout.PamDir) {
 		// A host with no sudo, or no PAM. Reported rather than failed: the rest of
@@ -141,6 +142,29 @@ func (r *runner) stepSudoGrant() error {
 	r.step("sudo grant", granted || authChanged || envChanged || branchChanged, fmt.Sprintf(
 		"%s may ask to sudo on this host; %s answers, one escalation per command",
 		r.layout.ExecUser, answers))
+	return nil
+}
+
+// reportSudoGrant is the dry-run answer: whether the grant on disk is the one
+// this run would write. A grant that cannot be read is skipped, not reported as
+// absent or as current.
+func (r *runner) reportSudoGrant(detail string) error {
+	current, err := os.ReadFile(hostlayout.SudoersFile)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		r.step("sudo grant", true, detail)
+		return nil
+	case errors.Is(err, os.ErrPermission):
+		r.skip("sudo grant", "needs root to check "+hostlayout.SudoersFile)
+		return nil
+	case err != nil:
+		return err
+	}
+	body, err := agentcfg.Render("etc/sudoers.tmpl", r.layout)
+	if err != nil {
+		return err
+	}
+	r.step("sudo grant", !bytes.Equal(current, body), detail)
 	return nil
 }
 

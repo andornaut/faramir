@@ -238,3 +238,30 @@ func TestHybridKeeperSopsVersion(t *testing.T) {
 		}
 	}
 }
+
+// A dry run answers for the same SOPS the real run would stop on.
+func TestAFreshKeyNeedsTheSameSopsUnderADryRun(t *testing.T) {
+	previous := sopsVersion
+	sopsVersion = func() (string, error) { return "sops 3.11.0", nil }
+	t.Cleanup(func() { sopsVersion = previous })
+	dir := t.TempDir()
+	for _, dryRun := range []bool{false, true} {
+		run := &runner{
+			opts:   Options{DryRun: dryRun},
+			layout: hostlayout.Layout{AgeKeyPath: filepath.Join(dir, "age.key")},
+		}
+		if err := run.checkFreshAgeKey(); err == nil {
+			t.Errorf("dry run %v: an old SOPS passed with no key on disk", dryRun)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "age.key"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := &runner{
+		opts:   Options{DryRun: true},
+		layout: hostlayout.Layout{AgeKeyPath: filepath.Join(dir, "age.key")},
+	}
+	if err := run.checkFreshAgeKey(); err != nil {
+		t.Errorf("an existing key was held to the new-key requirement: %v", err)
+	}
+}

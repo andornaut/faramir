@@ -34,15 +34,29 @@ func (r *runner) brokerGroupName() string {
 
 // checkFreshAgeKey verifies the SOPS used by the keeper before init writes a hybrid key.
 func (r *runner) checkFreshAgeKey() error {
-	if r.opts.DryRun {
-		return nil
-	}
 	if _, err := os.Lstat(r.layout.AgeKeyPath); !errors.Is(err, os.ErrNotExist) {
+		// A dry run that cannot look is not told the key is missing.
+		if r.opts.DryRun && errors.Is(err, os.ErrPermission) {
+			return nil
+		}
 		return err
 	}
+	out, err := sopsVersion()
+	if err != nil {
+		return err
+	}
+	if !supportsHybridSops(out) {
+		return errors.New("a new keeper key requires SOPS 3.12.1 or newer")
+	}
+	return nil
+}
+
+// sopsVersion is what the keeper's sops prints for --version. A variable so a
+// test can answer for a host whose sops is older.
+var sopsVersion = func() (string, error) {
 	sops, err := config.SopsExecutable("sops")
 	if err != nil {
-		return fmt.Errorf("a new keeper key requires SOPS 3.12.1 or newer: %w", err)
+		return "", fmt.Errorf("a new keeper key requires SOPS 3.12.1 or newer: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -50,12 +64,9 @@ func (r *runner) checkFreshAgeKey() error {
 	cmd.Env = config.SopsEnv()
 	out, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("check SOPS version for a new keeper key: %w", err)
+		return "", fmt.Errorf("check SOPS version for a new keeper key: %w", err)
 	}
-	if !supportsHybridSops(string(out)) {
-		return errors.New("a new keeper key requires SOPS 3.12.1 or newer")
-	}
-	return nil
+	return string(out), nil
 }
 
 func supportsHybridSops(output string) bool {
