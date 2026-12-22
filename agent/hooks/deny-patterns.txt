@@ -48,8 +48,8 @@
 
 # The binary, named as one path rather than as its directory, or installing any
 # unrelated tool into {{.BinDir}} would be refused.
-{{marked "ownaction" (printf `%s%s%s/faramir%s` writeCommands argSpan (regexQuote .BinDir) pathEnd)}}
-{{marked "ownaction" (printf `>\s*\S*%s/faramir%s` (regexQuote .BinDir) pathEnd)}}
+{{marked "ownaction" (printf `%s%s%s/faramir%s` writeCommands argSpan (regexQuote .BinDir) nameEnd)}}
+{{marked "ownaction" (printf `>\s*\S*%s/faramir%s` (regexQuote .BinDir) nameEnd)}}
 
 # The plugin and extension an enrolment installs, which are faramir's own files
 # rather than shared ones: enrol overwrites each in full on every run, so

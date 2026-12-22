@@ -85,9 +85,12 @@ func DescribeAction(pattern string) string {
 	return ""
 }
 
-// ownBinary ends where a path ends, so a sibling whose name only starts the
-// same way is another program.
-const ownBinary = `/usr/local/bin/faramir` + PathEnd
+// NameEnd is where a literal file name stops: at anything that could not
+// continue it. A glob or a brace after the name still names the file, and a
+// longer name such as a hyphenated sibling does not.
+const NameEnd = `(?:[^\w.-]|$)`
+
+const ownBinary = `/usr/local/bin/faramir` + NameEnd
 
 // fallbackOwnFiles is faramir's own binary and the files an enrolment installs.
 var fallbackOwnFiles = []Action{
