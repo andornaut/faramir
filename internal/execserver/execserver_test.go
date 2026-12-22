@@ -362,7 +362,7 @@ func TestStartFailureBlamesTheProgramWhenTheDirectoryIsOnlyTraversable(t *testin
 	if !strings.Contains(got, "cannot enter") {
 		t.Errorf("startFailure = %q, want it to name the directory", got)
 	}
-	if !strings.Contains(got, "enrollment is not required") ||
+	if !strings.Contains(got, "enrolment is not required") ||
 		!strings.Contains(got, "faramir share --group NAME DIR") ||
 		!strings.Contains(got, "ancestors") {
 		t.Errorf("startFailure = %q, want filesystem access advice without enrollment", got)
