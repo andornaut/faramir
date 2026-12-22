@@ -175,7 +175,7 @@ func TestMergedAgentAssetsParse(t *testing.T) {
 	check := func(t *testing.T, name string, file File, body []byte) {
 		t.Helper()
 		if file.MergeTOML {
-			if _, err := WithoutMistralHooks(body); err != nil {
+			if _, err := withoutMistralHooks(body); err != nil {
 				t.Errorf("%s: invalid hook asset %s: %v", name, file.Asset, err)
 			}
 			return

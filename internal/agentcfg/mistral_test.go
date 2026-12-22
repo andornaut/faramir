@@ -47,7 +47,7 @@ func TestMistralHooksRefuseAmbiguousOwnership(t *testing.T) {
 		mistralHookBegin + "\n[[hooks]]\nname = \"operator\"\n" + mistralHookEnd,
 		"notes = \"\"\"\n" + mistralHookBegin + "\n[[hooks]]\nname = \"faramir-project\"\n" + mistralHookEnd + "\n\"\"\"",
 	} {
-		if _, err := WithoutMistralHooks([]byte(input)); err == nil {
+		if _, err := withoutMistralHooks([]byte(input)); err == nil {
 			t.Errorf("accepted ambiguous document beginning %q", strings.Split(input, "\n")[0])
 		}
 	}

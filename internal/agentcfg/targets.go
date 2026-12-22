@@ -199,7 +199,7 @@ const (
 	// enrolled or not.
 	antigravityAccountHooks = ".gemini/config/hooks.json"
 	// antigravityHookKey is the top-level entry the asset writes into that file
-	// and WithoutAntigravityHook removes, the whole of faramir's part of it.
+	// and withoutAntigravityHook removes, the whole of faramir's part of it.
 	antigravityHookKey = "faramir"
 	// CodexHooksFile is Codex's hook file inside a tree. The same name it reads
 	// under a home, which is why the two are named apart: one path, two roots,
@@ -377,10 +377,10 @@ var Targets = map[string]*Target{
 	"mistral": {
 		Name: "mistral",
 		Files: []File{
-			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.tree.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Local: true, Without: WithoutMistralHooks},
+			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.tree.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Local: true, Without: withoutMistralHooks},
 		},
 		AccountFiles: []File{
-			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Without: WithoutMistralHooks},
+			{Path: ".vibe/hooks.toml", Asset: "agent/mistral/hooks.toml.tmpl", Mode: 0o640, Merge: true, MergeTOML: true, NoRules: true, Without: withoutMistralHooks},
 		},
 		Detect:           []string{".vibe"},
 		DetectHome:       []string{".vibe"},
@@ -474,7 +474,7 @@ func antigravityMember(name string, detectHome []string, ownRules []File) *Targe
 	// The hook both halves read for every workspace, shared: written once, it
 	// holds for whichever half is running.
 	sharedHook := File{Path: antigravityAccountHooks, Asset: "agent/antigravity/hooks.json.tmpl",
-		Mode: 0o640, Merge: true, NoRules: true, Without: WithoutAntigravityHook}
+		Mode: 0o640, Merge: true, NoRules: true, Without: withoutAntigravityHook}
 	return &Target{
 		Name:         name,
 		Family:       antigravityFamily,

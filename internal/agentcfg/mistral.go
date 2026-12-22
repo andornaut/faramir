@@ -29,7 +29,7 @@ func (file File) MergeConfig(existing, rendered []byte, wrote []string) ([]byte,
 }
 
 func mergeMistralHooks(existing, rendered []byte) ([]byte, error) {
-	base, err := WithoutMistralHooks(existing)
+	base, err := withoutMistralHooks(existing)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func mergeMistralHooks(existing, rendered []byte) ([]byte, error) {
 }
 
 func checkedMistralMerge(result, base []byte) ([]byte, error) {
-	stripped, err := WithoutMistralHooks(result)
+	stripped, err := withoutMistralHooks(result)
 	if err != nil {
 		return nil, err
 	}
@@ -95,9 +95,9 @@ func inlineMistralHook(rendered []byte) []byte {
 		"},\n" + mistralInlineEnd + "\n")
 }
 
-// WithoutMistralHooks removes only a marked hook with a reserved name. A
+// withoutMistralHooks removes only a marked hook with a reserved name. A
 // colliding name outside the block requires the operator to resolve ownership.
-func WithoutMistralHooks(existing []byte) ([]byte, error) {
+func withoutMistralHooks(existing []byte) ([]byte, error) {
 	current, hooks, err := decodeMistralTOML(existing)
 	if err != nil {
 		return nil, err

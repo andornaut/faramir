@@ -22,11 +22,11 @@ import (
 // and the only thing refusing those agents' file tools.
 const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|pi/plugins/faramir\b)`
 
-// Action is one rule about what a command does, and the phrase that says so.
+// action is one rule about what a command does, and the phrase that says so.
 // A pattern is a regular expression, which is the one thing `faramir block ls`
 // prints that an operator cannot read, so what a rule refuses is written beside
 // it here rather than worked out by whoever renders the listing.
-type Action struct {
+type action struct {
 	Pattern string
 	// Refuses is the phrase a listing prints on its own line, so it is a noun
 	// phrase naming what the rule matches rather than a sentence: nothing
@@ -52,13 +52,13 @@ func ActionRules() []Rule {
 
 // actionGroups is the three groups as they are written, which is what carries
 // the descriptions. ActionRules drops them, holding the patterns alone.
-func actionGroups() [][]Action {
-	return [][]Action{fallbackOwnFiles, fallbackOperator, fallbackOwnUnits}
+func actionGroups() [][]action {
+	return [][]action{fallbackOwnFiles, fallbackOperator, fallbackOwnUnits}
 }
 
 // patternsOf is a group's patterns in the order it holds them, which is the
 // order both tiers compile.
-func patternsOf(actions []Action) []string {
+func patternsOf(actions []action) []string {
 	out := make([]string, 0, len(actions))
 	for _, action := range actions {
 		out = append(out, action.Pattern)
@@ -93,7 +93,7 @@ const NameEnd = `(?:[^\w.-]|$)`
 const ownBinary = `/usr/local/bin/faramir` + NameEnd
 
 // fallbackOwnFiles is faramir's own binary and the files an enrolment installs.
-var fallbackOwnFiles = []Action{
+var fallbackOwnFiles = []action{
 	// The binary, named as one path rather than as its directory, or installing
 	// any unrelated tool into /usr/local/bin would be refused.
 	{
@@ -132,7 +132,7 @@ var fallbackOwnFiles = []Action{
 
 // fallbackOperator is the commands that act on the install rather than through
 // it, which are the operator's by either route.
-var fallbackOperator = []Action{
+var fallbackOperator = []action{
 	// faramir under sudo, whichever subcommand. Nothing an agent may run needs
 	// root -- `run`, `redact`, `status` and `refs` all answer as the agent's own
 	// account -- so a sudo here is a daemon, a decision that is the operator's, or
@@ -162,7 +162,7 @@ var fallbackOperator = []Action{
 // fallbackOwnUnits is managing one of faramir's units. Blocked for what it
 // costs, not because it hides anything: the wrapper fails closed, so a stopped
 // broker withholds every command's output in every enrolled tree at once.
-var fallbackOwnUnits = []Action{
+var fallbackOwnUnits = []action{
 	{
 		Pattern: `\bsystemctl\b.*\b(stop|disable|mask|kill|edit)\b.*\bfaramir-`,
 		Refuses: "stopping, disabling, masking, killing or editing one of faramir's units",

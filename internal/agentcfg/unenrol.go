@@ -39,11 +39,11 @@ func WithoutProjectConfig(existing []byte) ([]byte, error) {
 	return encodeSettings(doc)
 }
 
-// WithoutAntigravityHook removes the account-wide hook the Antigravity family's
+// withoutAntigravityHook removes the account-wide hook the Antigravity family's
 // asset writes, which is the whole of the top-level antigravityHookKey entry,
 // and leaves every other key alone. A file left with nothing in it stays as
 // `{}`: it is the agent's file, not faramir's.
-func WithoutAntigravityHook(existing []byte) ([]byte, error) {
+func withoutAntigravityHook(existing []byte) ([]byte, error) {
 	doc, err := decodeSettings(existing)
 	if err != nil {
 		return nil, err
