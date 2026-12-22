@@ -89,7 +89,7 @@ func runChildWithStdin(t *testing.T, sock string, argv []string, cwd string,
 		}
 	})
 
-	result, err := client.Result(20 * time.Second)
+	result, err := client.Result(20*time.Second, nil)
 	// Drain to EOF first: the child's last write can still be in the terminal
 	// buffer when the result arrives. Every slave fd is closed by then, so the
 	// read ends in EIO.

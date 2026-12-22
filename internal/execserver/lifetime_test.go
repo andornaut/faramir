@@ -1,6 +1,7 @@
 package execserver
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -255,7 +256,48 @@ func TestAMissingSocketIsAClearError(t *testing.T) {
 
 func TestResultWithoutACommandInFlight(t *testing.T) {
 	client := NewClient(filepath.Join(t.TempDir(), "absent.sock"))
-	if _, err := client.Result(time.Second); err == nil {
+	if _, err := client.Result(time.Second, nil); err == nil {
 		t.Fatal("Result succeeded with nothing in flight")
+	}
+}
+
+// A cancelled wait returns at once, says so, and hangs up, which is what makes
+// the executor kill the run.
+func TestACancelledResultHangsUpOnTheRun(t *testing.T) {
+	_, sock, dir := newExecutor(t)
+	master, slave, err := ptyutil.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = master.Close() }()
+	client := NewClient(sock)
+	startErr := client.Start([]string{"/bin/sleep", "20"}, dir,
+		map[string]string{"PATH": "/usr/bin:/bin"}, nil, "", 30, 1, slave.Fd())
+	_ = slave.Close()
+	if startErr != nil {
+		t.Fatal(startErr)
+	}
+	cancel := make(chan struct{})
+	time.AfterFunc(200*time.Millisecond, func() { close(cancel) })
+
+	started := time.Now()
+	_, err = client.Result(15*time.Second, cancel)
+	if !errors.Is(err, ErrCancelled) {
+		t.Fatalf("err = %v, want ErrCancelled", err)
+	}
+	if took := time.Since(started); took > 5*time.Second {
+		t.Errorf("the cancelled wait took %v", took)
+	}
+	// The slave is the child's alone now, so the master reaches EOF only when
+	// the executor has killed it.
+	_ = master.SetReadDeadline(time.Now().Add(10 * time.Second))
+	buf := make([]byte, 64)
+	for {
+		if _, err := master.Read(buf); err != nil {
+			if os.IsTimeout(err) {
+				t.Error("the child outlived the cancelled wait")
+			}
+			break
+		}
 	}
 }

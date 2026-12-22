@@ -192,7 +192,14 @@ func Run(execCfg config.CommandConfig, executorCfg config.ExecutorConfig,
 		// would cut that off and lose a status the executor was about to send. The
 		// executor still enforces the timeout, so this only bounds how long a
 		// vanished executor is waited for.
-		result, err := client.Result(max(time.Until(deadline), time.Second))
+		//
+		// The caller can still leave during this wait, the PTY having closed
+		// before the command ended, so it is watched here as the loop watched it.
+		result, err := client.Result(max(time.Until(deadline), time.Second), req.Abandoned)
+		if errors.Is(err, execserver.ErrCancelled) {
+			abandoned, exitCode = true, 128+9
+			break
+		}
 		if err != nil {
 			if _, ok := errors.AsType[*execserver.StartError](err); ok {
 				// The executor reported the command could not be started or run.

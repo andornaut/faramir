@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -135,23 +136,61 @@ func (c *Client) Start(argv []string, cwd string, env map[string]string,
 // Abort hangs up. The executor tears down the run's cgroup.
 func (c *Client) Abort() { c.Close() }
 
-func (c *Client) Result(timeout time.Duration) (*ChildResult, error) {
+// ErrCancelled is a Result given up because cancel closed before the executor
+// answered. The connection is closed, which is what ends the run.
+var ErrCancelled = errors.New("executor: the wait for the result was cancelled")
+
+// Result waits for the exit status, for at most timeout and no longer than
+// cancel stays open. A nil cancel never ends the wait.
+func (c *Client) Result(timeout time.Duration, cancel <-chan struct{}) (*ChildResult, error) {
 	if c.conn == nil {
 		return nil, errors.New("executor: no command in flight")
 	}
 	defer c.Close()
 	_ = c.conn.SetReadDeadline(time.Now().Add(timeout))
 
+	line, err := c.readReply(cancel)
+	if err != nil {
+		return nil, err
+	}
+	return parseResult(line)
+}
+
+// readReply reads the reply line. A closed cancel fails the read through its
+// deadline, a blocked read having no other way to be told.
+func (c *Client) readReply(cancel <-chan struct{}) ([]byte, error) {
+	conn := c.conn
+	done := make(chan struct{})
+	var watcher sync.WaitGroup
+	if cancel != nil {
+		watcher.Go(func() {
+			select {
+			case <-cancel:
+				_ = conn.SetReadDeadline(time.Unix(1, 0))
+			case <-done:
+			}
+		})
+	}
 	// Bounded like a request: an executor reply is one small JSON line, so a
 	// reply past the request cap is a fault, not a payload to allocate for.
-	buf, err := sockutil.ReadLine(c.conn, maxRequestBytes)
+	buf, err := sockutil.ReadLine(conn, maxRequestBytes)
+	close(done)
+	watcher.Wait()
 	if err != nil {
+		select {
+		case <-cancel:
+			return nil, ErrCancelled
+		default:
+		}
 		return nil, fmt.Errorf("executor: %w", err)
 	}
 	if len(buf) == 0 {
 		return nil, errors.New("executor closed the connection without responding")
 	}
+	return buf, nil
+}
 
+func parseResult(buf []byte) (*ChildResult, error) {
 	var response struct {
 		ExitCode *int `json:"exit_code"`
 		TimedOut bool `json:"timed_out"`

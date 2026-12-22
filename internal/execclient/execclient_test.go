@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/execserver"
@@ -226,5 +227,40 @@ func TestOutputPrintedBeforeATimeoutIsStillRedacted(t *testing.T) {
 	}
 	if strings.Contains(audited.String(), secret) {
 		t.Errorf("PLAINTEXT REACHED THE AUDIT SINK on the timeout path: %q", audited.String())
+	}
+}
+
+// A caller can leave after the child has closed the terminal, when nothing is
+// read from the PTY any more and only the exit status is awaited. The run is
+// killed then as it is while output is still arriving: left alone it holds a
+// concurrency slot until its timeout with nobody waiting on it.
+func TestACallerLeavingAfterTheTerminalClosedStillKillsTheRun(t *testing.T) {
+	h := newHarness(t, 1<<20)
+	survived := filepath.Join(h.dir, "survived")
+	gone := make(chan struct{})
+	time.AfterFunc(500*time.Millisecond, func() { close(gone) })
+
+	r := redact.New(nil, redact.EligibilityPolicy{MinLength: config.DefaultMinLength})
+	started := time.Now()
+	result, err := Run(h.execCfg, h.executorCfg, r, nil, Request{
+		Argv:       []string{"/bin/sh", "-c", `exec 1>&- 2>&-; sleep 3; : > "$0"`, survived},
+		Cwd:        h.dir,
+		Env:        map[string]string{"PATH": "/usr/bin:/bin"},
+		TimeoutSec: 20,
+		Abandoned:  gone,
+	})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if took := time.Since(started); took > 2500*time.Millisecond {
+		t.Errorf("the run took %v to return: it waited for the command, not the caller", took)
+	}
+	if !result.Abandoned || result.TimedOut || result.StatusUnknown || result.ExitCode != 128+9 {
+		t.Errorf("result = %+v, want an abandoned run with a kill status", result)
+	}
+	// Past when the command would have finished on its own.
+	time.Sleep(3500 * time.Millisecond)
+	if _, err := os.Stat(survived); err == nil {
+		t.Error("the command ran to completion after its caller had gone")
 	}
 }
