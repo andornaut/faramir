@@ -72,7 +72,7 @@ func failed(stderr []byte, err error, oneLine bool) error {
 	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
 		return &failure{msg: fmt.Sprintf("sops did not run: %v", err), err: err}
 	}
-	lines := Cause(stderr)
+	lines := cause(stderr)
 	switch {
 	case len(lines) == 0:
 		return &failure{msg: fmt.Sprintf("sops failed (%v) and printed no reason", err), err: err}
@@ -82,12 +82,12 @@ func failed(stderr []byte, err error, oneLine bool) error {
 	return &failure{msg: "sops refused it:\n  " + strings.Join(lines, "\n  "), err: err}
 }
 
-// Cause is the lines of sops's stderr that say what went wrong, with their
+// cause is the lines of sops's stderr that say what went wrong, with their
 // relative indentation kept and the common part removed. Dropped: blank lines,
 // a first line that only introduces the lines under it ("Error unmarshalling
 // file: yaml: unmarshal errors:"), and the closing paragraph of a failed
 // decrypt. Each line is escaped for a terminal, and the set is bounded.
-func Cause(stderr []byte) []string {
+func cause(stderr []byte) []string {
 	var lines []string
 	for line := range strings.SplitSeq(string(stderr), "\n") {
 		line = strings.TrimRight(line, " \t\r")

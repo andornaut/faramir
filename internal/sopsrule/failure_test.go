@@ -70,13 +70,13 @@ func TestFailedWithNoStderrNamesTheStatus(t *testing.T) {
 // What sops prints reaches a terminal, so a control byte in it is escaped, and
 // a run that prints without end is bounded both in bytes and in lines.
 func TestCauseIsEscapedAndBounded(t *testing.T) {
-	lines := Cause([]byte("bad \x1b[2J name\n"))
+	lines := cause([]byte("bad \x1b[2J name\n"))
 	if len(lines) != 1 || strings.Contains(lines[0], "\x1b") {
-		t.Errorf("Cause = %q, want the escape made visible", lines)
+		t.Errorf("cause = %q, want the escape made visible", lines)
 	}
-	lines = Cause([]byte(strings.Repeat("noise\n", 100)))
+	lines = cause([]byte(strings.Repeat("noise\n", 100)))
 	if len(lines) != causeLines+1 || !strings.Contains(lines[causeLines], "more lines") {
-		t.Errorf("Cause kept %d lines, want %d and a count of the rest", len(lines), causeLines+1)
+		t.Errorf("cause kept %d lines, want %d and a count of the rest", len(lines), causeLines+1)
 	}
 
 	var s Stderr

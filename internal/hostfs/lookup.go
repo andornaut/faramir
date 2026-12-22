@@ -127,8 +127,8 @@ func NoSuchUser(name string, err error) error {
 	return fmt.Errorf("user %q: %w", name, err)
 }
 
-// NoSuchGroup is NoSuchUser for a group.
-func NoSuchGroup(name string, err error) error {
+// noSuchGroup is NoSuchUser for a group.
+func noSuchGroup(name string, err error) error {
 	if errors.As(err, new(user.UnknownGroupError)) {
 		return fmt.Errorf("no such group %q", name)
 	}
@@ -167,7 +167,7 @@ func PrimaryGroup(account string) (int, string, error) {
 func LookupGroup(name string) (int, error) {
 	entry, err := user.LookupGroup(name)
 	if err != nil {
-		return 0, NoSuchGroup(name, err)
+		return 0, noSuchGroup(name, err)
 	}
 	return strconv.Atoi(entry.Gid)
 }
