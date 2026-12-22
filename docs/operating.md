@@ -49,7 +49,7 @@ Order | Source
 2 | The file the running broker reports over `$FARAMIR_SOCKET` (default `/run/faramir/broker.sock`).
 3 | The broker unit's `[Service]` section and sorted drop-ins, using `Environment=FARAMIR_CONFIG=…`.
 
-Listings, edits and rule generation use the exact filename. For example, selecting `/srv/faramir/production.toml` leaves a sibling `config.toml` alone. The enrollment record and managed store stay in the selected file's directory. If discovery finds no install, the command normally fails. If the selected file is missing, `doctor` fails its `config` check and `link ls` and `block ls` report the missing file.
+Listings, edits and rule generation use the exact filename. For example, selecting `/srv/faramir/production.toml` leaves a sibling `config.toml` alone. The enrolment record and managed store stay in the selected file's directory. If discovery finds no install, the command normally fails. If the selected file is missing, `doctor` fails its `config` check and `link ls` and `block ls` report the missing file.
 
 The override selects the file. A command can still contact the broker. For example, `doctor` records socket states before asking the broker for its version because that request can activate a stopped service.
 

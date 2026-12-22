@@ -243,7 +243,7 @@ source, dependency or build subtree the command needs. Name a required hidden
 subtree directly. Ancestors must already permit traversal. Group access alone
 may not permit writes through the [executor's service sandbox](docs/layout.md#sharing-a-working-tree).
 `--dry-run` previews without writing. `--json` reports changes. No agent
-configuration or enrollment record is written.
+configuration or enrolment record is written.
 
 Per-tool recipes, the `faramir link` types and selectors, SSH keys, and a worked Ansible example: [docs/integrations.md](docs/integrations.md).
 
