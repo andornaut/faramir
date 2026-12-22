@@ -15,7 +15,7 @@ case "$action" in
   e2e)
     for name in faramir-e2e faramir-e2e-rs managed-host managed-host-rs; do
       [ -z "$(docker ps -a --filter "name=^/$name$" --format '{{.Names}}')" ] || {
-        echo 'tests: existing E2E stacks are not owned by this check; refusing to replace them' >&2; exit 1
+        echo 'tests: existing E2E stacks are not owned by this check; refusing to replace them. Remove them with tests/e2e/e2e.sh down' >&2; exit 1
       }
     done
     # A failed run keeps its stacks for inspection; a pass removes them so the

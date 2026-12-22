@@ -339,7 +339,7 @@ cmd_both() {
   for pid in "${pids[@]}"; do wait "$pid" || status=1; done
   for arrangement in sudo sudo-rs; do
     printf '\n######## %s (%s-%s-run.log)\n' "$arrangement" "$logs" "$arrangement"
-    grep -E "^(==|####|e2e:)" "$logs-$arrangement-run.log" 2>/dev/null ||
+    grep -E "^(==|####|e2e:|  FAIL )" "$logs-$arrangement-run.log" 2>/dev/null ||
       { echo "  no run log; the stack did not come up"
         grep -E '^(Err:|W:|E:)' "$logs-$arrangement-up.log" 2>/dev/null || true
         tail -5 "$logs-$arrangement-up.log" 2>/dev/null; }

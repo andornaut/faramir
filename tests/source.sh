@@ -29,6 +29,10 @@ files() {
       printf 'source: path resolves to an excluded location: %s\n' "$path" >&2
       return 1
     fi
+    if [ ! -e "$root/$path" ] && [ ! -L "$root/$path" ]; then
+      printf 'source: tracked file is missing: %s. Stage its removal or restore it\n' "$path" >&2
+      return 1
+    fi
     if [ ! -f "$root/$path" ] && [ ! -L "$root/$path" ]; then
       printf 'source: not a regular file or symlink: %s\n' "$path" >&2
       return 1
