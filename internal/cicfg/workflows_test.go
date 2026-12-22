@@ -145,6 +145,19 @@ func TestChecksAndTagPublishingUseIsolatedNativeCommands(t *testing.T) {
 	if !foundBuild {
 		t.Error("platform build does not use the isolated artifact builder")
 	}
+	// The README extracts the member by its bare name, as from a tagged archive.
+	archive := ""
+	for _, command := range validation.Jobs["build-platform"].Steps {
+		if strings.Contains(command.Run, "tar -czf") {
+			archive = strings.NewReplacer("${{ matrix.goos }}", "linux", "${{ matrix.asset_arch }}", "x86_64").
+				Replace(command.Run)
+		}
+	}
+	extract := "cd \"$WORK\" && mkdir bin out && touch README.md LICENSE bin/faramir\n" + archive +
+		"\ntar -xzf faramir_linux_x86_64.tar.gz -C out faramir && test -f out/faramir"
+	if err := runScript([]string{"WORK=" + t.TempDir()}, extract); err != nil {
+		t.Errorf("dev archive does not extract as the README instructs: %v", err)
+	}
 	release := readWorkflow(t, "release.yml")
 	found := false
 	foundCheckout := false

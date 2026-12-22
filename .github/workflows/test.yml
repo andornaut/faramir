@@ -268,7 +268,7 @@ jobs:
       - name: Archive
         run: |
           cp README.md LICENSE bin/
-          tar -czf faramir_${{ matrix.goos }}_${{ matrix.asset_arch }}.tar.gz -C bin .
+          tar -czf faramir_${{ matrix.goos }}_${{ matrix.asset_arch }}.tar.gz -C bin faramir README.md LICENSE
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7.0.2
