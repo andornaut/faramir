@@ -120,8 +120,7 @@ func shlexQuote(value string) string {
 
 // jsonEscape returns the JSON string encoding of value without the quotes.
 func jsonEscape(value string) string {
-	// SetEscapeHTML(false) keeps <, > and & literal, which is what ordinary tools
-	// print.
+	// <, > and & stay literal here. htmlSafeJSON is the spelling that escapes them.
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
@@ -134,6 +133,9 @@ func jsonEscape(value string) string {
 	}
 	return s
 }
+
+// htmlSafeJSON is the escaping Go's encoding/json applies by default.
+var htmlSafeJSON = strings.NewReplacer("&", `\u0026`, "<", `\u003c`, ">", `\u003e`)
 
 // jsonEscapeASCII is jsonEscape with every non-ASCII rune escaped to \uXXXX.
 //
@@ -194,6 +196,10 @@ func variants(value string) map[string]bool {
 	ja := jsonEscapeASCII(value)
 	out[ja] = true
 	out[strings.ReplaceAll(ja, "/", `\/`)] = true
+	// Go's json.Marshal escapes <, > and & unless told otherwise. Identical to
+	// the pair above for a value holding none of them.
+	out[htmlSafeJSON.Replace(js)] = true
+	out[htmlSafeJSON.Replace(ja)] = true
 	out[shlexQuote(value)] = true
 	// Body of a shell single-quoted string.
 	out[strings.ReplaceAll(value, "'", `'\''`)] = true

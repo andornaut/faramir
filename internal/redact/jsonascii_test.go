@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -60,5 +61,23 @@ func TestAnAstralRuneBecomesASurrogatePair(t *testing.T) {
 	want := "a" + "\\ud83d\\udd11" + "b"
 	if got != want {
 		t.Errorf("jsonEscapeASCII = %q, want %q", got, want)
+	}
+}
+
+// Go's json.Marshal escapes <, > and & by default, so a value holding one
+// reaches output in a spelling no other encoder writes.
+func TestAValueIsRedactedAsGoEscapesItForHTML(t *testing.T) {
+	const value, ref = "CANARY-a&b<c>d-71f0", "test/html"
+	printed, err := json.Marshal(map[string]string{"password": value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := New([]Secret{{Ref: ref, Value: value}}, EligibilityPolicy{MinLength: 8})
+	if out := r.RedactText(string(printed)); !strings.Contains(out, TokenFor(ref)) || strings.Contains(out, "CANARY") {
+		t.Errorf("the escaped spelling was not redacted: %q", out)
+	}
+	const plain = "CANARY-plain-4d9e7b10"
+	if got := htmlSafeJSON.Replace(jsonEscape(plain)); got != jsonEscape(plain) {
+		t.Errorf("a value with nothing to escape gained the rendering %q", got)
 	}
 }
