@@ -46,6 +46,7 @@ var renderFuncs = template.FuncMap{
 	// naming a declared path is what refuses it, and Naming says why.
 	"writeCommands": func() string { return denyrules.WriteCommands },
 	"argSpan":       func() string { return denyrules.ArgSpan },
+	"pathEnd":       func() string { return denyrules.PathEnd },
 	"installDirs":   Dirs,
 	// The installed binary, for an account file that has to name it. A tree's
 	// files get it from PluginData; an account file renders against the layout

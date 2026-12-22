@@ -85,16 +85,20 @@ func DescribeAction(pattern string) string {
 	return ""
 }
 
+// ownBinary ends where a path ends, so a sibling whose name only starts the
+// same way is another program.
+const ownBinary = `/usr/local/bin/faramir` + PathEnd
+
 // fallbackOwnFiles is faramir's own binary and the files an enrolment installs.
 var fallbackOwnFiles = []Action{
 	// The binary, named as one path rather than as its directory, or installing
 	// any unrelated tool into /usr/local/bin would be refused.
 	{
-		Pattern: WriteCommands + ArgSpan + `/usr/local/bin/faramir\b`,
+		Pattern: WriteCommands + ArgSpan + ownBinary,
 		Refuses: "a file-changing command naming faramir's own binary",
 	},
 	{
-		Pattern: `>\s*\S*/usr/local/bin/faramir\b`,
+		Pattern: `>\s*\S*` + ownBinary,
 		Refuses: "a redirect into faramir's own binary",
 	},
 	// The plugin, extension and hook file `faramir init` installs, which are

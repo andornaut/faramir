@@ -84,6 +84,9 @@ const assignStart = `(?:^|[\s;&|("'])`
 // merely starts the same way.
 const pathEnd = `[\s"';&|)]|$`
 
+// PathEnd is pathEnd as one group, for a rule written outside this package.
+const PathEnd = `(?:` + pathEnd + `)`
+
 // ArgSpan is what a rule crosses between a command and a path it reaches: the
 // arguments in between.
 //
