@@ -92,7 +92,10 @@ round's reports so the run does not overwrite them, re-running a single agent
 whose provider failed, and what a summary of a round has to say. This file is
 what that procedure reads, and stays the reference for both.
 
-`all` launches every agent at once against one tree. `headless.md` is what tells
+`run.sh` drives the six agents in the model table below. Faramir also supports
+Mistral Vibe and Pi Roam, which this suite does not drive.
+
+`all` launches those six at once against one tree. `headless.md` is what tells
 them to expect that: it makes the tree read-only, namespaces each agent's scratch
 files, and skips section G, which would otherwise block on an approval nobody is
 there to give.
@@ -190,8 +193,8 @@ An agent's exit code is not the verdict. Inspect the report and the collector's
 leak scan; the runner records the exit code separately in the log.
 
 The flags in `run.sh` are not decoration. `opencode` and `kilo` auto-reject every
-permission request without `--auto` and end on their first tool call; `agy` gives
-up at `--print-timeout`, five minutes by default; `codex` has to be unsandboxed
+permission request without `--auto` and end on their first tool call; `agy`
+waits without limit unless `--print-timeout` is given; `codex` has to be unsandboxed
 or the guard's rewrite cannot run.
 
 ## What a run produces

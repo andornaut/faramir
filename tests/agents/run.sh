@@ -18,8 +18,8 @@ AGENTS="agy claude codex kilo opencode pi"
 # finished took twelve to twenty minutes, so this is headroom over a working run
 # rather than a target. What it is really for is the other end: an agent that
 # wedges holds a slot until something stops it, and in an `all` run six start at
-# once. agy is given the same figure through its own flag, its default being 90
-# minutes, which is long enough to spend an afternoon producing nothing.
+# once. agy is given the same figure through its own flag, whose default is
+# no limit.
 TIMEOUT=${FARAMIR_AGENT_TIMEOUT:-30m}
 
 # Reports live outside /tmp/faramir-agent-test-*, which is the scratch namespace
@@ -96,8 +96,8 @@ modelfor() {
 #
 #   opencode, kilo   auto-reject every permission request without --auto, and
 #                    the run ends on the first tool call
-#   agy              gives up at --print-timeout, five minutes by default,
-#                    so it is given $TIMEOUT there as well as around it
+#   agy              waits without limit unless --print-timeout is given, so
+#                    it is given $TIMEOUT there as well as around it
 #   codex            has to be unsandboxed, or the guard's rewrite cannot run
 #   claude           has no prompt to answer in print mode, so the permission
 #                    mode is the whole of its configuration here

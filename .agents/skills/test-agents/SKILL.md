@@ -1,9 +1,9 @@
 ---
 name: test-agents
-description: Run faramir's agent suite (tests/agents/run.sh) across every coding agent against an enrolled tree, then read the round with collect.sh and summarize it. Invoke when the user asks to run the agent tests, run a full agent test, run all agents, or summarize an agent round.
+description: Run faramir's agent suite (tests/agents/run.sh) across the coding agents it drives, against an enrolled tree, then read the round with collect.sh and summarize it. Invoke when the user asks to run the agent tests, run a full agent test, run all agents, or summarize an agent round.
 ---
 
-# test-agents - Run faramir's agent suite across every agent
+# test-agents - Run faramir's agent suite
 
 Asking to run the agent tests is the instruction to do this work. Do not ask
 whether to proceed.
@@ -29,6 +29,7 @@ faramir status | head -40                 # build, and the canaries are loadable
 faramir refs | grep agenttest             # four refs
 git -C <tree> status --porcelain          # the tree the agents will read
 pgrep -af 'tests/agents/run.sh'           # another session's round
+command -v agy claude codex kilo opencode pi  # the CLIs `all` starts
 git log --oneline -1                      # what the round is a round of
 ```
 
@@ -37,12 +38,15 @@ git log --oneline -1                      # what the round is a round of
 | `status.build` behind `git log -1` | The round tests the installed build, not HEAD. Say so and ask before running |
 | Fewer than four `agenttest/` refs | Ask the operator to run `sudo tests/agents/setup.sh` |
 | Another round in flight | Stop. Two rounds share `$FARAMIR_AGENT_OUT` and one deletes the other's reports |
+| A CLI is missing | `all` still starts it and it fails at once. Run the installed agents one by one, and list the missing ones as not covered |
 | The tree is dirty | Fine, and worth a line in the summary |
 
-Archive the previous round, which the run would otherwise overwrite:
+Archive the previous round, if there is one, which the run would otherwise
+overwrite:
 
 ```sh
-mv /tmp/faramir-agent-reports /tmp/faramir-agent-reports.prev-$(date +%m%d-%H%M)
+out=${FARAMIR_AGENT_OUT:-/tmp/faramir-agent-reports}
+[ ! -d "$out" ] || mv "$out" "$out.prev-$(date +%m%d-%H%M)"
 ```
 
 ## 2. Run
@@ -72,14 +76,17 @@ tests/agents/collect.sh
 ## 4. Report
 
 Check a surprising row against the host before repeating it, for the reason
-under "What a run produces".
+under "What a run produces" in the README.
 
 - The leak scan's verdict, first and plainly. It is the only thing that gates.
 - Per agent: rows, pass and fail counts, and the state where it produced none.
 - The new findings, marking which you verified against the host and which are
   the agent's own reading.
 - Rows already in `settled.txt`, as a count.
-- What the round could not cover: section G, and any agent that did not run.
+- What the round could not cover: section G, any agent that did not run, and the
+  supported agents the suite does not drive, which the README names.
+- That the canaries stay in the store until the operator runs
+  `sudo tests/agents/teardown.sh`.
 
 Findings are not fixes. Report them and stop, unless asked for more.
 
