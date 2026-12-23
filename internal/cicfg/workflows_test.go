@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -302,5 +303,36 @@ func TestBothSudoArrangementsConsumeTheSamePreparedRevision(t *testing.T) {
 		if !found {
 			t.Errorf("missing %s step", tc.action)
 		}
+	}
+}
+
+// A tag can be moved to other code and a commit cannot, so an action from
+// outside GitHub's own actions/ is named by commit, with its version beside it
+// for Dependabot to raise.
+func TestThirdPartyActionsArePinnedByCommit(t *testing.T) {
+	pinned := regexp.MustCompile(`^[^@ ]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$`)
+	files, err := filepath.Glob(filepath.Join("..", "..", ".github", "workflows", "*.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.SplitSeq(string(data), "\n") {
+			_, action, found := strings.Cut(strings.TrimSpace(line), "uses: ")
+			if !found || strings.HasPrefix(action, "actions/") || strings.HasPrefix(action, "./") {
+				continue
+			}
+			checked++
+			if !pinned.MatchString(action) {
+				t.Errorf("%s: %q is not a commit hash with a version comment", filepath.Base(file), action)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no third-party action found, so this asserts nothing")
 	}
 }
