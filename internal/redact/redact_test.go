@@ -349,10 +349,8 @@ func TestEveryValueIsOneAutomaton(t *testing.T) {
 	}
 }
 
-// Holding a value is not free: the automaton costs about 15 KB of memory per
-// byte of secret, so the cap is what keeps one value from taking the broker to
-// gigabytes, where the host kills it and nothing is redacted at all until it
-// comes back.
+// A value past the size limit is a file rather than a value, and is refused
+// with the limit and the alternative named.
 func TestAValueTooLargeToHoldIsRefused(t *testing.T) {
 	policy := defaultPolicy()
 	for _, tc := range []struct {

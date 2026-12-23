@@ -122,7 +122,16 @@ This bound applies to `wrap.sh --stream`, the path a backgrounded command takes,
 
 The floor is a length, not an entropy. An ordinary word clears it and still redacts unrelated output: a ref holding `production` turns that word into a token wherever it appears, and a working command reads as broken. Such a value is also guessable by position, since the agent chooses the text a substitution lands in. That is [the oracle](design.md#what-this-gives-up) arriving through the redactor rather than around it. Usernames, hostnames and path components are rarely the secret: keep them out of the managed set.
 
-There is a ceiling too, set by cost rather than by a setting. Every value enters an automaton whose states carry a dense transition table, so the set costs roughly 15 KB of the broker's memory per byte of secret. A value at or over **16 KiB** is refused at load: 16 KiB of secret already costs about 240 MB, a value at the kernel's cap would take the broker past 1.9 GB on its own, and while a killed broker restarts nothing is redacted. The kernel's own limit is higher (Linux caps one environment variable at 128 KiB), so every value the broker holds is one it can inject.
+There are two ceilings, neither a setting. A value at or over **16 KiB** is refused at load. The kernel's own limit is higher (Linux caps one environment variable at 128 KiB), so every value the broker holds is one it can inject.
+
+The second counts what a value registers, because that is what it costs. Every rendering of every value enters one automaton, at about 21 bytes of the broker's memory per byte registered:
+
+Value | Registers per byte of value | Memory per byte of value
+--- | --- | ---
+a single-line token | about 10 bytes | about 0.2 KB
+a multi-line key or PEM, which registers each line and a copy per line separator | about 140 bytes | about 3 KB
+
+A value registering more than **16 MiB** is refused at load. No value under 16 KiB is known to reach that: the shapes that register most stay under 3 MiB. A 16 KiB PEM costs about 30 MB.
 
 16 KiB is above every credential this is for: an SSH private key, a TLS chain, a kubeconfig with its embedded CAs, any API token. A credential larger than that is a file rather than a value, and [`faramir block add --path`](operating.md#operator-commands) is the mechanism for it: refused to the agent's file tools, still readable by a brokered command. `faramir link` does not bypass the cap; a linked value enters the same automaton.
 

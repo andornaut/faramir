@@ -4,7 +4,6 @@ go 1.27
 
 require (
 	filippo.io/age v1.4.0
-	github.com/BobuSumisu/aho-corasick v1.0.3
 	github.com/BurntSushi/toml v1.6.0
 	github.com/spf13/cobra v1.10.2
 	go.yaml.in/yaml/v3 v3.0.6

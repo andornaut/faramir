@@ -178,9 +178,9 @@ func reportMemoryBounds(report *Report, perProcess int64, havePer bool,
 
 // diagnoseBrokerMemory reports what the broker is holding against what it is
 // allowed to hold. The broker's memory is the size of the value set rather than
-// a property of the code -- the automaton it scans with costs roughly 15 KB per
-// byte of secret -- so this grows as the store does, and it is met by an
-// operator who added secrets rather than by a bug.
+// a property of the code -- the automaton it scans with costs about 21 bytes
+// per byte a secret registers -- so this grows as the store does, and it is met
+// by an operator who added secrets rather than by a bug.
 //
 // Read from systemd for the same reason the executor's is: the percentage
 // resolves against the cgroup's own limit, which inside a container is the

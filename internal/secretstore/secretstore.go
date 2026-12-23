@@ -171,7 +171,11 @@ func (s *Store) Reload() {
 	s.unresolvedPatterns = unresolved
 	s.shadowedRefs = loaded.ShadowedRefs
 	// Under the same lock as the values it is built from, so a reader never sees
-	// a matcher describing a set that is no longer there.
+	// a matcher describing a set that is no longer there. The old set is let go
+	// first, so the collector may take it while the new one is built: a reload
+	// otherwise holds two, and only a run still scanning with the old one
+	// should.
+	s.compiled = nil
 	s.compiled = redact.NewValues(pairsOf(redactable), s.Policy)
 	s.degradedLinks = degradedLinks
 	s.linkDetail = linkDetail

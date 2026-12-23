@@ -45,13 +45,19 @@ func (v *Values) Redactor() *Redactor {
 func NewValues(secrets []Secret, policy EligibilityPolicy) *Values {
 	r := &Values{Policy: policy, tokenOf: map[string]string{}}
 	seen := map[string]bool{}
+	needlesOf := map[string][]string{}
 	var kept []Secret
 	for _, s := range secrets {
-		if seen[s.Value] || policy.Check(s.Value).Refused() {
+		if seen[s.Value] {
+			continue
+		}
+		needles, why := policy.eligible(s.Value)
+		if why.Refused() {
 			continue
 		}
 		seen[s.Value] = true
 		kept = append(kept, s)
+		needlesOf[s.Value] = needles
 	}
 	// Longest value first, so where two values render the same string the one
 	// that contains the other owns it.
@@ -63,7 +69,7 @@ func NewValues(secrets []Secret, policy EligibilityPolicy) *Values {
 	longest := 0
 	for _, s := range kept {
 		token := TokenFor(s.Ref)
-		for _, text := range renderings(s.Value, policy) {
+		for _, text := range needlesOf[s.Value] {
 			if _, taken := r.tokenOf[text]; taken {
 				continue
 			}
@@ -98,7 +104,7 @@ func NewValues(secrets []Secret, policy EligibilityPolicy) *Values {
 // eat the output.
 func renderings(value string, policy EligibilityPolicy) []string {
 	set := variants(value)
-	if stripped := stripANSI(value); stripped != value && !policy.Check(stripped).Refused() {
+	if stripped := stripANSI(value); stripped != value && !policy.shape(stripped).Refused() {
 		for v := range variants(stripped) {
 			set[v] = true
 		}
@@ -148,7 +154,7 @@ func acrossLines(value string, policy EligibilityPolicy) map[string]bool {
 	}
 	norm := strings.ReplaceAll(value, "\r\n", "\n")
 	for line := range strings.SplitSeq(norm, "\n") {
-		if line == "" || policy.Check(line).Refused() {
+		if line == "" || policy.shape(line).Refused() {
 			continue
 		}
 		for v := range variants(line) {
@@ -157,7 +163,7 @@ func acrossLines(value string, policy EligibilityPolicy) map[string]bool {
 	}
 	for _, sep := range lineSeparators {
 		joined := strings.ReplaceAll(norm, "\n", sep)
-		if joined == value || policy.Check(joined).Refused() {
+		if joined == value || policy.shape(joined).Refused() {
 			continue
 		}
 		for v := range variants(joined) {

@@ -209,12 +209,9 @@ head_ "6b. values the broker will not hold"
 cp -a "$BACKUP/sops" /etc/faramir/.sops.yaml
 reload_daemons || bad "the daemons did not come back on the install's own rule"
 
-# A value larger than the broker will hold. The value set costs about 15 KB of
-# memory per byte of secret, so one this size takes the broker to gigabytes and
-# then to the OOM killer, at which point nothing is redacted at all. 200 KB is
-# also past the kernel's cap on one environment variable, so it could never
-# have been injected either; the case below is the one that is legal to inject
-# and still too expensive to hold.
+# A value larger than the broker will hold. 200 KB is also past the kernel's
+# cap on one environment variable, so it could never have been injected either;
+# the case below is the one that is legal to inject and still past the limit.
 python3 -c "open('/tmp/huge.yml','w').write('toobig: %s\n' % ('x' * 200000))"
 faramir vault add --from /tmp/huge.yml e2e-toobig >/dev/null 2>&1
 rm -f /tmp/huge.yml
@@ -242,7 +239,7 @@ faramir vault add --from /tmp/mid.yml e2e-midsize >/dev/null 2>&1
 rm -f /tmp/mid.yml
 reload_daemons || bad "the daemons did not come back after a 20 KB value"
 runuser -u op -- faramir refs 2>/dev/null | grep -q 'faramir://midsize' \
-  && bad "a 20 KB value is served, and the broker pays 15 KB per byte for it" \
+  && bad "a 20 KB value is served, past the 16 KiB the broker holds" \
   || ok "a value the broker will not hold is refused at load, under the kernel's cap"
 # The reason has to name the limit and what to do instead, or an operator reads a
 # number with nothing to act on.

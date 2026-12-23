@@ -167,8 +167,8 @@ func TestDoctorRefusesAnAccountThatIsNotThere(t *testing.T) {
 }
 
 // The broker's memory is the size of the value set rather than a property of
-// the code: the automaton costs roughly 15 KB per byte of secret, so it grows
-// as the store does and is met by an operator who added secrets. The report has
+// the code: the automaton costs about 21 bytes per byte a secret registers, so
+// it grows as the store does and is met by an operator who added secrets. The report has
 // to say so before the bound is met, since past it the broker is killed and
 // nothing is redacted while it is down.
 func TestBrokerMemoryIsReportedAgainstItsBound(t *testing.T) {
