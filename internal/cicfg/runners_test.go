@@ -200,3 +200,57 @@ func TestTheGoImageTagComesFromGoModAlone(t *testing.T) {
 		}
 	}
 }
+
+// Formatted files replace tracked files in place, and nothing else.
+func TestFormattedFilesAreWrittenInPlaceOverTrackedFilesOnly(t *testing.T) {
+	const apply = `apply_formatted "$root" "$root.out"`
+	root := sourceRepo(t)
+	target := filepath.Join(root, "tracked.txt")
+	if err := os.Chmod(target, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, body string) {
+		t.Helper()
+		path := filepath.Join(root+".out", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(root + ".out") })
+	write("tracked.txt", "formatted\n")
+	write("tests/untracked.txt", "new\n")
+	if status, stderr := inRunner(t, root, apply); status == 0 ||
+		!strings.Contains(stderr, "not tracked: tests/untracked.txt") {
+		t.Fatalf("an untracked path: status %d, stderr %q", status, stderr)
+	}
+	if body, _ := os.ReadFile(target); string(body) != "one\n" {
+		t.Fatalf("a refused run wrote %q", body)
+	}
+	if err := os.Remove(filepath.Join(root+".out", "tests", "untracked.txt")); err != nil {
+		t.Fatal(err)
+	}
+	status, stdout, stderr := runnerOutput(t, root, apply)
+	if status != 0 || stdout != "formatted tracked.txt\n" {
+		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+	}
+	after, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := os.ReadFile(target); string(body) != "formatted\n" {
+		t.Errorf("the file holds %q", body)
+	}
+	if !os.SameFile(before, after) || after.Mode() != before.Mode() {
+		t.Errorf("the file was replaced or its mode changed: %v, was %v", after.Mode(), before.Mode())
+	}
+	if recipe := repoFile(t, "Makefile"); !strings.Contains(recipe, "\nfmt:\n\t@tests/container/run fmt\n") {
+		t.Error("make fmt does not run in the check container")
+	}
+}

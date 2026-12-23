@@ -26,7 +26,7 @@ case "$action" in
     "$root/tests/e2e/e2e.sh" fetch
     export CGO_ENABLED=1 FARAMIR_TEST_OUT="$root/bin"
     exec "$root/tests/go/run.sh" bash tests/container/check test-go;;
-  lint|shellcheck|command|release|release-check) ;;
+  lint|shellcheck|fmt|command|release|release-check) ;;
   *) echo 'tests: unknown check action' >&2; exit 2;;
 esac
 
@@ -111,6 +111,12 @@ owned=1
 status=0
 docker start -ai "$name" || status=$?
 require_same_source tests "$root" "$revision" "$source_state" "$digest"
+if [ "$action" = fmt ] && [ "$status" = 0 ]; then
+  docker cp -q "$name:/out/fmt.tar" "$scratch/fmt.tar"
+  mkdir "$scratch/fmt"
+  tar --no-same-owner -xf "$scratch/fmt.tar" -C "$scratch/fmt"
+  apply_formatted "$root" "$scratch/fmt"
+fi
 if { [ "$action" = release ] || [ "$action" = release-check ]; } && [ "$status" = 0 ]; then
   [ ! -L "$root/dist" ] || { echo 'tests: release output is a symlink' >&2; exit 1; }
   mkdir -p "$root/dist"

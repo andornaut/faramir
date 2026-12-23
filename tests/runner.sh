@@ -14,6 +14,27 @@ warn_untracked() {
   printf '%s\n' "$untracked" | sed 's/^/  /' >&2
 }
 
+# apply_formatted ROOT DIRECTORY writes each file under DIRECTORY over the
+# tracked file of the same path, in place, so its owner and mode stay as they
+# were. Nothing is written unless every path names a tracked regular file.
+apply_formatted() {
+  local root=$1 directory=$2 path
+  local -a paths=()
+  while IFS= read -r -d '' path; do
+    path=${path#./}
+    git -C "$root" ls-files --error-unmatch -- "$path" >/dev/null 2>&1 &&
+      [ -f "$root/$path" ] && [ ! -L "$root/$path" ] || {
+        printf 'tests: formatted output names a file that is not tracked: %s\n' "$path" >&2
+        return 1
+      }
+    paths+=("$path")
+  done < <(cd "$directory" && find . -type f -print0 | sort -z)
+  for path in "${paths[@]}"; do
+    cat "$directory/$path" > "$root/$path"
+    printf 'formatted %s\n' "$path"
+  done
+}
+
 # require_same_source LABEL ROOT REVISION STATE DIGEST exits 125 unless the
 # checkout still has the commit, status and source archive the run copied: a
 # result for source that has since changed describes nothing that is there.

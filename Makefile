@@ -134,9 +134,10 @@ fuzz:
 	  cp -r $(BIN)/fuzz/. .; \
 	  exit $$status
 
-## fmt: apply the import grouping and gofmt rules CI checks
+## fmt: apply the import grouping and gofmt rules CI checks, with the pinned
+## golangci-lint in the check image, to tracked files only
 fmt:
-	golangci-lint fmt
+	@tests/container/run fmt
 
 ## lint: golangci-lint and ShellCheck, so that `make lint` covers the shell as
 ## well as the Go. Markdown and release configuration use the same container
