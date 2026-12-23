@@ -1,6 +1,21 @@
 # shellcheck shell=bash
-# Docker-owned caches hold dependencies and compiler outputs, never test state.
-# Go keys compiler entries by toolchain, inputs and build flags.
+# Sourced by the host runners: tests/go/run.sh, tests/container/run and
+# tests/artifacts.sh.
+
+# require_same_source LABEL ROOT REVISION STATE DIGEST exits 125 unless the
+# checkout still has the commit, status and source archive the run copied: a
+# result for source that has since changed describes nothing that is there.
+require_same_source() {
+  local label=$1 root=$2 revision=$3 state=$4 digest=$5 after
+  after=$("$root/tests/source.sh" | sha256sum | cut -d ' ' -f1) || after=
+  if [ "$(git -C "$root" rev-parse HEAD)" != "$revision" ] ||
+    [ "$(git -C "$root" status --porcelain --untracked-files=all)" != "$state" ] ||
+    [ "$after" != "$digest" ]; then
+    printf '%s: source changed during the run; discarding the result\n' "$label" >&2
+    exit 125
+  fi
+}
+
 go_node_version() {
   local root=$1 version
   [ -f "$root/.nvmrc" ] && [ ! -L "$root/.nvmrc" ] || {
@@ -12,6 +27,8 @@ go_node_version() {
   }
   printf '%s\n' "${version#v}"
 }
+# Docker-owned caches hold dependencies and compiler outputs, never test state.
+# Go keys compiler entries by toolchain, inputs and build flags.
 cache_volume() {
   local kind=$1 name=$2 expected
   expected="io.faramir.cache=$kind-v1"

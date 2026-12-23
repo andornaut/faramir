@@ -20,8 +20,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 name=faramir-go-test-$$
-# shellcheck source=cache.sh
-source "$here/cache.sh"
+# shellcheck source=../runner.sh
+source "$root/tests/runner.sh"
 go_cache_mounts
 scratch=$(mktemp -d)
 owned=0
@@ -82,10 +82,5 @@ docker start -ai "$name" < "$scratch/source.tar" || status=$?
 if [ -n "${FARAMIR_TEST_OUT:-}" ]; then
   docker cp -q "$name":/out/. "$FARAMIR_TEST_OUT" || { [ "$status" -ne 0 ] || status=1; }
 fi
-after=$("$root/tests/source.sh" | sha256sum | cut -d ' ' -f1)
-if [ "$(git -C "$root" rev-parse HEAD)" != "$revision" ] ||
-  [ "$(git -C "$root" status --porcelain --untracked-files=all)" != "$source_state" ] || [ "$after" != "$digest" ]; then
-  echo 'tests/go: source changed during verification; discarding result' >&2
-  exit 125
-fi
+require_same_source tests/go "$root" "$revision" "$source_state" "$digest"
 exit "$status"

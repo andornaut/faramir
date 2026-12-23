@@ -80,8 +80,8 @@ verify_e2e() {
 }
 if [ "$mode" = verify-e2e ]; then verify_e2e; exit; fi
 
-# shellcheck source=go/cache.sh
-source "$root/tests/go/cache.sh"
+# shellcheck source=runner.sh
+source "$root/tests/runner.sh"
 go_cache_mounts
 scratch=$(mktemp -d)
 name=faramir-artifacts-$$
@@ -118,11 +118,7 @@ docker create --name "$name" --cpus 2 --memory 3g --pids-limit 256 \
   ' _ "$mode" >/dev/null
 owned=1
 docker start -ai "$name"
-[ "$(git -C "$root" rev-parse HEAD)" = "$revision" ] &&
-  [ "$(git -C "$root" status --porcelain --untracked-files=all)" = "$source_state" ] &&
-  [ "$(source_digest)" = "$digest" ] || {
-    echo 'artifacts: source changed during the build; discarding outputs' >&2; exit 1
-  }
+require_same_source artifacts "$root" "$revision" "$source_state" "$digest"
 case "$mode" in
   fetch) paths=(tests/e2e/sops tests/e2e/age tests/e2e/age-keygen);;
   e2e) paths=(tests/e2e/faramir tests/e2e/faramir-skew tests/e2e/binaries.manifest);;

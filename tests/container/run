@@ -60,8 +60,8 @@ fi
 "$root/tests/source.sh" > "$scratch/source.tar"
 chmod 0444 "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
-# shellcheck source=../go/cache.sh
-source "$root/tests/go/cache.sh"
+# shellcheck source=../runner.sh
+source "$root/tests/runner.sh"
 node_version=$(go_node_version "$root")
 tar -C "$root" -cf - tests/container/Dockerfile tests/container/check \
   tests/container/package.json tests/container/package-lock.json |
@@ -108,12 +108,7 @@ docker create --name "$name" "${args[@]}" --entrypoint bash "$image" -euo pipefa
 owned=1
 status=0
 docker start -ai "$name" || status=$?
-after=$("$root/tests/source.sh" | sha256sum | cut -d ' ' -f1)
-if [ "$(git -C "$root" rev-parse HEAD)" != "$revision" ] ||
-  [ "$(git -C "$root" status --porcelain --untracked-files=all)" != "$source_state" ] || [ "$after" != "$digest" ]; then
-  echo 'tests: source changed during verification; discarding result' >&2
-  exit 125
-fi
+require_same_source tests "$root" "$revision" "$source_state" "$digest"
 if { [ "$action" = release ] || [ "$action" = release-check ]; } && [ "$status" = 0 ]; then
   [ ! -L "$root/dist" ] || { echo 'tests: release output is a symlink' >&2; exit 1; }
   mkdir -p "$root/dist"
