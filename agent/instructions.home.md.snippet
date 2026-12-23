@@ -17,6 +17,11 @@ the broker holds from the output:
 `faramir refs` lists the refs, never the values. Both work anywhere on this
 host, in an enrolled tree or not.
 
+A brokered command runs as another account, with its own home and a private
+`/tmp`: a file you put in `/tmp` is not there, and a file it creates may not be
+readable by you. Its output arrives only when it ends. `--env-file FILE` injects
+every `NAME=faramir://ref` line of FILE.
+
 To use a blocked path, ask the operator to run
 `sudo faramir block rm --path <path>` (`--command <command>` for a command).
 

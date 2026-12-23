@@ -13,7 +13,7 @@ Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | Mistral Vibe
 --- | --- | --- | --- | --- | --- | --- | --- | --- | ---
 Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Enrolled trusted trees | Yes | Yes | Yes
 Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
+A backgrounded command streams through the wrapper rather than buffering; `faramir run` prints when its command ends | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
 File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
 &nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No | No
 &nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
