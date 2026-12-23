@@ -54,7 +54,7 @@ func TestEnsureOwnershipFixesTheMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Chmod, not the WriteFile mode: WriteFile is masked by the umask, so under the
-	// common 022 the file lands 0644 already and there is nothing for ensureOwnership
+	// common 022 the file lands 0644 already and there is nothing for EnsureOwnership
 	// to fix. chmod ignores the umask, so the starting mode is wrong on any host.
 	if err := os.Chmod(path, 0o666); err != nil {
 		t.Fatal(err)
@@ -270,12 +270,12 @@ func TestRefuseUnenterableDirsNamesASymlinkedComponent(t *testing.T) {
 }
 
 // A home where an agent's settings directory is a symlink into a dotfiles
-// checkout is one writeAgentFiles writes to happily: it calls ensureDir with
+// checkout is one writeAgentFiles writes to happily: it calls EnsureDir with
 // own=false, which reads through the link on purpose. So the precondition that
 // stands in for that write has to accept it too, or `init`, `link add` and
 // `block add` all refuse an install that would have worked.
 //
-// The tree side keeps the strict rule, which refuseUnenterableDirs is for: there
+// The tree side keeps the strict rule, which RefuseUnenterableDirs is for: there
 // the directory is handed to the client group, so a link would hand out whatever
 // it points at.
 func TestAHomeAcceptsASymlinkedAgentDirectory(t *testing.T) {

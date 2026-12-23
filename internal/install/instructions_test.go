@@ -269,7 +269,7 @@ func TestTheGroupIsAssertedOnlyWhereItIsLoadBearing(t *testing.T) {
 // must not do is fail early enough to hide what did land.
 func TestInitWritesEveryOtherAgentBeforeFailingOnOne(t *testing.T) {
 	home := t.TempDir()
-	// A link naming a path that is not there, which editedFile refuses for the
+	// A link naming a path that is not there, which EditedFile refuses for the
 	// same reason it refuses somebody else's file: writing it would put a
 	// root-made file wherever the link happens to aim.
 	blocked := filepath.Join(home, ".config", "opencode", "opencode.json")

@@ -193,9 +193,9 @@ func TestTheSudoEnvironmentIsTheInstallsOwn(t *testing.T) {
 	}
 }
 
-// Three ways a [command] env entry must not reach root. sudoers reads this file
-// without env_keep or env_check, so what is filtered here is all that is
-// filtered: before it existed, sudo's own env_reset stripped the last of them.
+// Three ways a [command] env entry must not reach root. What pam_env hands back
+// is not put through env_keep or env_check, so what is filtered here is all that
+// is filtered: before it existed, sudo's own env_reset stripped the last of them.
 func TestTheSudoEnvironmentRefusesWhatWouldReachRootUnchecked(t *testing.T) {
 	r := &runner{layout: sudoGrantLayout(t), fs: hostfs.FS{DryRun: true}}
 	r.layout.CommandEnv = map[string]string{

@@ -67,7 +67,7 @@ func SymlinkTarget(path string) (string, bool) {
 	return "", false
 }
 
-// Probe is exists with a third answer: known is false when the question needs
+// Probe is Exists with a third answer: known is false when the question needs
 // more privilege than the caller has, as under a dry run or an unprivileged
 // listing. "not there" for a key behind a 0700 directory would read as a key
 // about to be regenerated.
@@ -108,7 +108,7 @@ func deviceOf(info os.FileInfo) uint64 {
 	return stat.Dev
 }
 
-// LookupUser and lookupGroup resolve a name to an id, so a missing account is
+// LookupUser and LookupGroup resolve a name to an id, so a missing account is
 // reported as itself rather than as whatever the next syscall returned.
 func LookupUser(name string) (int, error) {
 	entry, err := user.Lookup(name)
@@ -172,7 +172,7 @@ func LookupGroup(name string) (int, error) {
 	return strconv.Atoi(entry.Gid)
 }
 
-// UserExists and groupExists answer without turning a missing entry into an
+// UserExists and GroupExists answer without turning a missing entry into an
 // error.
 func UserExists(name string) bool {
 	_, err := user.Lookup(name)

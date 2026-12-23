@@ -71,7 +71,7 @@ func (r *runner) preflight() error {
 			"  log in as the home's owner first", home, r.layout.ConfigDir)
 	}
 	// The config directory is the one faramir creates whose parent can belong to
-	// the operator, and ensureDir chowns every ancestor it creates: a ~/.config
+	// the operator, and EnsureDir chowns every ancestor it creates: a ~/.config
 	// made that way is root-owned and breaks every other tool that keeps state
 	// there.
 	if parent := filepath.Dir(r.layout.ConfigDir); !hostfs.Exists(parent) {
@@ -151,7 +151,7 @@ func (r *runner) refuseRepoint() error {
 // nothing when it passes, these being preconditions rather than work.
 func (r *runner) stepPreconditions() error {
 	// Asked whether or not this is a dry run: a dry run must not answer "this
-	// would work" about a home where it would not. editedFile reports nothing it
+	// would work" about a home where it would not. EditedFile reports nothing it
 	// cannot read unprivileged, so what a dry run cannot see it does not claim.
 	if err := r.refuseUnwritableAgentFiles(); err != nil {
 		return err
@@ -266,7 +266,7 @@ func indent(text string) string {
 //
 // A precondition rather than a refusal at each step, so the answer is one
 // message with the host untouched. It does not replace the O_NOFOLLOW repair
-// in ensureOwnership: nothing stops the path being re-pointed after this runs,
+// in EnsureOwnership: nothing stops the path being re-pointed after this runs,
 // so what it provides is the diagnosis rather than the enforcement.
 func (r *runner) refuseSymlinks() error {
 	secretsDir := r.layout.SecretsDir()

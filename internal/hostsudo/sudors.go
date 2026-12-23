@@ -27,7 +27,7 @@ func VersionNote(visudo string) string {
 	}
 	banner := strings.TrimSpace(firstLine(string(out)))
 	floor, older := "sudo 1.9.11", olderThanFloor(banner)
-	// bannerIsSudoRs, not a substring: sudo-rs 0.2.2 answers visudo -V with
+	// bannerIsRs, not a substring: sudo-rs 0.2.2 answers visudo -V with
 	// "visudo version 0.2.2" and names no implementation, and that is exactly the
 	// release this note is most likely to be printed for.
 	if bannerIsRs(banner) {
@@ -138,7 +138,7 @@ func probeRs() bool {
 // 0 answers where the name does not.
 //
 // That second test stops meaning anything the day sudo-rs releases a 1.0, and it
-// is a fallback rather than the answer: probeSudoRs asks `sudo` first, whose
+// is a fallback rather than the answer: probeRs asks `sudo` first, whose
 // banner has named itself on every release seen, 0.2.2 included. What this
 // covers is the host where only visudo could be reached.
 func bannerIsRs(banner string) bool {

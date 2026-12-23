@@ -12,7 +12,7 @@ import (
 	"syscall"
 )
 
-// writeInto is writeFile relative to an open directory: same comparison, same
+// writeInto is WriteFile relative to an open directory: same comparison, same
 // temp-and-rename, and no path resolved twice. The temp is created O_EXCL, so
 // one already sitting there is an error rather than something to truncate.
 func (f FS) writeInto(root *os.Root, name string, data []byte, mode os.FileMode,
@@ -165,7 +165,7 @@ func (f FS) WriteFile(path string, data []byte, mode os.FileMode, uid, gid int) 
 	return f.WriteFileWith(path, data, mode, uid, gid, Unread())
 }
 
-// WriteFileExpecting is writeFile for a file the caller read and is writing
+// WriteFileExpecting is WriteFile for a file the caller read and is writing
 // back: the write is refused where something else has written it since, and
 // where something else created one the caller did not find. expect is the
 // digest of what was read, nil where nothing was there. Ownership is kept,

@@ -57,7 +57,7 @@ func (f FS) EnsureDir(path string, mode os.FileMode, uid, gid int, own bool) (bo
 	if !own {
 		return false, nil
 	}
-	// The same rule as ensureOwnership: the mode and owner set below are what take
+	// The same rule as EnsureOwnership: the mode and owner set below are what take
 	// this directory back from the account the agent runs as, and through a link
 	// they would land on its target. os.Stat above followed it; this does not.
 	link, err := os.Lstat(path)
@@ -79,7 +79,7 @@ func (f FS) EnsureDir(path string, mode os.FileMode, uid, gid int, own bool) (bo
 	return true, chmodAndChown(path, mode, uid, gid)
 }
 
-// RefuseUncreatableDirs is refuseUnenterableDirs for a home, where the writer
+// RefuseUncreatableDirs is RefuseUnenterableDirs for a home, where the writer
 // asks a different question: an agent-file write calls EnsureDir on the leaf parent
 // with own=false, which reads through a symlink deliberately, an agent's
 // settings directory being wherever the operator keeps their dotfiles. Asking
@@ -125,7 +125,7 @@ func RefuseUnenterableDirs(root string, mode os.FileMode, uid, gid int, paths []
 // gets leafMode instead: it is the one that ends up holding a file, and in a
 // tree that means the sticky bit, which the intermediate levels do not carry.
 //
-// Pinned to root rather than walked by path, unlike ensureDir: this runs as
+// Pinned to root rather than walked by path, unlike EnsureDir: this runs as
 // root in a tree the account the agent runs as can write, so a symlinked
 // component would put a new directory outside the tree and hand it to the
 // client group. An os.Root refuses to traverse a symlink at all, and the case
@@ -230,7 +230,7 @@ func (f FS) EnsurePrivateFile(path string, uid, gid int) (bool, error) {
 	const mode = os.FileMode(0o600)
 	switch _, err := os.Lstat(path); {
 	// A dry run runs unprivileged and cannot look inside a directory the broker
-	// owns. Reported as no change, as ensureDir does.
+	// owns. Reported as no change, as EnsureDir does.
 	case f.DryRun && errors.Is(err, os.ErrPermission):
 		return false, nil
 	case errors.Is(err, os.ErrNotExist):

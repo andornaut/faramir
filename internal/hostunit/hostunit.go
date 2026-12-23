@@ -177,7 +177,7 @@ func Property(unit, property string) (string, bool) {
 	return strings.TrimSpace(out), true
 }
 
-// Int is unitProperty for the numeric ones. "infinity" is systemd saying
+// Int is Property for the numeric ones. "infinity" is systemd saying
 // there is no limit, which parses as neither a number nor an error worth
 // reporting: it is a bound nobody set.
 func Int(unit, property string) (int64, bool) {

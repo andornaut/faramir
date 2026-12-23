@@ -211,7 +211,7 @@ func TestOneMechanismCarriesTheEnvironmentAcrossSudo(t *testing.T) {
 // both so a probe change is measured against what the binaries actually say.
 func TestTheProbeAgainstEveryRealBanner(t *testing.T) {
 	for banner, want := range map[string]bool{
-		// sudo -V, which probeSudoRs asks first. Every version names itself.
+		// sudo -V, which probeRs asks first. Every version names itself.
 		"sudo-rs 0.2.2":  true,
 		"sudo-rs 0.2.9":  true,
 		"sudo-rs 0.2.10": true,

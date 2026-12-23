@@ -192,7 +192,7 @@ func (e *Edited) Stat() (os.FileInfo, error) {
 	return os.Stat(e.path)
 }
 
-// WriteEdited writes data where editedFile said, through the descriptor where
+// WriteEdited writes data where EditedFile said, through the descriptor where
 // one was opened.
 func (f FS) WriteEdited(e *Edited, data []byte, mode os.FileMode, uid, gid int) (bool, error) {
 	if e.root == nil {

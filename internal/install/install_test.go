@@ -13,7 +13,7 @@ import (
 )
 
 // The config directory is the only one faramir creates whose parent can belong
-// to the operator, and ensureDir chowns every ancestor it has to create. An
+// to the operator, and EnsureDir chowns every ancestor it has to create. An
 // absent parent is refused before anything is written rather than coming back
 // root-owned.
 func TestPreflightRefusesAConfigDirWhoseParentIsAbsent(t *testing.T) {

@@ -309,8 +309,8 @@ var sudoSetsItself = map[string]bool{"PATH": true, "HOME": true}
 
 // sudoEnv is the layout with [command] env cut down to what may be handed to
 // root. Split out so the filter is what a test exercises: it is the only thing
-// standing between that setting and root's environment, sudoers reading this
-// file without env_keep or env_check.
+// standing between that setting and root's environment, what pam_env hands
+// back not being put through env_keep or env_check.
 func (r *runner) sudoEnv() hostlayout.Layout {
 	safe := map[string]string{}
 	for name, value := range r.layout.CommandEnv {
@@ -318,19 +318,16 @@ func (r *runner) sudoEnv() hostlayout.Layout {
 		// rather than against a list of characters: --command-env splits on the
 		// first '=', so everything after one in the name arrives here as part of the
 		// name, and a newline there renders a second line this file never named.
-		// sudo skips the line without an '=' and applies the one after it.
 		if !secretref.ValidEnvName(name) {
 			r.warnf("[command] env %q left out of %s: not a variable name",
 				name, r.layout.SudoEnvFile())
 			continue
 		}
-		// The same for the value, which ends its own line. '#' with it: sudo reads
-		// this file with comments recognised anywhere on a line rather than only at
-		// the start, so it keeps what precedes one and drops the rest. Left out
-		// rather than written, because the harm is silence -- the run would hold the
-		// whole value and its sudo a shorter one, and nothing would say so. Quoting
-		// does not help: the value still truncates, and the opening quote survives
-		// into it (measured on sudo 1.9.15p5).
+		// The same for the value, which ends its own line. '#' with it: pam_env
+		// keeps what precedes one and drops the rest, which
+		// tests/e2e/check-escalation.sh shows. Left out rather than written, because
+		// the harm is silence: the run would hold the whole value and its sudo a
+		// shorter one, and nothing would say so.
 		if strings.ContainsAny(value, "\n\r#") {
 			r.warnf("[command] env %s left out of %s: the value holds a newline or '#'", name,
 				r.layout.SudoEnvFile())

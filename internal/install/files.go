@@ -61,7 +61,7 @@ func (r *runner) stepDirectories() error {
 	// they stay grouped to the client group and are unreadable to the account
 	// that decrypts them. Ownership only: these are ciphertext this install has
 	// no key for. A dry run cannot look inside and reports no change, as
-	// ensureDir does above.
+	// EnsureDir does above.
 	entries, err := os.ReadDir(r.layout.SecretsDir())
 	switch {
 	case r.opts.DryRun && errors.Is(err, os.ErrPermission):

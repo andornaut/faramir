@@ -91,7 +91,7 @@ func BranchProblem(execUser, helper string) string {
 		if problem := branchJumpProblem(path, block); problem != "" {
 			return problem
 		}
-		if before := FirstAuthLine(current[:start]); before != "" {
+		if before := firstAuthLine(current[:start]); before != "" {
 			return problem("an auth line ahead of the faramir block answers first; "+reinit,
 				path, before)
 		}
@@ -156,14 +156,14 @@ func branchJumpProblem(path, block string) string {
 	return ""
 }
 
-// FirstAuthLine is the first thing in a stack that can authenticate, or "".
+// firstAuthLine is the first thing in a stack that can authenticate, or "".
 // What is ahead of the block decides whether the branch is reached at all.
 //
 // An `@include` counts. The stock Debian and Ubuntu /etc/pam.d/sudo has no line
 // beginning `auth` at all -- it authenticates with `@include common-auth` -- so
 // a check that only looked for the one would report a block sitting below the
 // other as correctly placed, on the file this is most likely to be reading.
-func FirstAuthLine(body []byte) string {
+func firstAuthLine(body []byte) string {
 	for line := range strings.Lines(string(body)) {
 		line = strings.TrimSpace(line)
 		switch {
