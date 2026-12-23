@@ -457,8 +457,22 @@ grep -q "$SECRET" "$NOTIFY" && bad "*** an announcement carries the plaintext va
 # rather than merged into what is there, so an init that did not read it back
 # would leave this host announcing nothing until somebody typed the flag again.
 # The flag is deliberately not repeated here.
-if /usr/local/bin/faramir init --allow-sudo --agent-user op >/tmp/notify-rerun.log 2>&1; then
+#
+# The same run names a [command] env value holding '#', which sudo's environment
+# file would truncate at: section 15 shows that, and this that it is left out.
+if /usr/local/bin/faramir init --allow-sudo --agent-user op \
+    --command-env 'FARAMIR_E2E_HASH=a#b' >/tmp/notify-rerun.log 2>&1; then
   sleep 2
+  grep -q 'FARAMIR_E2E_HASH left out of' /tmp/notify-rerun.log \
+    && ok "a [command] env value holding '#' is reported as left out" \
+    || bad "no warning for a value holding '#': $(grep -i 'left out' /tmp/notify-rerun.log || echo none)"
+  grep -q 'FARAMIR_E2E_HASH' /usr/local/libexec/faramir/sudo-env \
+    && bad "and it was written to the sudo environment file anyway" \
+    || ok "and the sudo environment file does not name it"
+  # Out of the config again, which a later run would otherwise adopt.
+  sed -i '/^FARAMIR_E2E_HASH = /d' $CFG
+  /usr/local/bin/faramir reload >/dev/null 2>&1
+  waitfor 25 answers op || bad "the broker did not come back after the config was put back"
   grep -q '^notify_command = \["/usr/local/bin/e2e-notify", "{prompt}"\]' $CFG \
     && ok "and a re-run that does not name the flag keeps it" \
     || bad "a bare re-run dropped the notifier: $(grep '^notify_command' $CFG || echo none)"
@@ -889,6 +903,27 @@ else
   grep -q '^PATH=' /tmp/sudoenv.out && ok "and root has a PATH of sudo's own choosing" \
     || bad "root got no PATH at all"
 fi
+quiesce
+
+# Why the install leaves a value holding '#' out of this file: what follows the
+# '#' is dropped, so root would hold a shorter value than the run and nothing
+# would say so.
+cp -p "$ENVFILE" /tmp/sudo-env.kept
+printf 'FARAMIR_E2E_HASH=before#after\n' >> "$ENVFILE"
+sudoRun /tmp/sudoenv-hash.out /usr/bin/sudo /usr/bin/printenv
+ID=$(waitq)
+if [ -z "$ID" ]; then
+  bad "no question was filed for the sudo that reads a '#' value"
+else
+  /usr/local/bin/faramir sudo approve "$ID" >/dev/null 2>&1
+  wait $RUN 2>/dev/null
+  grep -q '^FARAMIR_E2E_HASH=before$' /tmp/sudoenv-hash.out \
+    && ok "a value holding '#' reaches root cut short at it" \
+    || bad "the '#' value arrived as: $(grep '^FARAMIR_E2E_HASH=' /tmp/sudoenv-hash.out || echo absent)"
+  grep -q 'after' /tmp/sudoenv-hash.out \
+    && bad "what followed the '#' reached root" || ok "and what followed it does not"
+fi
+cat /tmp/sudo-env.kept > "$ENVFILE"
 quiesce
 
 # --------------------------------------------------------------------------
