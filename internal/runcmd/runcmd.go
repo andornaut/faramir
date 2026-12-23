@@ -24,6 +24,9 @@ import (
 	"time"
 )
 
+// ErrTimedOut is wrapped by the error of a program stopped at its deadline.
+var ErrTimedOut = errors.New("timed out")
+
 // Output runs a program and returns its standard output. stdout alone: the
 // broker prints its --check report there and logs on stderr, so a combined
 // capture would make every report unparseable. stderr is carried in the
@@ -49,7 +52,7 @@ func OutputWithin(within time.Duration, name string, args ...string) (string, er
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("timed out after %s: %w", within, err)
+			err = fmt.Errorf("%w after %s: %w", ErrTimedOut, within, err)
 		}
 		return stdout.String(), failure(name, args, err, stderr.String())
 	}

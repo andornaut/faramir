@@ -41,8 +41,7 @@ func asOperator(opts Options, args ...string) (string, error) {
 // probeTimedOut reports whether a probe was stopped at its deadline, which is
 // a question that went unanswered and not an answer.
 func probeTimedOut(err error) bool {
-	failed, ok := errors.AsType[*runcmd.Error](err)
-	return ok && strings.HasPrefix(failed.Err.Error(), "timed out after ")
+	return errors.Is(err, runcmd.ErrTimedOut)
 }
 
 // diagnoseBoundaries runs every check that needs a uid other than this one.
