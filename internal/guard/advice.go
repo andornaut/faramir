@@ -181,10 +181,27 @@ func (m commandMatch) denial() string {
 }
 
 func (m commandMatch) matchedNote() string {
-	if m.text != "" {
-		return shortSegment(m.text)
+	if text := withoutDelimiter(m.text); text != "" {
+		return shortSegment(text)
 	}
 	return "deny pattern " + shortPattern(m.pattern)
+}
+
+// withoutDelimiter is matched text less what the rule consumed to find where a
+// path ends: trailing whitespace, `;`, `&`, `|` and `)`, and a quote that
+// nothing in the text opens. A quoted path keeps both its quotes.
+func withoutDelimiter(text string) string {
+	for text != "" {
+		last := text[len(text)-1]
+		switch {
+		case strings.IndexByte(" \t\n\r;&|)", last) >= 0:
+		case (last == '"' || last == '\'') && strings.Count(text, string(last))%2 == 1:
+		default:
+			return text
+		}
+		text = text[:len(text)-1]
+	}
+	return text
 }
 
 // shortPattern is a rendered rule as much of it as identifies which one it was.
