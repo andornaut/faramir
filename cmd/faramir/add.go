@@ -35,7 +35,8 @@ func newAddCmd() *cobra.Command {
 		Use:   "add [flags] NAME",
 		Short: "Add a new encrypted secret file",
 		Long: "Creates NAME in the secrets directory, encrypted to the recipients in\n" +
-			".sops.yaml. The content is written in an editor on a tmpfs.",
+			".sops.yaml. The content is written in an editor on a tmpfs, and is\n" +
+			"discarded if it cannot be encrypted or written.",
 		Args: exactlyArgs(1, "one file name"),
 		RunE: func(c *cobra.Command, args []string) error {
 			if f.from != "" && f.editor != "" {

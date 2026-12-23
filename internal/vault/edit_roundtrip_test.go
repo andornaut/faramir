@@ -130,8 +130,9 @@ func TestAFailedEditorLeavesTheStoreAlone(t *testing.T) {
 	}
 }
 
-// An edit sops refuses to encrypt reports the file and sops's own reason, on
-// indented lines, and neither sops's generic header nor its exit status.
+// An edit sops refuses to encrypt reports the file, that the edit is gone, and
+// sops's own reason on indented lines, and neither sops's generic header nor
+// its exit status.
 func TestARefusedEncryptNamesTheFileAndSopsReason(t *testing.T) {
 	useSops(t)
 	store, keyPath := encryptedFixture(t)
@@ -142,8 +143,8 @@ func TestARefusedEncryptNamesTheFileAndSopsReason(t *testing.T) {
 		t.Fatal("an edit with a duplicate key was saved")
 	}
 	msg := err.Error()
-	if !strings.HasPrefix(msg, "store not saved: sops refused it:\n  ") {
-		t.Errorf("message does not lead with the file and the cause:\n%s", msg)
+	if !strings.HasPrefix(msg, "store not saved, edit discarded: sops refused it:\n  ") {
+		t.Errorf("message does not lead with the file, the lost edit and the cause:\n%s", msg)
 	}
 	if !strings.Contains(msg, "already defined") {
 		t.Errorf("message does not carry sops's reason:\n%s", msg)
@@ -198,5 +199,32 @@ sed -i 's/the-original-value-long-enough/yet-another-value-long-enough/' "$1"`)
 	}
 	if _, err := os.Stat(string(where)); !os.IsNotExist(err) {
 		t.Errorf("the plaintext at %s outlived the edit", where)
+	}
+}
+
+// A new file sops refuses to encrypt says what was typed is gone, since the
+// tmpfs copy goes with the failure. A --from file is still on disk, so its
+// refusal does not say so.
+func TestARefusedAddSaysWhetherTheContentIsGone(t *testing.T) {
+	useSops(t)
+	dir := t.TempDir()
+	keyPath, recipient := sopstest.NewIdentity(t, dir)
+	rulePath := sopsRule(t, dir, recipient)
+	target := filepath.Join(dir, "new.sops.yml")
+	const duplicate = "one: a-value-long-enough\none: another-long-value\n"
+
+	editor := editorScript(t, `printf '`+strings.ReplaceAll(duplicate, "\n", `\n`)+`' > "$1"`)
+	err := Add(keyPath, rulePath, editor, "", target)
+	if err == nil || !strings.HasPrefix(err.Error(), "new not saved, content discarded: ") {
+		t.Errorf("typed content: err = %v, want it to say the content was discarded", err)
+	}
+
+	from := filepath.Join(dir, "plain.yml")
+	if err := os.WriteFile(from, []byte(duplicate), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Add(keyPath, rulePath, "", from, target)
+	if err == nil || !strings.HasPrefix(err.Error(), "new not saved: ") {
+		t.Errorf("--from: err = %v, want a refusal that claims no loss", err)
 	}
 }

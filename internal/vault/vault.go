@@ -117,13 +117,14 @@ func Edit(keyPath, rulePath, editorPath, target string) (bool, error) {
 	}
 
 	// The plaintext goes with the tmpfs directory on every failure from here:
-	// keeping it would leave a decrypted store on the machine.
+	// keeping it would leave a decrypted store on the machine. The message says
+	// so, or the operator looks for an edit that is gone.
 	reencrypted, err := sealTo(keyPath, rulePath, target, recipients, plain)
 	if err != nil {
-		return false, fmt.Errorf("%s not saved: %w", name, err)
+		return false, fmt.Errorf("%s not saved, edit discarded: %w", name, err)
 	}
 	if err := writeBack(before, target, reencrypted); err != nil {
-		return false, notWritten(err, "%s not saved", name)
+		return false, notWritten(err, "%s not saved, edit discarded", name)
 	}
 	return true, nil
 }

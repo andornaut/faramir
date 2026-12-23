@@ -41,12 +41,18 @@ func Add(keyPath, rulePath, editorPath, from, target string) error {
 		return fmt.Errorf("%s not saved: %w", name, err)
 	}
 
+	// What was typed into the editor goes with the tmpfs directory on a failure
+	// from here, and the message says so. A --from file is still where it was.
+	lost := name + " not saved"
+	if from == "" {
+		lost += ", content discarded"
+	}
 	sealed, err := sealTo(keyPath, rulePath, target, recipients, plain)
 	if err != nil {
-		return fmt.Errorf("%s not saved: %w", name, err)
+		return fmt.Errorf("%s: %w", lost, err)
 	}
 	if err := createManaged(target, sealed); err != nil {
-		return fmt.Errorf("%s not saved: %w", name, err)
+		return fmt.Errorf("%s: %w", lost, err)
 	}
 	return nil
 }

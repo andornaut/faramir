@@ -39,8 +39,10 @@ func newEditCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "edit [flags] FILE",
 		Short: "Edit an encrypted secret file",
-		Args:  exactlyOneArg("file"),
-		RunE:  func(c *cobra.Command, args []string) error { return codeErr(runEdit(f, args)) },
+		Long: "Decrypts FILE to a tmpfs, opens it in an editor and re-encrypts it on save.\n" +
+			"An edit that cannot be re-encrypted or written back is discarded.",
+		Args: exactlyOneArg("file"),
+		RunE: func(c *cobra.Command, args []string) error { return codeErr(runEdit(f, args)) },
 	}
 	c.Flags().StringVar(&f.editor, "editor", "", editorUsage)
 	return c
