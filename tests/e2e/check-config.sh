@@ -89,23 +89,7 @@ for pair in "timeout_sec=900" "max_timeout_sec=7200" "concurrency=4" "min_length
 done
 
 # --------------------------------------------------------------------------
-head_ "4. no tunable takes zero"
-#
-# Zero is the signal an unset flag leaves, so a key that accepted it could not
-# be told from one nobody typed: an operator asking for it would silently get
-# the install's old value back. Refused at the loader instead.
-
-cp $CFG /tmp/config.good
-addkey command "concurrency = 0"
-case "$(why)" in
-  *"must be between"*) ok "a zero concurrency is refused rather than taken" ;;
-  *) bad "concurrency = 0 was accepted: $(why | head -1)" ;;
-esac
-cp /tmp/config.good $CFG
-settle || bad "the host did not come back"
-
-# --------------------------------------------------------------------------
-head_ "5. the environment adds rather than replaces"
+head_ "4. the environment adds rather than replaces"
 #
 # Updating one command environment entry must preserve PATH for bare commands.
 
@@ -130,7 +114,7 @@ for bad_name in "=v" "A B=c" "1ABC=x" "A-B=c"; do
 done
 
 # --------------------------------------------------------------------------
-head_ "6. a config.d beside the file is not read"
+head_ "5. a config.d beside the file is not read"
 #
 # There is no merge. A file left over from an older install, or written by
 # somebody expecting one, changes nothing rather than half-applying.
@@ -153,31 +137,27 @@ now=$(check | jq -r '.secrets.not_redactable | length' 2>/dev/null)
 rm -rf $CONFIG_DIR/config.d
 
 # --------------------------------------------------------------------------
-head_ "7. a wrong value is refused by a fresh process"
+head_ "6. a wrong value is refused by a fresh process"
 #
 # The daemons read this file at startup, so a bad one is caught before it is
 # served rather than after. --check is what init and doctor read.
 
+#
+# One case: that the installed binary reads the installed file as the broker's
+# account. Which values the loader refuses is internal/config's to prove.
+
 cp $CFG /tmp/config.good
-for case in "an unknown key:secret:nonsense = 1" \
-            "a key in the wrong section:secret:timeout_sec = 30" \
-            "a value under its floor:secret:min_length = 2" \
-            "a key that stopped being one:command:max_output_bytes = 999" \
-            "a key retired since:secret:min_refresh_sec = 1"; do
-  name=${case%%:*}; rest=${case#*:}
-  addkey "${rest%%:*}" "${rest#*:}"
-  out=$(why)
-  case "$out" in
-    *"unknown key"*|*"unknown section"*|*"must be at least"*)
-      ok "$name is refused: $(printf '%s' "$out" | head -1 | cut -c1-72)" ;;
-    *) bad "$name was accepted: ${out:-no reason given}" ;;
-  esac
-  cp /tmp/config.good $CFG
-done
-settle || bad "the host did not come back after the refusals"
+addkey secret "nonsense = 1"
+out=$(why)
+case "$out" in
+  *"unknown key"*) ok "an unknown key is refused: $(printf '%s' "$out" | head -1 | cut -c1-72)" ;;
+  *) bad "an unknown key was accepted: ${out:-no reason given}" ;;
+esac
+cp /tmp/config.good $CFG
+settle || bad "the host did not come back after the refusal"
 
 # --------------------------------------------------------------------------
-head_ "8. and the values that stopped being keys stay out"
+head_ "7. and the values that stopped being keys stay out"
 #
 # Each is a constant in the binary now. Naming one is a mistake worth reporting
 # rather than a setting that quietly does nothing.
@@ -187,16 +167,9 @@ for key in max_output_bytes term_cols kill_grace_sec max_request_bytes max_recor
   grep -q "^$key" $CFG && bad "$key is still rendered into the config" \
     || ok "$key is not in the file"
 done
-printf '\n[exec]\ntimeout_sec = 30\n' >> $CFG
-case "$(why)" in
-  *"unknown section"*) ok "and a retired section is refused by name" ;;
-  *) bad "a retired section was accepted: $(why | head -1)" ;;
-esac
-cp /tmp/config.good $CFG
-settle || bad "the host did not come back"
 
 # --------------------------------------------------------------------------
-head_ "8b. the two memory settings reach the unit"
+head_ "7b. the two memory settings reach the unit"
 #
 # Neither is enforced by a daemon: they are rendered into the executor unit and
 # the kernel holds them, so a key in the file that never reached systemd is a
@@ -242,7 +215,7 @@ grep -q '268435456' <<<"$out" && ok "while an ordinary 256MB allocation still ru
   || bad "256MB was refused, so the bound is too tight to work under: $(tail -c 120 <<<"$out")"
 
 # --------------------------------------------------------------------------
-head_ "9. put the host back"
+head_ "8. put the host back"
 #
 # Every section above changed a value, and the suites after this one run on
 # whatever is left. Restoring is not tidiness: a shorter refresh here would
