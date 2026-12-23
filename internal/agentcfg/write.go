@@ -39,41 +39,13 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 	// Before the first file, so a record that cannot be updated stops the run
 	// with nothing written instead of part way through.
 	wrote, err := readWrittenRules(configDir)
-	if err != nil && slices.ContainsFunc(files, func(file File) bool { return file.Merge }) {
+	if err != nil && slices.ContainsFunc(files, func(file File) bool { return file.Merge && !file.MergeTOML }) {
 		return false, nil, err
 	}
 	for _, file := range files {
 		path := filepath.Join(root, file.Path)
-		// Only created, never re-owned: the directory is the account's or the
-		// project's, and with the operator's own group, `init` running as root so a
-		// new ~/.config would otherwise be operator:root.
-		//
-		// Skipped where the file sits at the root, which has an owner already. In
-		// a tree, every level: see ensureDirs. In a home the leaf only, an
-		// ancestor there being ~/.config, which 0755 is right for.
-		if parent := filepath.Dir(path); parent != filepath.Clean(root) {
-			ensure := func() error {
-				_, err := fs.EnsureDir(parent, dirMode, uid, gid, false)
-				return err
-			}
-			if inTree {
-				// The sticky bit on the directory this file lands in, applied as it is
-				// created rather than left to the share's walk: that walk runs before
-				// this writes anything, so a directory created here would sit
-				// group-writable with no sticky bit until a second enrolment settled
-				// it, and in that window the account brokered commands run as can
-				// unlink the rules file and put its own there. Only the last
-				// component: sharetree.stickyDirs names the directory a kept file sits
-				// in and no level above it, and a level this made sticky that the walk
-				// does not would be cleared on the next run.
-				ensure = func() error {
-					return fs.EnsureDirsIn(root, parent, dirMode, dirMode|os.ModeSticky,
-						uid, gid)
-				}
-			}
-			if err := ensure(); err != nil {
-				return changed, written, err
-			}
+		if err := ensureParent(fs, root, path, dirMode, uid, gid, inTree); err != nil {
+			return changed, written, err
 		}
 		// A link followed and the owner checked: these are the operator's and the
 		// project's files, and both commands run as root on a path the account the
@@ -95,47 +67,13 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 			spot.Close()
 			return changed, written, err
 		}
-		// Merged, not overwritten: the file is the operator's or the project's to
-		// edit, and only the keys faramir writes are touched. Through the merge
-		// even with nothing to merge into, so the first write is byte-for-byte
-		// what the second would produce.
 		if file.Merge {
-			was, err := spot.Read()
-			if err != nil {
+			if data, rendered, err = mergedInto(spot, file, path, data, wrote[path]); err != nil {
 				spot.Close()
 				return changed, written, err
 			}
-			// What an earlier run rendered into this file, so a rule the config
-			// no longer declares comes out rather than accumulating beside the
-			// new ones. See writtenrules.go.
-			merged, err := file.MergeConfig(was, data, wrote[path])
-			if err != nil {
-				spot.Close()
-				return changed, written, fmt.Errorf("%s: %w", path, err)
-			}
-			if !file.MergeTOML {
-				rendered = jsonStrings(data)
-			}
-			data = merged
 		}
-		// Ownership is set on a file this creates and left alone on one already
-		// there, editedFile having established that it is the operator's. The
-		// group is asserted in a tree, where the client group has to read these;
-		// in a home it decides nothing. The mode is asserted throughout: these
-		// carry the hook, and group-writable is what they must never be. In a home
-		// an existing file's mode is only ever narrowed: one the operator keeps at
-		// 0600 may hold a token, and nothing but its owner reads it.
-		writeUID, writeGID, writeMode := uid, gid, file.Mode
-		if spot.Info() != nil {
-			// Read off the file: a write renames a new file over the path, so
-			// anything not named here comes out owned by root.
-			ownerUID, ownerGID := hostfs.OwnerOf(spot.Info())
-			writeUID = ownerUID
-			if !inTree {
-				writeGID = ownerGID
-				writeMode &= spot.Info().Mode().Perm()
-			}
-		}
+		writeUID, writeGID, writeMode := writeAs(spot.Info(), uid, gid, file.Mode, inTree)
 		made, err := fs.WriteEdited(spot, data, writeMode, writeUID, writeGID)
 		spot.Close()
 		if err != nil {
@@ -158,6 +96,89 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 		written = append(written, path)
 	}
 	return changed, written, nil
+}
+
+// ensureParent makes the directory a file lands in. Only created, never
+// re-owned: the directory is the account's or the
+// project's, and with the operator's own group, `init` running as root so a
+// new ~/.config would otherwise be operator:root.
+//
+// Skipped where the file sits at the root, which has an owner already. In
+// a tree, every level: see ensureDirs. In a home the leaf only, an
+// ancestor there being ~/.config, which 0755 is right for.
+func ensureParent(fs hostfs.FS, root, path string, dirMode os.FileMode, uid, gid int, inTree bool) error {
+	parent := filepath.Dir(path)
+	if parent == filepath.Clean(root) {
+		return nil
+	}
+	ensure := func() error {
+		_, err := fs.EnsureDir(parent, dirMode, uid, gid, false)
+		return err
+	}
+	if inTree {
+		// The sticky bit on the directory this file lands in, applied as it is
+		// created rather than left to the share's walk: that walk runs before
+		// this writes anything, so a directory created here would sit
+		// group-writable with no sticky bit until a second enrolment settled
+		// it, and in that window the account brokered commands run as can
+		// unlink the rules file and put its own there. Only the last
+		// component: sharetree.stickyDirs names the directory a kept file sits
+		// in and no level above it, and a level this made sticky that the walk
+		// does not would be cleared on the next run.
+		ensure = func() error {
+			return fs.EnsureDirsIn(root, parent, dirMode, dirMode|os.ModeSticky,
+				uid, gid)
+		}
+	}
+	return ensure()
+}
+
+// mergedInto is the file with what faramir renders merged into it.
+// Merged, not overwritten: the file is the operator's or the project's to
+// edit, and only the keys faramir writes are touched. Through the merge
+// even with nothing to merge into, so the first write is byte-for-byte
+// what the second would produce.
+//
+// rendered is the rules this run renders into the file, for the record kept
+// after the write. Nil for a TOML merge, which records none.
+func mergedInto(spot *hostfs.Edited, file File, path string, data []byte, wrote []string) (merged []byte, rendered []string, err error) {
+	was, err := spot.Read()
+	if err != nil {
+		return nil, nil, err
+	}
+	// What an earlier run rendered into this file, so a rule the config no
+	// longer declares comes out rather than accumulating beside the new ones.
+	// See writtenrules.go.
+	merged, err = file.MergeConfig(was, data, wrote)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if !file.MergeTOML {
+		rendered = jsonStrings(data)
+	}
+	return merged, rendered, nil
+}
+
+// writeAs is the owner, group and mode a file is written with.
+// Ownership is set on a file this creates and left alone on one already
+// there, editedFile having established that it is the operator's. The
+// group is asserted in a tree, where the client group has to read these;
+// in a home it decides nothing. The mode is asserted throughout: these
+// carry the hook, and group-writable is what they must never be. In a home
+// an existing file's mode is only ever narrowed: one the operator keeps at
+// 0600 may hold a token, and nothing but its owner reads it.
+func writeAs(existing os.FileInfo, uid, gid int, mode os.FileMode, inTree bool) (int, int, os.FileMode) {
+	if existing == nil {
+		return uid, gid, mode
+	}
+	// Read off the file: a write renames a new file over the path, so anything
+	// not named here comes out owned by root.
+	uid, ownerGID := hostfs.OwnerOf(existing)
+	if !inTree {
+		gid = ownerGID
+		mode &= existing.Mode().Perm()
+	}
+	return uid, gid, mode
 }
 
 // RefuseUnwritable asks, of every file a run is about to edit, the question the

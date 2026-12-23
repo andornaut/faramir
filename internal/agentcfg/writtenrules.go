@@ -59,7 +59,7 @@ func readWrittenRules(configDir string) (map[string][]string, error) {
 	path := writtenRulesPath(configDir)
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return nil, nil
+		return map[string][]string{}, nil //nolint:nilerr // a missing or unreadable record is no record
 	}
 	var written map[string][]string
 	if err := json.Unmarshal(body, &written); err != nil {

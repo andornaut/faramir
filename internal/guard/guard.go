@@ -175,6 +175,12 @@ func Run(args []string) int {
 		// says so in the transcript, where somebody reads it.
 		return emit(activeHost.deny(unreadablePayload))
 	}
+	return decideCall(activeHost, p, *denyOnly)
+}
+
+// decideCall answers a call this host's decoder could read: the refusals that
+// are about its files first, then what is left for a command.
+func decideCall(activeHost *host, p *payload, denyOnly bool) int {
 	// The directory a relative path in this call is relative to: the host's own
 	// word for it where the payload carries one, and otherwise this process's,
 	// which is the agent's only where the host started the guard from there. An
@@ -230,6 +236,12 @@ func Run(args []string) int {
 			return emit(activeHost.deny(fileAdviceFor(pattern, path)))
 		}
 	}
+	return decideCommand(activeHost, p, cwd, command, denyOnly)
+}
+
+// decideCommand refuses a command the deny list names and rewrites any other
+// to run under the redactor.
+func decideCommand(activeHost *host, p *payload, cwd, command string, denyOnly bool) int {
 	if !activeHost.handles(p.ToolName) {
 		return 0
 	}
@@ -273,7 +285,7 @@ func Run(args []string) int {
 	// what an account-wide registration does: approving the rest is what it
 	// exists not to do, and a silent answer leaves the host's own permission
 	// flow as it was.
-	if *denyOnly {
+	if denyOnly {
 		return 0
 	}
 

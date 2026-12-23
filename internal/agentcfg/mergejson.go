@@ -119,7 +119,7 @@ func mergeList(into, from []any, wrote []string) []any {
 	out := make([]any, 0, len(into)+len(from))
 	for _, element := range into {
 		if text, isString := element.(string); isString {
-			if containsValue(from, element) {
+			if slices.Contains(from, element) {
 				continue
 			}
 			// Written by an earlier run and not rendered by this one, so the
@@ -192,10 +192,6 @@ func runsBinary(element any) bool {
 		return false
 	}
 	return namesBinary(value["command"])
-}
-
-func containsValue(list []any, want any) bool {
-	return slices.Contains(list, want)
 }
 
 // namesBinary reads a "command" value in either shape the agents write: a
