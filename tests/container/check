@@ -13,6 +13,7 @@ case "${1:?check category required}" in
     formatted=$(golangci-lint fmt --diff)
     [ -z "$formatted" ] || { printf '%s\n' "$formatted"; exit 1; }
     shell_checks
+    prettier --check .
     markdownlint-cli2
     # Configuration validation needs Git metadata, not host release history.
     git init --quiet

@@ -377,7 +377,7 @@ See the [documentation index](docs/README.md) for installation, operation, and d
 | `make e2e`                       | The end-to-end suites alone, against a real install in a container                                                            |
 | `make fuzz`                      | Every fuzz target, `FUZZTIME` each (default 30s). Time-boxed rather than exhaustive, so it is run by hand rather than by CI   |
 | `make fmt`                       | Apply the import and format rules CI checks to tracked files, with the `golangci-lint` pinned in `tests/container/Dockerfile` |
-| `make lint`                      | Containerized Go lint and formatting checks, ShellCheck, Markdown and release configuration checks                            |
+| `make lint`                      | Containerized Go lint and formatting checks, ShellCheck, Prettier, Markdown and release configuration checks                  |
 | `make shellcheck`                | The shell scripts alone, as CI checks them                                                                                    |
 | `make exec COMMAND='...'`        | A command against an isolated writable copy of tracked source                                                                 |
 | `make release-check`             | Snapshot release archives from clean source, without publishing or credentials, into a fresh directory under `dist/`          |

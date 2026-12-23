@@ -140,7 +140,7 @@ fmt:
 	@tests/container/run fmt
 
 ## lint: golangci-lint and ShellCheck, so that `make lint` covers the shell as
-## well as the Go. Markdown and release configuration use the same container
+## well as the Go. Prettier, Markdown and release configuration use the same container
 ## tools locally and in CI. `make shellcheck` still runs that check alone.
 ##
 ## `run` accepts an unknown key inside `linters.settings` and exits 0, which
