@@ -97,3 +97,14 @@ func TestReaderLsPrintsItsJSONLikeTheOtherListings(t *testing.T) {
 		t.Errorf("printed %q, want %q", out, want)
 	}
 }
+
+// A reason quotes a file name, and a terminal obeys what it is sent.
+func TestUnresolvedReasonsAreEscaped(t *testing.T) {
+	said, _ := testio.CaptureStderr(t, func() int {
+		printUnresolved([]string{"/etc/faramir/secrets/a\x1b[2J.sops.yaml: unreadable"})
+		return 0
+	})
+	if strings.Contains(said, "\x1b") || !strings.Contains(said, `\x1b[2J`) {
+		t.Errorf("wrote %q, want the escape shown, not sent", said)
+	}
+}

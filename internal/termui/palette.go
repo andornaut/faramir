@@ -22,18 +22,6 @@ type Palette struct {
 	on bool
 }
 
-// PaletteFor resolves --color for one command, printing a refusal under that
-// command's own name. A non-zero second return is the usage status to exit
-// with.
-func PaletteFor(label, when string) (Palette, int) {
-	paint, err := NewPalette(when)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "faramir %s: %v\n", label, err)
-		return paint, 2
-	}
-	return paint, 0
-}
-
 func NewPalette(when string) (Palette, error) {
 	switch when {
 	case "always":

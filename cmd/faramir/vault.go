@@ -10,6 +10,7 @@ import (
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/steps"
+	"github.com/andornaut/faramir/internal/termui"
 	"github.com/andornaut/faramir/internal/version"
 )
 
@@ -102,4 +103,12 @@ func (e *storeEdit) done(label string, code int) int {
 // config, above the secrets directory.
 func sopsRulePath(cfg *config.Config) string {
 	return hostlayout.Layout{ConfigDir: filepath.Dir(cfg.Path)}.SopsConfigPath()
+}
+
+// printUnresolved lists, under a refusal, why patterns or files were not
+// reached. Escaped: a reason quotes a file name.
+func printUnresolved(reasons []string) {
+	for _, reason := range reasons {
+		fmt.Fprintf(os.Stderr, "  %s\n", termui.Safe(reason))
+	}
 }

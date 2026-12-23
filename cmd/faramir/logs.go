@@ -65,10 +65,7 @@ func newLogsCmd() *cobra.Command {
 }
 
 func runLogs(f logsFlags, args []string) int {
-	paint, bad := termui.PaletteFor("logs", f.when)
-	if bad != 0 {
-		return bad
-	}
+	paint := paletteOf(f.when)
 
 	// Blocked rather than attempted: otherwise a bare permission error on a path
 	// the caller did not name.

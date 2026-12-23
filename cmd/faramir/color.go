@@ -33,3 +33,10 @@ func (f *colorFlag) Set(value string) error {
 	*f = colorFlag(value)
 	return nil
 }
+
+// paletteOf is the palette for a value Set accepted, or for a flags struct
+// built without the flag, whose empty value is auto.
+func paletteOf(when string) termui.Palette {
+	paint, _ := termui.NewPalette(when)
+	return paint
+}

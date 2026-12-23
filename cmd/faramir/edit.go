@@ -69,9 +69,7 @@ func runEdit(f editFlags, args []string) int {
 	target, err := vault.Resolve(managed, args[0])
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir vault edit: %v\n", err)
-		for _, reason := range unresolvable {
-			fmt.Fprintf(os.Stderr, "  %s\n", reason)
-		}
+		printUnresolved(unresolvable)
 		return 1
 	}
 

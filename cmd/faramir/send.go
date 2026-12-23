@@ -26,70 +26,14 @@ func send(prog, socketPath string, request map[string]any, asJSON, quiet bool) i
 		return brokerclient.FailureCode(err)
 	}
 
-	var response struct {
-		ExitCode     *int   `json:"exit_code"`
-		Output       string `json:"output"`
-		Truncated    bool   `json:"truncated"`
-		TimedOut     bool   `json:"timed_out"`
-		LogID        string `json:"log_id"`
-		InvalidBytes int    `json:"invalid_bytes"`
-		// The exit code is a stand-in: the executor did not report a status though
-		// the command had already run, so the code is non-zero to avoid reading as
-		// a success rather than the status itself.
-		StatusUnknown bool `json:"status_unknown"`
-		// Why a sudo inside the command was turned down, where one was: sudo
-		// reports a refusal and an expiry alike, as its own authentication
-		// failure.
-		Escalation     string `json:"escalation"`
-		EscalationCode string `json:"escalation_code"`
-		// Why a response that still carries its list is not the whole answer:
-		// refs on a degraded store.
-		Warning string `json:"warning"`
-		// What refs answers with in place of output: the bare names, printed one
-		// faramir:// URI per line.
-		Refs       []string `json:"refs"`
-		Redactions []struct {
-			Token string `json:"token"`
-			Count int    `json:"count"`
-		} `json:"redactions"`
-		Error *struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
-	}
+	var response brokerResponse
 	if err := json.Unmarshal(line, &response); err != nil {
 		fmt.Fprintf(os.Stderr, "faramir %s: malformed response: %v\n", prog, err)
 		return 1
 	}
 
 	if asJSON {
-		// Re-encoded for readability; the round trip changes nothing but the one
-		// field below.
-		var raw map[string]any
-		if err := json.Unmarshal(line, &raw); err == nil {
-			if request["op"] == brokerclient.OpStatus {
-				embedDocument(raw)
-			}
-			enc := json.NewEncoder(os.Stdout)
-			enc.SetEscapeHTML(false)
-			enc.SetIndent("", "  ")
-			// The round trip cannot fail on the encoding; an error here is the
-			// write to stdout, which is not something to discard.
-			if err := enc.Encode(raw); err != nil {
-				fmt.Fprintf(os.Stderr, "faramir %s: writing output: %v\n", prog, err)
-				return 1
-			}
-		}
-		if response.Error != nil {
-			return brokerclient.ExitFor(response.Error.Code)
-		}
-		// The same status the plain form exits with. Without this a converge run
-		// reading --json cannot tell a broker with a degraded ref from a healthy
-		// one, and a brokered command's own exit status is lost the same way.
-		if response.ExitCode != nil {
-			return *response.ExitCode
-		}
-		return 0
+		return printRawResponse(prog, line, request, response)
 	}
 
 	if response.Error != nil {
@@ -125,15 +69,97 @@ func send(prog, socketPath string, request map[string]any, asJSON, quiet bool) i
 			prog, response.EscalationCode, response.Escalation)
 	}
 
-	// The redaction count is a summary of a command that ran as asked, and is
-	// what --quiet suppresses. Everything after it says the output is not what
-	// the command produced, so a caller reading it as the command's own would be
-	// reading something else: those are reported either way. `faramir run
-	// --quiet` is how an agent runs a command, and an agent that is not told
-	// cannot ask.
+	notes := summaryNotes(response, quiet)
+	if len(notes) > 0 {
+		fmt.Fprintf(os.Stderr, "faramir %s: %s\n", prog, strings.Join(notes, "; "))
+	}
+
+	if response.Error != nil {
+		return brokerclient.ExitFor(response.Error.Code)
+	}
+	if response.ExitCode != nil {
+		return *response.ExitCode
+	}
+	return 0
+}
+
+// brokerResponse is the fields of a reply that send reads.
+type brokerResponse struct {
+	ExitCode     *int   `json:"exit_code"`
+	Output       string `json:"output"`
+	Truncated    bool   `json:"truncated"`
+	TimedOut     bool   `json:"timed_out"`
+	LogID        string `json:"log_id"`
+	InvalidBytes int    `json:"invalid_bytes"`
+	// The exit code is a stand-in: the executor did not report a status though
+	// the command had already run, so the code is non-zero to avoid reading as
+	// a success rather than the status itself.
+	StatusUnknown bool `json:"status_unknown"`
+	// Why a sudo inside the command was turned down, where one was: sudo
+	// reports a refusal and an expiry alike, as its own authentication
+	// failure.
+	Escalation     string `json:"escalation"`
+	EscalationCode string `json:"escalation_code"`
+	// Why a response that still carries its list is not the whole answer:
+	// refs on a degraded store.
+	Warning string `json:"warning"`
+	// What refs answers with in place of output: the bare names, printed one
+	// faramir:// URI per line.
+	Refs       []string `json:"refs"`
+	Redactions []struct {
+		Token string `json:"token"`
+		Count int    `json:"count"`
+	} `json:"redactions"`
+	Error *struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// printRawResponse is --json: the reply as the broker sent it, and the status
+// the plain form exits with.
+func printRawResponse(prog string, line []byte, request map[string]any, response brokerResponse) int {
+	// Re-encoded for readability; the round trip changes nothing but the one
+	// field below.
+	var raw map[string]any
+	if err := json.Unmarshal(line, &raw); err == nil {
+		if request["op"] == brokerclient.OpStatus {
+			embedDocument(raw)
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		// The round trip cannot fail on the encoding; an error here is the
+		// write to stdout, which is not something to discard.
+		if err := enc.Encode(raw); err != nil {
+			fmt.Fprintf(os.Stderr, "faramir %s: writing output: %v\n", prog, err)
+			return 1
+		}
+	}
+	if response.Error != nil {
+		return brokerclient.ExitFor(response.Error.Code)
+	}
+	// The same status the plain form exits with. Without this a converge run
+	// reading --json cannot tell a broker with a degraded ref from a healthy
+	// one, and a brokered command's own exit status is lost the same way.
+	if response.ExitCode != nil {
+		return *response.ExitCode
+	}
+	return 0
+}
+
+// summaryNotes is what stderr says about a reply after its output.
+//
+// The redaction count is a summary of a command that ran as asked, and is
+// what --quiet suppresses. Everything after it says the output is not what
+// the command produced, so a caller reading it as the command's own would be
+// reading something else: those are reported either way. `faramir run
+// --quiet` is how an agent runs a command, and an agent that is not told
+// cannot ask.
+func summaryNotes(response brokerResponse, quiet bool) []string {
 	var notes []string
 	if !quiet && len(response.Redactions) > 0 {
-		var parts []string
+		parts := make([]string, 0, len(response.Redactions))
 		for _, r := range response.Redactions {
 			parts = append(parts, fmt.Sprintf("%s×%d", r.Token, r.Count))
 		}
@@ -159,17 +185,7 @@ func send(prog, socketPath string, request map[string]any, asJSON, quiet bool) i
 	if !quiet && response.LogID != "" && response.Error == nil {
 		notes = append(notes, "log_id="+response.LogID)
 	}
-	if len(notes) > 0 {
-		fmt.Fprintf(os.Stderr, "faramir %s: %s\n", prog, strings.Join(notes, "; "))
-	}
-
-	if response.Error != nil {
-		return brokerclient.ExitFor(response.Error.Code)
-	}
-	if response.ExitCode != nil {
-		return *response.ExitCode
-	}
-	return 0
+	return notes
 }
 
 // embedDocument replaces status's output, itself a JSON document, with the

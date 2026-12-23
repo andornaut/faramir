@@ -87,10 +87,7 @@ func newSudoListCmd() *cobra.Command {
 			"broker cannot be reached.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, args []string) error {
-			paint, bad := termui.PaletteFor("sudo ls", when)
-			if bad != 0 {
-				return codeErr(bad)
-			}
+			paint := paletteOf(when)
 			if !requireRootToAnswer("sudo ls") {
 				return codeErr(1)
 			}
@@ -115,10 +112,7 @@ func newSudoWatchCmd() *cobra.Command {
 			"and prints how each approved run ended. Run it where the agent cannot type.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, args []string) error {
-			paint, bad := termui.PaletteFor("sudo watch", when)
-			if bad != 0 {
-				return codeErr(bad)
-			}
+			paint := paletteOf(when)
 			if !requireRootToAnswer("sudo watch") {
 				return codeErr(1)
 			}
@@ -169,10 +163,7 @@ func newRejectCmd() *cobra.Command {
 		Short: "Reject an escalation by id, or the pending request",
 		Args:  atMostOneArg("id"),
 		RunE: func(c *cobra.Command, args []string) error {
-			paint, bad := termui.PaletteFor("sudo reject", when)
-			if bad != 0 {
-				return codeErr(bad)
-			}
+			paint := paletteOf(when)
 			if !requireRootToAnswer("sudo reject") {
 				return codeErr(1)
 			}

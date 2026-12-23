@@ -50,10 +50,7 @@ func newVaultListCmd() *cobra.Command {
 
 func runVaultList(f vaultListFlags) int {
 	const label = "vault ls"
-	paint, bad := termui.PaletteFor(label, f.when)
-	if bad != 0 {
-		return bad
-	}
+	paint := paletteOf(f.when)
 	// The secrets directory is 2750 and the group is the keeper's, so the operator
 	// cannot list it. Blocked with the reason rather than reported as an empty
 	// store.
@@ -169,9 +166,7 @@ func runVaultRemove(f vaultRemoveFlags, name string) int {
 	target, err := vault.Resolve(managed, name)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir %s: %v\n", label, err)
-		for _, reason := range slices.Concat(failures, absent) {
-			fmt.Fprintf(os.Stderr, "  %s\n", termui.Safe(reason))
-		}
+		printUnresolved(slices.Concat(failures, absent))
 		return 1
 	}
 

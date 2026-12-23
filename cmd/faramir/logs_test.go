@@ -26,12 +26,11 @@ func TestLogsRefusesAWatchWithALogID(t *testing.T) {
 }
 
 // An unknown --color is refused before anything is read, so it is a usage error
-// rather than the exit 1 that says the log could not be reached. Decided in
-// runLogs and not only in newPalette: the status the shell sees is what tells a
-// script it was invoked wrongly.
+// rather than the exit 1 that says the log could not be reached. Decided as the
+// flag is parsed: the status the shell sees is what tells a script it was
+// invoked wrongly.
 func TestLogsRefusesAnUnknownColour(t *testing.T) {
-	f := logsFlags{when: "pink", count: 20}
-	said, code := testio.CaptureStderr(t, func() int { return runLogs(f, nil) })
+	said, code := testio.CaptureStderr(t, func() int { return run([]string{"logs", "--color", "pink"}) })
 	if code != 2 {
 		t.Errorf("faramir logs --color pink = %d, want 2 (usage)", code)
 	}

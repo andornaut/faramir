@@ -200,10 +200,7 @@ func newLinkListCmd() *cobra.Command {
 }
 
 func runLinkList(f linkFlags) int {
-	paint, bad := termui.PaletteFor("link ls", f.when)
-	if bad != 0 {
-		return bad
-	}
+	paint := paletteOf(f.when)
 	configFile, err := installedConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir link ls: %v\n", err)

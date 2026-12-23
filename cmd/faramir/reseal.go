@@ -13,6 +13,7 @@ import (
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/keeper"
 	"github.com/andornaut/faramir/internal/sopsrule"
+	"github.com/andornaut/faramir/internal/termui"
 	"github.com/andornaut/faramir/internal/vault"
 )
 
@@ -73,16 +74,14 @@ func loadStore(label, socket string, named []string,
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir %s: %v\n", label, err)
-		for _, reason := range unresolvable {
-			fmt.Fprintf(os.Stderr, "  %s\n", reason)
-		}
+		printUnresolved(unresolvable)
 		return nil, 1
 	}
 	// Reported even when enough resolved to proceed, unlike edit, which opens the
 	// one file it was asked for: here a pattern that named nothing is a managed
 	// file this run did not reach.
 	for _, reason := range unresolvable {
-		fmt.Fprintf(os.Stderr, "faramir %s: not reached: %s\n", label, reason)
+		fmt.Fprintf(os.Stderr, "faramir %s: not reached: %s\n", label, termui.Safe(reason))
 	}
 
 	// This install's own rule, and no flag naming another: these commands make

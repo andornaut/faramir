@@ -266,10 +266,7 @@ func newBlockListCmd() *cobra.Command {
 }
 
 func runBlockList(f blockFlags) int {
-	paint, bad := termui.PaletteFor("block ls", f.when)
-	if bad != 0 {
-		return bad
-	}
+	paint := paletteOf(f.when)
 	configFile, err := installedConfigFile(socketDefault())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir block ls: %v\n", err)
