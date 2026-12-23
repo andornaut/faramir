@@ -252,8 +252,13 @@ else
   ok "pi-roam: the plugin is installed at $ROAM"
   grep -q 'pi-roam apply' /tmp/roam-init.log && ok "pi-roam: init says how a running server loads it" \
     || bad "pi-roam: init did not say the server has to load it"
-  /usr/local/bin/faramir init --agent-user op --agent pi-roam 2>&1 | grep -q 'pi-roam apply' \
-    && bad "pi-roam: a run that changed nothing said it again" || ok "pi-roam: and only when it wrote something"
+  if ! out=$(/usr/local/bin/faramir init --agent-user op --agent pi-roam 2>&1); then
+    bad "pi-roam: the second init failed: $(tail -2 <<<"$out")"
+  elif grep -q 'pi-roam apply' <<<"$out"; then
+    bad "pi-roam: a run that changed nothing said it again"
+  else
+    ok "pi-roam: and only when it wrote something"
+  fi
   # Pi Roam refuses a plugin folder that others, or a shared group, may write to.
   loose=$(find "$HOME_OP/.config/pi" \( ! -user op -o ! -group "$(id -gn op)" -o -perm /022 \) 2>/dev/null)
   [ -z "$loose" ] && ok "pi-roam: Pi Roam can trust the folder" || bad "pi-roam: loose ownership or mode: $loose"

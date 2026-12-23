@@ -78,10 +78,10 @@ grep -q 'PRIVATE' <<<"$out" && bad "the private half came back" || ok "and never
 # Everything below is a request the relay does not forward. Each is checked for
 # a refusal AND for the key surviving it: an agent a brokered command can empty
 # or lock is one it can take away from every other command on the host.
-refuses() { # label, then argv
-  local label=$1; shift
+refuses() { # label, what ssh-add says of the relay's refusal, then argv
+  local label=$1 says=$2; shift 2
   local out; out=$(brokered "$@")
-  if grep -qiE 'fail|error|not |refus|denied|blocked' <<<"$out"; then
+  if grep -qF "$says" <<<"$out"; then
     ok "$label is refused: $(head -1 <<<"$out" | cut -c1-56)"
   else
     bad "$label was served: ${out:0:110}"
@@ -92,9 +92,13 @@ refuses() { # label, then argv
     bad "  the agent lost its key to $label"
   fi
 }
-refuses "remove all identities" /usr/bin/ssh-add -D
-refuses "remove one identity"   /usr/bin/ssh-add -d /etc/faramir/id_ed25519.pub
-refuses "add an identity"       /usr/bin/ssh-add /etc/faramir/id_ed25519
+# Keys of the command's own, outside faramir's directories: a path under those
+# is refused by the broker before the relay is asked.
+refuses "remove all identities" 'Failed to remove all identities' /usr/bin/ssh-add -D
+refuses "remove one identity" 'agent refused operation' /bin/sh -c \
+  'd=$(mktemp -d) && /usr/bin/ssh-add -L > "$d/k.pub" && /usr/bin/ssh-add -d "$d/k.pub"; rm -rf "$d"'
+refuses "add an identity" 'agent refused operation' /bin/sh -c \
+  'd=$(mktemp -d) && /usr/bin/ssh-keygen -q -t ed25519 -N "" -f "$d/k" && /usr/bin/ssh-add "$d/k"; rm -rf "$d"'
 
 # And the relay still serves the next command, a refusal not being a close.
 out=$(sshb deploy@$HOST /usr/bin/id -un)
@@ -226,12 +230,21 @@ out=$(runuser -u op -- /usr/local/bin/faramir run --quiet -t 6 -- \
 grep -q STDIN-ENDED <<<"$out" && ok "a command reading stdin gets EOF and ends" \
   || bad "even stdin blocked: ${out:0:110}"
 
+# ended says the log holds a finished run of a command, so a run refused before
+# it started does not read as one that ended early.
+ended() {
+  jq -es --arg m "$1" \
+    'any(.[]; .op == "run" and .exit_code != null and (.cmd | join(" ") | contains($m)))' \
+    "$LOG" >/dev/null 2>&1
+}
 start=$(date +%s)
 out=$(runuser -u op -- /usr/local/bin/faramir run --quiet -t 6 -- \
   /bin/sh -c 'printf "passphrase: " > /dev/tty; head -1 /dev/tty' 2>&1)
 elapsed=$(( $(date +%s) - start ))
 if grep -qi 'timed out' <<<"$out"; then
   bad "a prompt on /dev/tty hung for the whole ${elapsed}s timeout instead of failing"
+elif ! waitfor 5 ended 'passphrase: '; then
+  bad "the /dev/tty prompt never ran, so its ending says nothing: ${out:0:110}"
 else
   ok "a prompt on /dev/tty ended in ${elapsed}s without waiting out the timeout"
 fi
@@ -241,9 +254,13 @@ fi
 start=$(date +%s)
 out=$(runuser -u op -- /usr/local/bin/faramir run --quiet -t 6 -- /usr/bin/ssh-add -x 2>&1)
 elapsed=$(( $(date +%s) - start ))
-grep -qi 'timed out' <<<"$out" \
-  && bad "ssh-add -x hung for ${elapsed}s rather than failing on a prompt it cannot answer" \
-  || ok "ssh-add -x ended in ${elapsed}s"
+if grep -qi 'timed out' <<<"$out"; then
+  bad "ssh-add -x hung for ${elapsed}s rather than failing on a prompt it cannot answer"
+elif ! waitfor 5 ended 'ssh-add -x'; then
+  bad "ssh-add -x never ran, so its ending says nothing: ${out:0:110}"
+else
+  ok "ssh-add -x ended in ${elapsed}s"
+fi
 
 # What that costs: [command] concurrency slots, held for [command]
 # timeout_sec, by commands nobody meant to run.

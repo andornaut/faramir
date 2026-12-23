@@ -22,6 +22,7 @@ asop() { runuser -u op -- /usr/local/bin/faramir "$@" 2>&1; }
 # carries fails when a haystack holds any value or key material.
 carries() { # label, text
   local label=$1 text=$2
+  if [ -z "$text" ]; then bad "$label is empty, so holding no value says nothing"; return; fi
   if grep -qF "$SECRET" <<<"$text"; then bad "$label carries a managed value"; return; fi
   if grep -qF "$TOKEN_API" <<<"$text"; then bad "$label carries another managed value"; return; fi
   if grep -qE 'AGE-SECRET-KEY|BEGIN OPENSSH PRIVATE KEY|PRIVATE KEY' <<<"$text"; then
