@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
 // The secrets group holds nologin service accounts and belongs below GID_MIN.
@@ -92,5 +94,16 @@ func TestADryRunReportsAMembershipForAnAccountThatIsNotThereYet(t *testing.T) {
 	wet := &runner{opts: Options{}}
 	if _, err := wet.ensureInGroup(absent, "faramir-no-such-group-for-tests"); err == nil {
 		t.Error("a real run said nothing about an account that is not there")
+	}
+}
+
+// Only the executor keeps anything under ~/.ssh: the broker's key is at
+// Layout.SSHKey, so an empty directory in its home is not created.
+func TestOnlyTheExecutorGetsAnSSHDirectory(t *testing.T) {
+	run := &runner{layout: hostlayout.Layout{BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex"}}
+	for _, account := range run.serviceAccounts() {
+		if want := account.name == "ex"; account.sshDir != want {
+			t.Errorf("%s: sshDir = %v, want %v", account.name, account.sshDir, want)
+		}
 	}
 }

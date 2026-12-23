@@ -94,8 +94,8 @@ func Dirs(layout hostlayout.Layout) []string {
 	dirs = append(dirs,
 		layout.ConfigDir, layout.SecretsDir(), layout.LogDir, layout.LibexecDir)
 	// The three service accounts' own directories, which systemd creates from
-	// StateDirectory= and the units use as those accounts' homes: the broker's
-	// and the executor's .ssh among them. Derived from the account names the way
+	// StateDirectory= and the units use as those accounts' homes: the
+	// executor's .ssh among them. Derived from the account names the way
 	// systemd derives them, so a --broker-user of another name moves with it.
 	//
 	// Defaulted like the directories above, and for the same reason: a caller

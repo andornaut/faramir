@@ -91,8 +91,8 @@ ReadWritePaths={{.LogDir}}
 # mount-namespace error rather than the broker reporting what is wrong.
 ReadWritePaths=-{{.RunDir}}
 
-# The broker's home: SSH keys for managed hosts, and ~/.ansible/tmp, which
-# ansible-playbook creates unconditionally.
+# The broker's home, writable for the programs it execs: ssh-agent, ssh-add and
+# the notifier. faramir keeps nothing in it; the SSH key is at [ssh] key.
 StateDirectory={{.BrokerUser}}
 LogsDirectory=faramir
 # 0750, not systemd's default 0755: a world-traversable directory hands every

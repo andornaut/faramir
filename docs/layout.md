@@ -28,7 +28,7 @@ Every path the install creates, what owns it, and what each account can reach th
 <config-dir>/.sops.yaml         0644 root:root, the creation rule; above the secrets directory, not in it
 <config-file>                  0644 root:root, faramir's own, rewritten every run
 
-/var/lib/faramir-broker/        the broker's home, a StateDirectory=; .ssh/ 0700
+/var/lib/faramir-broker/        the broker's home, a StateDirectory=
 /var/lib/faramir-keeper/        the keeper's home, a StateDirectory= as well
 /var/lib/faramir-exec/          the child's HOME; .ssh/ 0700
   .ssh/known_hosts              0644 faramir-exec:faramir-exec, only with --known-hosts
@@ -81,7 +81,7 @@ The section says what the deny rules cannot: why they refuse, and what to do ins
 
 ## What the modes decide
 
-- **A brokered command** can write the working tree and reach the broker socket. Its output is redacted and audited like any other. It cannot reach the age key by any route. The modes above refuse it the key file, the secrets directory, the keeper socket, the audit log and the SSH keys. No request returns the key, and nothing puts `SOPS_AGE_KEY` in its environment.
+- **A brokered command** can write the working tree and reach the broker socket. Its output is redacted and audited like any other. It cannot reach the age key by any route. The modes above refuse it the key file, the secrets directory, the keeper socket, the audit log and the SSH key. No request returns the key, and nothing puts `SOPS_AGE_KEY` in its environment.
 - **`0400 faramir-keeper` denies the operator the key wherever it is.** Owning the directory is permission to unlink the file, not to read it. Replacing the key causes denial of service, not disclosure: secrets encrypted to the old key decrypt for nobody. Nothing starts the keeper at boot; only the three `.socket` units are enabled.
 - **The `--allow-sudo` files are `root:root`** because they decide who becomes root, so the account they govern must not be able to write them. Re-running `init` without the flag removes all of them, the `# BEGIN faramir` block included.
 - **The directory directly holding a file the enrolment wrote is sticky as well as setgid**, so only the file's owner can unlink or rename inside it. The tree root is deliberately not sticky. The consequences are in [operating.md](operating.md#the-files-an-install-writes-into-your-agents-config).

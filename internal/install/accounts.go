@@ -33,9 +33,9 @@ import (
 type serviceAccount struct {
 	name string
 	home string
-	// sshDir creates ~/.ssh, 0700. The executor's holds the known_hosts that
-	// --known-hosts pins. The broker's identity defaults to the config directory
-	// (see Layout.SSHKey), so its own is empty unless --ssh-key points there.
+	// sshDir creates ~/.ssh, 0700, for the executor: it holds the known_hosts
+	// that --known-hosts pins. The broker's identity is at Layout.SSHKey, whose
+	// directory stepSSHKey creates wherever it is.
 	sshDir bool
 	// clientGroup joins Layout.ClientGroup, which for a service account is for the
 	// tree rather than for the socket: the broker stats a request's cwd and the
@@ -47,7 +47,7 @@ func (r *runner) serviceAccounts() []serviceAccount {
 	return []serviceAccount{
 		// In the client group because it stats a request's cwd, which may sit
 		// inside a 0700 home.
-		{name: r.layout.BrokerUser, home: r.layout.BrokerHome(), sshDir: true, clientGroup: true},
+		{name: r.layout.BrokerUser, home: r.layout.BrokerHome(), clientGroup: true},
 		// The keeper holds the age key and nothing else; a home only because sops
 		// writes ~/.config. Out of the client group: it opens no path under a
 		// home, and it is the one uid that can decrypt every managed file.
