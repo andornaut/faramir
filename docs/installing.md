@@ -2,10 +2,7 @@
 
 `faramir init` creates the accounts and groups, creates the age key, installs the binary, the deny list and the docs, renders the config and the systemd units, and starts the sockets. It is idempotent, so re-running it is also how you upgrade. It does not migrate: it writes this version's layout and leaves an older version's files alone.
 
-```bash
-make build
-sudo ./bin/faramir init
-```
+Get the binary from [an archive or a source build](../README.md#installation); both end by running `init`.
 
 New installs generate a hybrid age identity and require SOPS 3.12.1 or newer. An existing install keeps its identity, recipient configuration and encrypted files.
 

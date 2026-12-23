@@ -59,7 +59,7 @@ Something over SSH | Nothing for the value: `init` renders `[ssh] key` and the c
 - Request a pipeline explicitly as `["bash", "-lc", "…"]`. The broker never hands a string to a shell.
 - A bare command name is looked up on `[command.env] PATH`. Add venv, pipx and shim directories there.
 - A tool that decrypts sops itself cannot be onboarded. Give it named values instead.
-- Use `sudo faramir enrol <tree>` to share the tree and configure the agents it detects (Codex from your home). If only broker execution needs access, use `sudo faramir share --group NAME <tree>` instead: it changes no agent configuration and writes no enrollment record. Neither injection nor ref listing requires enrollment.
+- Use `sudo faramir enrol <tree>` to share the tree and configure the agents it detects (Codex from your home). If only broker execution needs access, use `sudo faramir share --group NAME <tree>` instead: it changes no agent configuration and writes no enrolment record. Neither injection nor ref listing requires enrolment.
 
 Agent routing and permission behavior are described in
 [coding-agents.md](coding-agents.md#what-each-agent-gets). Automatic output

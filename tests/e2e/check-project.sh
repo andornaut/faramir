@@ -757,8 +757,8 @@ grep -q 'legacy project instructions' <<<"$out" && ok "operator migration is rep
 D=$(tree /home/op/p-instr-codex)
 printf '# Notes\n' > "$D/CLAUDE.md"; chown $OP:$OP "$D/CLAUDE.md"
 enrol "$D" --agent claude --agent codex >/dev/null 2>&1
-[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "multi-agent enrollment preserves legacy text" \
-  || bad "multi-agent enrollment changed legacy text"
+[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "multi-agent enrolment preserves legacy text" \
+  || bad "multi-agent enrolment changed legacy text"
 grep -q '^# Credentials' "$D/AGENTS.md" \
   && ok "all harnesses receive canonical project credentials" \
   || bad "the canonical credentials section is missing"

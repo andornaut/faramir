@@ -91,13 +91,13 @@ The section says what the deny rules cannot: why they refuse, and what to do ins
 
 ## Sharing a working tree
 
-**Enrollment and `share` change filesystem ownership and permissions only inside the named tree.** Everywhere else they check and report. `share` grants access without agent configuration or an enrollment record and retains private descendants and user ownership. The directories above the tree are not part of it, so the operator grants the traversal `faramir-exec` needs through a `0700` home:
+**Enrolment and `share` change filesystem ownership and permissions only inside the named tree.** Everywhere else they check and report. `share` grants access without agent configuration or an enrolment record and retains private descendants and user ownership. The directories above the tree are not part of it, so the operator grants the traversal `faramir-exec` needs through a `0700` home:
 
 - Every ancestor from the filesystem root must permit the selected group's traversal through its mode or access ACL. Execute alone permits traversal without listing. `enrol` and `share` refuse unreachable trees and report each blocking directory. Mode-only blockers name `chgrp` and `chmod` remedies; ACL blockers require a group search grant and an effective ACL mask.
 - Never `chmod o+x`. That grants the same to every account on the machine.
 - Everyone in the group gets that traversal, so keep membership to the accounts that need it.
 - An already traversable directory is accepted as it is, using the kernel's owner, named-user, group and other precedence. Neither command tightens an ancestor the operator left open.
 - Membership is a permission, not a mount, so an encrypted home still unmounts at logout. A brokered command running at the time holds it open.
-- Enrollment gives the tree itself `2770`, group-readable and group-writable, because a brokered command runs in it and writes to it. That covers the whole tree, so a `.env` or `.pem` in the checkout is shared along with the code. The agent settings faramir manages are regrouped but deliberately not made group-writable. `enrol` reports how many paths it changed, how many it left at their own mode, and how many directories it closed to unlink by anyone but their owner.
+- Enrolment gives the tree itself `2770`, group-readable and group-writable, because a brokered command runs in it and writes to it. That covers the whole tree, so a `.env` or `.pem` in the checkout is shared along with the code. The agent settings faramir manages are regrouped but deliberately not made group-writable. `enrol` reports how many paths it changed, how many it left at their own mode, and how many directories it closed to unlink by anyone but their owner.
 
 Group access does not change the executor's service sandbox. Without `--allow-sudo`, the generated unit uses `ProtectSystem=strict` and permits working-tree writes beneath `/home`. Both commands warn when sharing elsewhere on such an install. Check the effective unit and operator drop-ins before changing `ReadWritePaths=`: an existing override may already permit the path.

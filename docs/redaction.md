@@ -54,12 +54,14 @@ base64 URL-safe, padded and unpadded | JWTs, signed URLs
 base32, padded and unpadded | TOTP seeds, `otpauth://` URIs, some token formats
 hex, lower and upper case, contiguous | `xxd -p`, `hexdump -ve '/1 "%02x"'`, Python's `bytes.hex()`, hex BLOB columns
 percent-encoded, in the `quote(safe="")`, `encodeURIComponent` and `encodeURI` safe sets, each in upper and lower hex, and with `%20` or `+` for a space | any URL or form body carrying a credential
-JSON string-escaped, with non-ASCII left as UTF-8 or escaped to lower-case `\uXXXX` (a surrogate pair for an astral rune), each with and without `\/` | `-vvv` output, API responses, Go's `encoding/json`, `json.dumps`, PHP's `json_encode`
+JSON string-escaped, with non-ASCII left as UTF-8 or escaped to lower-case `\uXXXX` (a surrogate pair for an astral rune), each with and without `\/` | `-vvv` output, API responses, Go's `encoding/json`, including its default HTML escaping of `&`, `<` and `>`, `json.dumps`, PHP's `json_encode`
 shell single-quoted, both the `'\''` and `'"'"'` escapes | `set -x` traces, Python's `shlex.quote`
 shell double-quoted (`\\`, `\$`, `` \` ``, `\"`) | `set -x` traces
 every variant above of the value as stage 1 would leave it, where that stripped form still clears the policy | a stored value carrying a CRLF, a control or an escape, which never appears in output the way it appears in the store
 
 Not covered, and never will be: backslash re-quoting, whether from `printf %q` or Python's `repr`, and any deliberate transform (`\| rev`, `\| tr a-z A-Z`, a hash). The child chooses its own output encoding.
+
+The base64 and base32 rows are the encoding of the value alone. A value inside a longer encoded input is caught only where it starts on a 3-byte boundary of that input (5-byte for base32), and then up to its last whole group.
 
 The hex row is the contiguous rendering, one byte after another. A dump that separates the bytes is a different string and is not covered: `od -An -tx1` and `hexdump -C` space them, `hexdump` with no arguments writes byte-swapped 16-bit words, and `openssl x509 -text` colons them. Each has a separator chosen by the tool, which is the same unbounded space the next paragraph describes.
 

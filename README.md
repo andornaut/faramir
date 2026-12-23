@@ -132,7 +132,7 @@ What a record contains, and the rules a command does not state: [docs/operating.
 
 ## Installation
 
-Requires [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops), and Docker to build from source. The binary is static, so the host needs no interpreter. The agent's session needs `XDG_RUNTIME_DIR`: the hook writes captured output there before redacting it, and refuses every Bash command rather than write it where another account could read it.
+Requires [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops) 3.12.1 or newer, and Docker to build from source. The binary is static, so the host needs no interpreter. The agent's session needs `XDG_RUNTIME_DIR`: the hook writes captured output there before redacting it, and refuses every Bash command rather than write it where another account could read it.
 
 ### Pre-compiled binary
 
@@ -172,7 +172,7 @@ From a bare host to a redacted command in seven steps.
 3. **Check it** with `sudo faramir doctor`. It reports whether the install works and, as root, what each account can reach. Without root it still runs, and reports what it could not check as unasked rather than as passing. [What it checks](docs/operating.md#checking-an-install).
 4. **Declare what this machine should block.** A fresh install refuses only its own files, so your SSH key stays readable to your agent until you declare it. [Below](#declaring-blocked-paths-and-commands).
 5. **Write a value** with `sudo faramir vault add svc`. A document holding `token` under `svc` serves `faramir://svc/token`. [Writing the values](#onboarding-a-project).
-6. **Enrol a tree if you want agent setup**, with `sudo faramir enrol <tree>`. Enrollment configures routing and shares filesystem access. Broker commands also work without it. [What an enrolment writes, and how to share access alone](#onboarding-a-project).
+6. **Enrol a tree if you want agent setup**, with `sudo faramir enrol <tree>`. Enrolment configures routing and shares filesystem access. Broker commands also work without it. [What an enrolment writes, and how to share access alone](#onboarding-a-project).
 7. **Run something.** `faramir refs` lists what the broker serves, and `faramir run` injects one into a command:
 
 ```bash
@@ -232,7 +232,7 @@ That refuses `ls` and `chmod` as well as `cat`, so nothing can rotate the file. 
 
 What to run in an enrolled tree: [below](#running-commands).
 
-Enrollment is optional for broker commands. To grant filesystem access alone,
+Enrolment is optional for broker commands. To grant filesystem access alone,
 run `sudo faramir share --group NAME DIR`. The directory gains group read/write,
 traversal and setgid. Only already group-readable, non-hidden descendants are
 shared. Hidden entries, private files and directories, configured blocked or
@@ -304,7 +304,7 @@ faramir redact -- ./deploy.sh
 `--quiet` | Suppress the redaction summary on stderr, and the `log_id` of a command that ran. Only those: a refused request still prints its `log_id`, why a `sudo` was refused is printed either way, and so is every note saying the output is not what the command produced, truncation included
 `--cwd`/`-C` | Where the command runs. A relative path is resolved against the caller's directory, which is also the default
 `--timeout`/`-t` | How long before the broker kills it: a duration (`90s`, `5m`) or a bare number of seconds, in whole seconds. Defaults to `[command] timeout_sec`; `max_timeout_sec` is the ceiling
-`--json` | The raw response. Every broker-facing command accepts it except `redact`, whose output is the redaction itself, and `sudo watch`, which answers at a terminal. For `status`, `output` is the status document as an object rather than a string holding it
+`--json` | The broker's response as JSON; `sudo ls --json` prints the questions instead. Every broker-facing command accepts it except `redact`, whose output is the redaction itself, and `sudo watch`, which answers at a terminal. For `status`, `output` is the status document as an object rather than a string holding it
 
 - Without `--stdin`, a pipeline is refused rather than dropped. `faramir run` does not own the file on its standard input, so a `while read ... done < hosts.txt` loop and an `ssh host 'faramir run …'` session keep theirs. An anonymous pipe every writer has closed with nothing in it is not refused, since that is what a program driving `faramir run` as a subprocess hands it. A FIFO stays refused, since another writer can open one after the last has closed.
 - Flags after the program name belong to the program. Parsing stops at the first non-flag word, so `--` works but is not required.
@@ -347,7 +347,7 @@ The record, and sudo | `logs`, `sudo approve`, `sudo ls`, `sudo reject`, `sudo w
 
 ### What the agent runs
 
-Faramir lets commands use secret values without exposing them to the agent. Use `faramir run` for broker-managed credentials, configured SSH access to fleet hosts unavailable to the regular account, or operator-requested sudo when enabled, with explicit approval per command. Commands that need none of these run normally, including Git fetch and push using existing authentication. Enrollment alone does not require explicit wrapping. Secret protections, deny rules and automatic routing hooks still apply.
+Faramir lets commands use secret values without exposing them to the agent. Use `faramir run` for broker-managed credentials, configured SSH access to fleet hosts unavailable to the regular account, or operator-requested sudo when enabled, with explicit approval per command. Commands that need none of these run normally, including Git fetch and push using existing authentication. Enrolment alone does not require explicit wrapping. Secret protections, deny rules and automatic routing hooks still apply.
 
 Command | What it is for
 --- | ---
@@ -377,7 +377,7 @@ Target | Does
 `make e2e` | The end-to-end suites alone, against a real install in a container
 `make coverage` | Race-enabled Go suite plus per-function report
 `make fuzz` | Every fuzz target, `FUZZTIME` each (default 30s). Time-boxed rather than exhaustive, so it is run by hand rather than by CI
-`make fmt` | Apply the import and format rules CI checks
+`make fmt` | Apply the import and format rules CI checks. Runs the host's `golangci-lint`, the one target that is not containerized; CI checks with the version pinned in `tests/container/Dockerfile`
 `make lint` | Containerized Go lint and formatting checks, ShellCheck, Markdown and release configuration checks
 `make shellcheck` | The shell scripts alone, as CI checks them
 `make exec COMMAND='...'` | A command against an isolated writable copy of tracked source

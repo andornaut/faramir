@@ -138,10 +138,10 @@ the agent: `faramir run` provides broker-managed credentials and configured SSH
 access to fleet hosts unavailable to the regular account. When sudo is enabled,
 both also require operator-requested commands and explicit approval. Commands
 that need none of these run normally, including Git fetch and push using existing
-authentication. Enrollment alone does not require explicit wrapping. Secret
+authentication. Enrolment alone does not require explicit wrapping. Secret
 protections, deny rules and automatic routing hooks still apply.
 
-Every project uses `AGENTS.md`. Enrollment writes one managed section per
+Every project uses `AGENTS.md`. Enrolment writes one managed section per
 physical instruction file, combining the shared credential policy and the notes
 for all enabled harnesses. Adding a harness retains previously enrolled harnesses
 that are still enabled. Re-enrolling another harness does not restore removed
@@ -158,7 +158,7 @@ project file. See [Claude Code memory](https://code.claude.com/docs/en/memory#ag
 
 ### Migrating legacy project instructions
 
-Enrollment reports legacy instruction files and symlinks without deleting them.
+Enrolment reports legacy instruction files and symlinks without deleting them.
 It never discards user text or removes a managed credentials block. If the
 canonical filename is a symlink to a legacy file, the shared section is updated
 once in that physical file; replace the canonical symlink with a regular file
@@ -168,7 +168,7 @@ containing its target's complete text before deleting the legacy target.
    `sudo faramir enrol PROJECT --agent claude --agent codex` with the project's
    enabled harnesses. Check `--dry-run` first if needed.
 2. Verify that `PROJECT/AGENTS.md` contains one complete managed credentials
-   section and all enabled harnesses. Resolve any enrollment error before cleanup.
+   section and all enabled harnesses. Resolve any enrolment error before cleanup.
 3. Move user-authored instructions from legacy files into that file, outside its
    managed section. Remove obsolete imports instead of copying wrappers. For a
    symlink, preserve any user text in its target before removing only the link.
@@ -430,7 +430,7 @@ separately, so a release that rewrites one of them brings the reminder back.
 `faramir doctor` fails on a hook that is still untrusted; Codex also reports it
 at startup. See [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks).
 
-After enrollment or a hook-definition change, start a fresh Codex session in
+After enrolment or a hook-definition change, start a fresh Codex session in
 the project and check `/hooks`. `doctor` compares files and recorded trust on
 disk; a passing check does not prove an already-running thread loaded the hook.
 
