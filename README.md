@@ -340,7 +340,7 @@ The install | `doctor`, `enrol`, `init`, `reload`, `share`, `unenrol`, `uninstal
 The managed store | `vault add`, `vault edit`, `vault ls`, `vault rm`
 Who can decrypt it | `reader add`, `reader ls`, `reader reseal`, `reader rm`
 A secret another tool owns | `link add`, `link ls`, `link rm`
-A path, name or command blocked from the agent | `block add`, `block ls`, `block rm`
+A path or command blocked from the agent | `block add`, `block ls`, `block rm`
 The record, and sudo | `logs`, `sudo approve`, `sudo ls`, `sudo reject`, `sudo watch`
 
 `init`, `enrol`, `unenrol`, the four `link` and `block` edits and `reader add`, `reader rm` and `reader reseal` are idempotent, so a configuration manager can declare every entry on every run. They and `vault add` and `vault rm` take `--dry-run`, which writes nothing and reports what a real run would change, and `--json`, which prints one document of `steps`, each with a `changed` flag, and an overall `changed`. `vault add` refuses a file that exists, and `vault rm` one that does not.
