@@ -102,7 +102,9 @@ LogsDirectoryMode=0750
 # Two descriptors per relayed ssh-agent connection, and a playbook authenticates
 # to as many hosts at once as -f allows.
 LimitNOFILE=8192
-# AF_INET/AF_INET6/AF_NETLINK: the broker runs Ansible over SSH.
+# AF_INET/AF_INET6/AF_NETLINK are for [sudo] notify_command alone, which may
+# be a network command. The broker itself, ssh-agent and ssh-add use AF_UNIX
+# only; brokered commands run in faramir-exec.service.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallFilter=@system-service
 SystemCallArchitectures=native
@@ -129,7 +131,7 @@ UMask=0077
 # is NOT on this list is a regression.
 #
 #   PrivateNetwork=, IPAddressDeny=, RestrictAddressFamilies=~AF_(INET|INET6|NETLINK)
-#       Ansible over SSH needs the network; egress control is a non-goal.
+#       The notifier may push over the network; egress control is a non-goal.
 #   PrivateDevices=, DeviceAllow=
 #       Every child runs on a PTY, so /dev/ptmx and char-pts, narrowed to those.
 #   RestrictAddressFamilies=~AF_UNIX
