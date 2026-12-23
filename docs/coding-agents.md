@@ -17,7 +17,6 @@ A backgrounded command streams rather than buffering | Yes | Yes | Yes | Yes | Y
 File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
 &nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No | No
 &nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-The route reaches the agent | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
 Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
 Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A | N/A | N/A
 Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions
