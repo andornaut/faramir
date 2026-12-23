@@ -1,9 +1,11 @@
 package keeper
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/config"
@@ -188,5 +190,34 @@ func TestARequestOfAnotherReleaseIsRefused(t *testing.T) {
 				t.Error("a refused request came back with values")
 			}
 		})
+	}
+}
+
+// flakyListener fails its first Accept with an error worth retrying, then
+// reports itself closed.
+type flakyListener struct {
+	net.Listener
+
+	accepts int
+}
+
+func (l *flakyListener) Accept() (net.Conn, error) {
+	l.accepts++
+	if l.accepts == 1 {
+		return nil, syscall.EMFILE
+	}
+	return nil, net.ErrClosed
+}
+
+// Descriptor exhaustion is not the listener closing: the keeper stays up and
+// accepts again, as the broker and the executor do.
+func TestServeRetriesAnAcceptThatCanRecover(t *testing.T) {
+	ln := &flakyListener{}
+	k := &Keeper{ln: ln}
+	if err := k.Serve(); err != nil {
+		t.Fatal(err)
+	}
+	if ln.accepts != 2 {
+		t.Errorf("Accept was called %d time(s), want a retry after EMFILE", ln.accepts)
 	}
 }

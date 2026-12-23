@@ -65,12 +65,21 @@ func (k *Keeper) Listen() (net.Listener, error) {
 // is the only client and holds a single-flight latch across a refresh, which is
 // what keeps a poll from queueing behind a long get_values.
 func (k *Keeper) Serve() error {
+	delay := time.Duration(0)
 	for {
 		conn, err := k.ln.Accept()
 		if err != nil {
-			// A closed listener is how this ends: Close closes it.
-			return nil //nolint:nilerr // the close is the stop signal
+			next, retry := sockutil.RetryAccept(err, delay)
+			if !retry {
+				// A closed listener is how this ends: Close closes it.
+				return nil
+			}
+			delay = next
+			log.Printf("keeper could not accept (%v); retrying in %v", err, delay)
+			time.Sleep(delay)
+			continue
 		}
+		delay = 0
 		k.serveConnection(conn)
 	}
 }
