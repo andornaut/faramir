@@ -390,8 +390,8 @@ func refuseEnrolledTrees(configDir string, paths []string) error {
 }
 
 // coversPath reports whether the rule an entry renders would reach inner. It is
-// containsPath for a literal entry, and a prefix match for the trailing-wildcard
-// form, which containsPath answers "no" for while the rendered rule answers
+// hostfs.Encloses for a literal entry, and a prefix match for the trailing-wildcard
+// form, which Encloses answers "no" for while the rendered rule answers
 // "yes": filepath.Rel compares path elements, so "/home/op/pro*" does not hold
 // "/home/op/project" by that reading, and DirUnder's subject matches every file
 // in it. An entry that reached a tree without ever spelling its name was
@@ -405,14 +405,7 @@ func coversPath(entry, inner string) bool {
 	if literal, isPrefix := denyrules.TrailingPrefix(entry); isPrefix {
 		return strings.HasPrefix(filepath.Clean(inner), literal)
 	}
-	return containsPath(entry, inner)
-}
-
-// containsPath reports whether inner is dir itself or somewhere under it, by
-// path element: /home/op2 is not under /home/op.
-func containsPath(dir, inner string) bool {
-	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(inner))
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return hostfs.Encloses(entry, inner)
 }
 
 // blockedWarnings is what one entry is worth saying about once it is written.
