@@ -126,18 +126,16 @@ func TestBaseRefusedOnAFileThatIsNotThere(t *testing.T) {
 	}
 }
 
-func TestANameEntryIsRefusedAndSaysWhereTheFormWent(t *testing.T) {
+// The key is not one a block entry has, and the refusal lists the ones it does.
+func TestANameKeyIsRefusedAsUnknown(t *testing.T) {
 	_, err := load(t, minimal+`
 [[secret.block]]
 name = "*.htpasswd"
 `)
 	if err == nil {
-		t.Fatal("a name entry loaded, and the form no longer renders any rule")
+		t.Fatal("an entry carrying a name key loaded")
 	}
-	// Naming the form is the whole point: rejectUnknownKeys would answer this
-	// with "unknown key", which does not say that a path entry is the
-	// replacement or that the rule it used to render is gone.
-	for _, want := range []string{"*.htpasswd", "no longer supported", "path entry"} {
+	for _, want := range []string{"unknown key", "name", "path"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("refusal is %q, want it to say %q", err, want)
 		}

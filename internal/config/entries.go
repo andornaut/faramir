@@ -223,16 +223,6 @@ func loadBlocked(value any, where string) ([]BlockedPath, error) {
 	seen := map[string]bool{}
 	for i, entry := range entries {
 		at := fmt.Sprintf("%s: [[secret.block]] #%d", where, i+1)
-		// CLEANUP (added 2026-08-29): the name form is gone. Answered here, ahead
-		// of rejectUnknownKeys and without "name" among the keys it advertises, so
-		// that an operator is never shown the form as valid and then refused for
-		// writing it. Remove once no config on this host declares one.
-		if removed, err := str(entry["name"], at, ""); err != nil {
-			return nil, err
-		} else if removed != "" {
-			return nil, fmt.Errorf("%s: name %q is no longer supported. Use a path entry",
-				at, Shown(removed))
-		}
 		if err := rejectUnknownKeys(entry, blockKeys, at); err != nil {
 			return nil, err
 		}
