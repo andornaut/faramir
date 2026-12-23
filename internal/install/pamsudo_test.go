@@ -31,10 +31,10 @@ func TestTheBlockGoesAboveEverythingThatAuthenticates(t *testing.T) {
 	if !strings.HasPrefix(string(body), hostsudo.PamBlockBegin) {
 		t.Errorf("the block is not at the top of the stack:\n%s", body)
 	}
-	// And the first module the stack reaches is the branch itself, not something
-	// the executor would meet before it.
-	if first := hostsudo.FirstAuthLine(body); !strings.Contains(first, "pam_succeed_if.so") {
-		t.Errorf("the first auth line is not the branch: %q", first)
+	// And the check doctor runs finds nothing ahead of the branch, nor anything
+	// else wrong with it.
+	if problem := hostsudo.BranchProblem(run.layout.ExecUser, run.layout.PamHelper()); problem != "" {
+		t.Errorf("the branch that landed does not pass its own check: %s", problem)
 	}
 	// And what the file already said is still there, all of it.
 	if !strings.Contains(string(body), layouttest.StockSudoStack) {

@@ -111,11 +111,6 @@ esac
 					return nil
 				},
 			}
-			for _, name := range []string{"id_ed25519", ".sops.yaml"} {
-				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
 			report, err := uninstall(ops, config.FileIn(dir))
 			if len(tc.want) == 0 && err != nil {
 				t.Fatalf("successful uninstall: %v", err)
@@ -125,16 +120,9 @@ esac
 					t.Errorf("error = %v, want %q", err, want)
 				}
 			}
-			kept := strings.Join(report.Kept, "\n")
-			for _, want := range []string{dir, "age.key", "secrets", "audit log", "users ", "permission rules", "account-wide deny rules",
-				filepath.Join(dir, "id_ed25519.pub"), filepath.Join(dir, ".sops.yaml")} {
-				if !strings.Contains(kept, want) {
-					t.Errorf("retained state omits %q: %s", want, kept)
-				}
-			}
-			// Only what is there is named.
-			if strings.Contains(kept, "enrolled.json") {
-				t.Errorf("retained state names an enrolment record that does not exist: %s", kept)
+			// Said whether or not the cleanup finished.
+			if len(report.Kept) == 0 {
+				t.Error("the report names nothing that was kept")
 			}
 			for _, path := range append(removedPathsForTest(), filepath.Join(hostlayout.DefaultBinDir, "faramir")) {
 				if !slices.Contains(removed, path) {
@@ -263,5 +251,31 @@ func TestTheOperatorUmaskLineIsFoundInAProfile(t *testing.T) {
 	}
 	if setsOperatorUmask(filepath.Join(dir, "absent")) || setsOperatorUmask(dir) {
 		t.Error("a path that is not a regular file was read as carrying the line")
+	}
+}
+
+// What an uninstall leaves is named: what a reinstall reads always, and the
+// rest only where it is there.
+func TestUninstallNamesWhatItKeeps(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"id_ed25519", ".sops.yaml"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept := strings.Join(keptState(config.FileIn(dir), serviceAccounts{
+		broker: "br", keeper: "kp", exec: "ex", client: "shared",
+	}), "\n")
+	for _, want := range []string{
+		filepath.Join(dir, "age.key"), filepath.Join(dir, "secrets"), config.FileIn(dir),
+		"audit log", "users br, kp and ex, group shared", "permission rules", "account-wide deny rules",
+		filepath.Join(dir, "id_ed25519.pub"), filepath.Join(dir, ".sops.yaml"),
+	} {
+		if !strings.Contains(kept, want) {
+			t.Errorf("retained state omits %q:\n%s", want, kept)
+		}
+	}
+	if strings.Contains(kept, "enrolled.json") {
+		t.Errorf("retained state names an enrolment record that does not exist:\n%s", kept)
 	}
 }

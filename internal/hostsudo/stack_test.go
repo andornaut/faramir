@@ -41,3 +41,34 @@ func TestPamStackProblemReadsWhatStandsAheadOfTheHelper(t *testing.T) {
 		})
 	}
 }
+
+// A fallback stack that authenticates without asking would turn removing
+// faramir's service into an open escalation rather than a closed one, so what
+// counts as permissive has to be exact.
+func TestPermissiveAuthWantsAPermitNothingCanRefuse(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"a bare permit", "auth required pam_permit.so\n", true},
+		{"a permit reached first", "auth sufficient pam_permit.so\nauth required pam_deny.so\n", true},
+		{"a permit behind a check that can refuse", "auth required pam_unix.so\nauth required pam_permit.so\n", false},
+		{"a deny", "auth required pam_deny.so\n", false},
+		{"an include", "auth include common-auth\n", false},
+		{"an empty stack", "", false},
+		{"only comments", "# nothing here\n# nor here\n", false},
+		{"a commented-out permit", "#auth required pam_permit.so\n", false},
+		{"a permit in another stack is not an auth line", "account required pam_permit.so\n", false},
+		{"a session permit is not an auth line", "session required pam_permit.so\n", false},
+		{"leading whitespace is still an auth line", "   auth required pam_permit.so\n", true},
+		{"an account line before the auth permit", "account required pam_unix.so\nauth required pam_permit.so\n", true},
+		{"no trailing newline", "auth required pam_permit.so", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := PermissiveAuth(tc.body); got != tc.want {
+				t.Errorf("PermissiveAuth(%q) = %v, want %v", tc.body, got, tc.want)
+			}
+		})
+	}
+}
