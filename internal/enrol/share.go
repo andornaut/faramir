@@ -5,6 +5,7 @@ package enrol
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/andornaut/faramir/internal/sharetree"
 	"github.com/andornaut/faramir/internal/steps"
@@ -27,6 +28,10 @@ func (p *project) keepModes() []string {
 	}
 	return keep
 }
+
+// sharedDirMode is a directory an enrolment creates inside the tree: the
+// client group's, and setgid so what is made in it stays the group's.
+const sharedDirMode = 0o770 | os.ModeSetgid
 
 func (p *project) shareTree() error {
 	if p.opts.DryRun {

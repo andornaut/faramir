@@ -23,11 +23,17 @@ func wrongMode(report *Report, name, path, want string) bool {
 	return false
 }
 
-func diagnoseAgeKey(report *Report, opts Options, cfg *config.Config) {
-	path := hostlayout.AgeKeyIn(opts.configDir())
+// ageKeyPath is the key the keeper decrypts with: the one its config names, or
+// the install's own beside the config.
+func ageKeyPath(opts Options, cfg *config.Config) string {
 	if cfg != nil && cfg.Keeper.AgeKeyFile != "" {
-		path = cfg.Keeper.AgeKeyFile
+		return cfg.Keeper.AgeKeyFile
 	}
+	return hostlayout.AgeKeyIn(opts.configDir())
+}
+
+func diagnoseAgeKey(report *Report, opts Options, cfg *config.Config) {
+	path := ageKeyPath(opts, cfg)
 	want := "0400 " + opts.KeeperUser
 	if wrongMode(report, "age key", path, want) {
 		return

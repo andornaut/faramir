@@ -102,54 +102,10 @@ func diagnoseSudoArrangement(report *Report, opts Options, cfg *config.Config) {
 		return
 	}
 
-	// Where the stack that decides an escalation actually is, which is the one
-	// thing the two implementations do not share. On a host whose sudo is the
-	// original it is a service file of faramir's own, named by the grant. Under
-	// sudo-rs there is no way to name one, so the same stack is the block in the
-	// shared files and there is no service file at all.
-	//
-	// The block is also the tell for which implementation the install was made
-	// for: one that found sudo-rs always writes it and one that found the original
-	// never does. So the checks below catch a host whose `sudo` alternatives group
-	// was switched after an install, in either direction, without reading the
-	// grant -- which is 0440 and root's, and so out of reach of a doctor run that
-	// is not.
-	//
-	// The executor is taken from the config rather than from opts, which is
-	// derived from the exec unit and may not have been resolved: an empty name
-	// would make the branch's own account test match anything.
-	sudoRs := hostsudo.RsProbe()
-	// Whether the arrangement on disk was written for the other sudo. Set where
-	// that is found and reported at the end, so the verdict is reached after the
-	// stack it actually uses has been examined rather than instead of it.
-	crossed := false
-	execUser := cfg.Sudo.ExecUser
-	pamFile := filepath.Join(hostlayout.PamDir, cfg.Sudo.PamService)
-	var (
-		body []byte
-		err  error
-	)
-	if sudoRs {
-		if problem := hostsudo.BranchProblem(execUser, cfg.Sudo.Helper); problem != "" {
-			report.addf("sudo grant", StatusFailed, "%s", problem)
-			return
-		}
-		// The block is the stack, so it is what the stack checks below are put to.
-		// The first shared file that is actually there: a distribution that does not
-		// split the login case out has no sudo-i, and one that names sudo-i only is
-		// not a host to report a missing sudo about.
-		var problem string
-		if body, pamFile, problem = readSudoStack(cfg); problem != "" {
-			report.addf("sudo grant", StatusFailed, "%s", problem)
-			return
-		}
-	} else if body, err = os.ReadFile(pamFile); err != nil {
-		var problem string
-		body, pamFile, crossed, problem = originalSudoOnRsStack(execUser, pamFile, err, cfg)
-		if problem != "" {
-			report.addf("sudo grant", StatusFailed, "%s", problem)
-			return
-		}
+	body, pamFile, sudoRs, crossed, problem := sudoStack(cfg)
+	if problem != "" {
+		report.addf("sudo grant", StatusFailed, "%s", problem)
+		return
 	}
 	if problem := hostsudo.StackProblem(string(body), cfg.Sudo.Helper); problem != "" {
 		report.addf("sudo grant", StatusFailed, "%s: %s", pamFile, problem)
@@ -234,6 +190,49 @@ func diagnoseSudoArrangement(report *Report, opts Options, cfg *config.Config) {
 	}
 	report.addf("sudo grant", StatusOK, "%s may ask to sudo; %s asks the broker",
 		opts.ExecUser, pamFile)
+}
+
+// sudoStack reads the stack that decides an escalation on this host, and says
+// which sudo reads it and whether it was written for the other one.
+func sudoStack(cfg *config.Config) (body []byte, pamFile string, sudoRs, crossed bool, problem string) {
+	// Where the stack that decides an escalation actually is, which is the one
+	// thing the two implementations do not share. On a host whose sudo is the
+	// original it is a service file of faramir's own, named by the grant. Under
+	// sudo-rs there is no way to name one, so the same stack is the block in the
+	// shared files and there is no service file at all.
+	//
+	// The block is also the tell for which implementation the install was made
+	// for: one that found sudo-rs always writes it and one that found the original
+	// never does. So the checks below catch a host whose `sudo` alternatives group
+	// was switched after an install, in either direction, without reading the
+	// grant -- which is 0440 and root's, and so out of reach of a doctor run that
+	// is not.
+	//
+	// The executor is taken from the config rather than from opts, which is
+	// derived from the exec unit and may not have been resolved: an empty name
+	// would make the branch's own account test match anything.
+	sudoRs = hostsudo.RsProbe()
+	// Whether the arrangement on disk was written for the other sudo. Set where
+	// that is found and reported at the end, so the verdict is reached after the
+	// stack it actually uses has been examined rather than instead of it.
+	execUser := cfg.Sudo.ExecUser
+	pamFile = filepath.Join(hostlayout.PamDir, cfg.Sudo.PamService)
+	if sudoRs {
+		if problem = hostsudo.BranchProblem(execUser, cfg.Sudo.Helper); problem != "" {
+			return nil, pamFile, sudoRs, false, problem
+		}
+		// The block is the stack, so it is what the stack checks below are put to.
+		// The first shared file that is actually there: a distribution that does not
+		// split the login case out has no sudo-i, and one that names sudo-i only is
+		// not a host to report a missing sudo about.
+		body, pamFile, problem = readSudoStack(cfg)
+		return body, pamFile, sudoRs, false, problem
+	}
+	body, err := os.ReadFile(pamFile)
+	if err != nil {
+		body, pamFile, crossed, problem = originalSudoOnRsStack(execUser, pamFile, err, cfg)
+	}
+	return body, pamFile, sudoRs, crossed, problem
 }
 
 // originalSudoOnRsStack answers the case where this host's sudo is the original

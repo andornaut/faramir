@@ -222,7 +222,7 @@ var checks = []check{
 	{name: "known hosts", needsRoot: true,
 		run: func(r *Report, c checkCtx) { diagnoseKnownHosts(r, c.opts, c.cfg) }},
 	{name: "broker probe", needsRoot: true, run: func(r *Report, c checkCtx) { r.merge(c.broker) }},
-	{name: "sops config", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseSopsConfig(r, c.opts) }},
+	{name: "sops config", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseSopsConfig(r, c.opts, c.cfg) }},
 	{name: "agent rules", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseAgentRules(r, c.opts) }},
 	{name: "hook reach", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseHookReach(r, c.opts) }},
 	{name: "codex trust", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseCodexTrust(r, c.opts) }},

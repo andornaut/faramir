@@ -72,7 +72,7 @@ func (p *project) agentConfig() error {
 		// tree the client group cannot enter, until a later run's walk widened it
 		// and reported a change on what reads as a re-enrolment.
 		made, paths, err := agentcfg.WriteFiles(p.fs, p.warnf, p.opts.Dir, p.opts.ConfigDir,
-			p.uid, p.gid, 0o2770|os.ModeSetgid, true, asTarget, target.Files)
+			p.uid, p.gid, sharedDirMode, true, asTarget, target.Files)
 		written = append(written, paths...)
 		if err != nil {
 			return err
@@ -298,7 +298,7 @@ func (p *project) writeSections(section string) (bool, []string, []string, error
 		// .agents/rules -- has this as the only thing that creates it, and it
 		// holds a file this wrote, so it is sticky like the rest of them.
 		if err := p.fs.EnsureDirsIn(p.opts.Dir, filepath.Dir(file.Path),
-			0o2770|os.ModeSetgid, 0o2770|os.ModeSetgid|os.ModeSticky,
+			sharedDirMode, sharedDirMode|os.ModeSticky,
 			p.uid, p.gid); err != nil {
 			return changed, written, stale, err
 		}

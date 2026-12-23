@@ -48,7 +48,7 @@ func TestDiagnoseSopsConfig(t *testing.T) {
 			}
 
 			var report Report
-			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
+			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
 
 			finding := onlyFinding(t, report, "sops config")
 			if finding.Status != tc.want {
@@ -94,6 +94,27 @@ func mintKey(t *testing.T, configDir string) string {
 		t.Fatal(err)
 	}
 	return recipient
+}
+
+// The keeper's key is where its config says, which need not be beside the
+// config: the rule is judged against that key, as the `age key` check is.
+func TestSopsRecipientsAreJudgedAgainstTheConfiguredKey(t *testing.T) {
+	dir := t.TempDir()
+	elsewhere := filepath.Join(t.TempDir(), "keeper.key")
+	recipient, _, err := keygen.Age(elsewhere)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sopstest.WriteRule(t, hostlayout.Layout{ConfigDir: dir}.SopsConfigPath(), recipient)
+	cfg := &config.Config{}
+	cfg.Keeper.AgeKeyFile = elsewhere
+
+	var report Report
+	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml")}, cfg)
+
+	if got := onlyFinding(t, report, "sops config"); got.Status != StatusOK {
+		t.Errorf("status = %q, want ok: %s", got.Status, got.Detail)
+	}
 }
 
 // A rule in the right place can still name the wrong people, which nothing else
@@ -174,7 +195,7 @@ func TestDiagnoseSopsRecipients(t *testing.T) {
 			}
 
 			var report Report
-			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
+			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
 
 			finding := onlyFinding(t, report, "sops config")
 			if finding.Status != tc.want {

@@ -42,7 +42,7 @@ func TestARecipientSopsWillNotTakeIsReported(t *testing.T) {
 			sopstest.WriteRule(t, layout.SopsConfigPath(), tc.entry)
 
 			var report Report
-			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
+			diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
 
 			finding := onlyFinding(t, report, "sops config")
 			if finding.Status != StatusFailed {
@@ -76,7 +76,7 @@ func TestTheKeeperInTheIgnoredShorthandIsNotAReader(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
+	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
 
 	finding := onlyFinding(t, report, "sops config")
 	if finding.Status != StatusWarn {
@@ -101,7 +101,7 @@ func TestAListShorthandIsReadRatherThanRefused(t *testing.T) {
 	}
 
 	var report Report
-	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"})
+	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
 
 	finding := onlyFinding(t, report, "sops config")
 	if finding.Status != StatusOK {
@@ -162,7 +162,7 @@ func TestRuleCoverageIsCheckedAgainstTheManagedFiles(t *testing.T) {
 			diagnoseSopsConfig(&report, Options{
 				ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper",
 				SecretsPatterns: []string{filepath.Join(secrets, "*.sops.yml")},
-			})
+			}, nil)
 
 			finding := onlyFinding(t, report, "rule coverage")
 			if finding.Status != tc.want {
@@ -229,7 +229,7 @@ func TestStoreThatCannotBeListedIsUnaskedByEveryCheck(t *testing.T) {
 	diagnoseSopsConfig(&report, Options{
 		ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper",
 		SecretsPatterns: []string{filepath.Join(secrets, "*.sops.yml")},
-	})
+	}, nil)
 
 	checks := []string{"rule coverage", "recipient drift"}
 	for _, check := range checks {
@@ -306,7 +306,7 @@ func TestRuleCoverageWithNoManagedFileIsNotApplicable(t *testing.T) {
 	diagnoseSopsConfig(&report, Options{
 		ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper",
 		SecretsPatterns: []string{filepath.Join(dir, "secrets", "*.sops.yml")},
-	})
+	}, nil)
 
 	finding := onlyFinding(t, report, "rule coverage")
 	if finding.Status != StatusNA {

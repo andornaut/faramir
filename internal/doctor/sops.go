@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostfs"
-	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/keeper"
 	"github.com/andornaut/faramir/internal/keygen"
 	"github.com/andornaut/faramir/internal/sopsrule"
@@ -20,14 +20,14 @@ import (
 // diagnoseSopsConfig examines the creation rule the install writes: who it
 // seals to, which of the managed files it governs, and whether the store still
 // matches it.
-func diagnoseSopsConfig(report *Report, opts Options) {
+func diagnoseSopsConfig(report *Report, opts Options, cfg *config.Config) {
 	current := opts.layout().SopsConfigPath()
 	if !hostfs.Exists(current) {
 		report.addf("sops config", StatusWarn, "no %s; sops cannot encrypt a new "+
 			"managed file", current)
 		return
 	}
-	diagnoseSopsRecipients(report, opts, current)
+	diagnoseSopsRecipients(report, opts, cfg, current)
 	diagnoseSopsRuleCoverage(report, opts, current)
 	diagnoseRecipientDrift(report, opts, current)
 }
@@ -37,7 +37,7 @@ func diagnoseSopsConfig(report *Report, opts Options) {
 // broker cannot read the next value and still starts and reports healthy. init
 // writes this file once, so a key restored or re-minted leaves the rule naming
 // the recipient it used to have.
-func diagnoseSopsRecipients(report *Report, opts Options, path string) {
+func diagnoseSopsRecipients(report *Report, opts Options, cfg *config.Config, path string) {
 	listed, err := sopsrule.AllRecipients(path)
 	if err != nil {
 		// An unreadable file and one that does not parse are different faults
@@ -63,7 +63,7 @@ func diagnoseSopsRecipients(report *Report, opts Options, path string) {
 	}
 	// The key is 0400 and the keeper's, so this answers only under sudo, and is
 	// reported as unchecked rather than as a pass.
-	keyPath := hostlayout.AgeKeyIn(opts.configDir())
+	keyPath := ageKeyPath(opts, cfg)
 	keeper, err := keygen.AgeRecipient(keyPath)
 	if err != nil {
 		// A key that is not there is not a privilege problem, and telling root to

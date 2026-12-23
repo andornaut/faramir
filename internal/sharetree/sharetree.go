@@ -136,9 +136,6 @@ func Share(opts Options) (Result, error) {
 		return result, fmt.Errorf("refusing to share protected path %s", dir)
 	}
 
-	if err := os.MkdirAll(dir, 0o2770); err != nil {
-		return result, err
-	}
 	keep := make(map[string]bool, len(opts.Keep))
 	for _, rel := range opts.Keep {
 		keep[filepath.Clean(rel)] = true
@@ -154,7 +151,7 @@ func Share(opts Options) (Result, error) {
 	}
 	// Asked before each operation, and the operation still made unconditionally:
 	// what is counted is whether this run altered the host.
-	rootMode := os.FileMode(0o2770) | os.ModeSetgid
+	rootMode := os.FileMode(0o770) | os.ModeSetgid
 	rootFile, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		return result, err

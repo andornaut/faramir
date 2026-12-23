@@ -74,11 +74,7 @@ func reportAgentRules(report *Report, home string, enrolled []string) {
 		// way rather than by naming a key elsewhere: a path faramir did not choose
 		// is one it does not rule on, and a message that names one makes the
 		// default look more protective than it is.
-		case slices.Contains(enrolled, name):
-			report.addf("agent rules", StatusFailed, "%s: file tools can reach "+
-				"protected paths; run `sudo faramir init --agent %s`\nmissing: %s",
-				name, name, strings.Join(missing, "\n"))
-		case agentInUse(home, target):
+		case slices.Contains(enrolled, name), agentInUse(home, target):
 			report.addf("agent rules", StatusFailed, "%s: file tools can reach "+
 				"protected paths; run `sudo faramir init --agent %s`\nmissing: %s",
 				name, name, strings.Join(missing, "\n"))

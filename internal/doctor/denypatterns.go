@@ -78,11 +78,6 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 	// install asks for and fails; one it has spare refuses more, which is untidy
 	// rather than unguarded, and warns.
 	want := ruleLines(renderedDenyPatterns(opts.configFile()))
-	if len(want) == 0 {
-		report.addf(steps.LabelDenyPatterns, StatusOK, "%s names every declared "+
-			"command (full render not compared)", path)
-		return
-	}
 	have := ruleLines(string(body))
 	// Before the comparison, because a re-render compares the file to itself and
 	// so agrees with a rule that no longer works. The hook skips a pattern that

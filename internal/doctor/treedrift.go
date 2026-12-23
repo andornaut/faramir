@@ -53,112 +53,128 @@ func diagnoseTreeConfig(report *Report, opts Options) {
 		report.addf("tree config", StatusOK, "no tree enrolled")
 		return
 	}
-	checked := 0
-	var drifted, prose, unread, unguarded, stale []string
+	var d treeDrift
 	for _, tree := range trees {
-		// A tree that is gone is diagnoseAgentRules' finding, not this one.
-		if !hostfs.Exists(tree.Dir) {
+		d.examine(tree, opts.configFile())
+	}
+	d.report(report)
+}
+
+// treeDrift is what the enrolled trees have lost or gained since enrolment, and
+// how many of them were there to examine.
+type treeDrift struct {
+	checked                                  int
+	drifted, prose, unread, unguarded, stale []string
+}
+
+// examine compares one tree with what its enrolment wrote.
+func (d *treeDrift) examine(tree agentcfg.EnrolledTree, configFile string) {
+	// A tree that is gone is diagnoseAgentRules' finding, not this one.
+	if !hostfs.Exists(tree.Dir) {
+		return
+	}
+	d.checked++
+	// An enrolment that registered no agent: the tree is shared with the
+	// client group and nothing in it is redacted, which is the consequence a
+	// d.drifted file has. Reported for as long as it holds, the one line saying
+	// so at enrolment having scrolled past.
+	if len(tree.Agents) == 0 {
+		d.unguarded = append(d.unguarded, tree.Dir)
+	}
+	// The instruction files, which every enrolment writes: the credentials
+	// section in the tree's own file and each agent's, and the frontmatter
+	// that makes a rules file load at all. What they carry is the guidance
+	// the rules lean on, and for the Antigravity family the rules file plus
+	// the account hook is the whole tree enrolment. Deduplicated as the
+	// enrolment writes them, so a linked CLAUDE.md is one file asked once.
+	instructions := []agentcfg.SectionTarget{{Path: agentcfg.TreeInstructionsFile(tree.Dir)}}
+	heads := map[string]string{}
+	for _, name := range tree.Agents {
+		target, known := agentcfg.Targets[name]
+		if !known {
 			continue
 		}
-		checked++
-		// An enrolment that registered no agent: the tree is shared with the
-		// client group and nothing in it is redacted, which is the consequence a
-		// drifted file has. Reported for as long as it holds, the one line saying
-		// so at enrolment having scrolled past.
-		if len(tree.Agents) == 0 {
-			unguarded = append(unguarded, tree.Dir)
+		if rules := target.TreeInstructions; rules.Path != "" {
+			path := filepath.Join(tree.Dir, rules.Path)
+			instructions = append(instructions, agentcfg.SectionTarget{Path: path})
+			heads[path] = rules.Head
 		}
-		// The instruction files, which every enrolment writes: the credentials
-		// section in the tree's own file and each agent's, and the frontmatter
-		// that makes a rules file load at all. What they carry is the guidance
-		// the rules lean on, and for the Antigravity family the rules file plus
-		// the account hook is the whole tree enrolment. Deduplicated as the
-		// enrolment writes them, so a linked CLAUDE.md is one file asked once.
-		instructions := []agentcfg.SectionTarget{{Path: agentcfg.TreeInstructionsFile(tree.Dir)}}
-		heads := map[string]string{}
-		for _, name := range tree.Agents {
-			target, known := agentcfg.Targets[name]
-			if !known {
-				continue
-			}
-			if rules := target.TreeInstructions; rules.Path != "" {
-				path := filepath.Join(tree.Dir, rules.Path)
-				instructions = append(instructions, agentcfg.SectionTarget{Path: path})
-				heads[path] = rules.Head
-			}
-			for _, file := range target.Files {
-				path := filepath.Join(tree.Dir, file.Path)
-				switch carries, err := carriesWhatWeWrite(target, file, path, opts.configFile()); {
-				case err != nil:
-					unread = append(unread, path)
-				case !carries:
-					drifted = append(drifted, path)
-				}
-				if found := staleTreeRules(target, file, path, opts.configFile()); len(found) > 0 {
-					stale = append(stale, fmt.Sprintf("in %s: %s", path,
-						strings.Join(found, ", ")))
-				}
-			}
-		}
-		for _, file := range agentcfg.OneSectionPerFile(instructions) {
-			body, err := os.ReadFile(file.Path)
-			switch {
-			case err != nil && os.IsNotExist(err):
-				prose = append(prose, file.Path)
+		for _, file := range target.Files {
+			path := filepath.Join(tree.Dir, file.Path)
+			switch carries, err := carriesWhatWeWrite(target, file, path, configFile); {
 			case err != nil:
-				unread = append(unread, file.Path)
-			case !strings.Contains(string(body), agentcfg.SectionBegin),
-				heads[file.Path] != "" && !strings.HasPrefix(string(body), heads[file.Path]):
-				prose = append(prose, file.Path)
+				d.unread = append(d.unread, path)
+			case !carries:
+				d.drifted = append(d.drifted, path)
+			}
+			if found := staleTreeRules(target, file, path, configFile); len(found) > 0 {
+				d.stale = append(d.stale, fmt.Sprintf("in %s: %s", path,
+					strings.Join(found, ", ")))
 			}
 		}
 	}
-	sort.Strings(drifted)
-	sort.Strings(prose)
-	sort.Strings(unread)
-	sort.Strings(unguarded)
-	sort.Strings(stale)
+	for _, file := range agentcfg.OneSectionPerFile(instructions) {
+		body, err := os.ReadFile(file.Path)
+		switch {
+		case err != nil && os.IsNotExist(err):
+			d.prose = append(d.prose, file.Path)
+		case err != nil:
+			d.unread = append(d.unread, file.Path)
+		case !strings.Contains(string(body), agentcfg.SectionBegin),
+			heads[file.Path] != "" && !strings.HasPrefix(string(body), heads[file.Path]):
+			d.prose = append(d.prose, file.Path)
+		}
+	}
+}
+
+// report files the findings, the warnings before the verdict.
+func (d *treeDrift) report(report *Report) {
+	sort.Strings(d.drifted)
+	sort.Strings(d.prose)
+	sort.Strings(d.unread)
+	sort.Strings(d.unguarded)
+	sort.Strings(d.stale)
 
 	// Said whatever else the trees carry: a rule faramir has stopped writing is
 	// not something re-running `enrol` takes out, the merge keeping what its
 	// record does not name, so this is the only thing that reports one.
-	if len(stale) > 0 {
+	if len(d.stale) > 0 {
 		report.addf("tree config", StatusWarn, "%d enrolled tree file(s) carry a "+
 			"rule faramir no longer writes; remove the ones that are not yours\n%s",
-			len(stale), strings.Join(stale, "\n"))
+			len(d.stale), strings.Join(d.stale, "\n"))
 	}
 
-	if len(unguarded) > 0 {
+	if len(d.unguarded) > 0 {
 		report.addf("tree config", StatusWarn, "%d enrolled tree(s) register no "+
 			"agent; run `sudo faramir enrol --agent NAME` in each, or undo the "+
-			"enrolment\n%s", len(unguarded), strings.Join(unguarded, "\n"))
+			"enrolment\n%s", len(d.unguarded), strings.Join(d.unguarded, "\n"))
 	}
 
-	if len(drifted) == 0 && len(prose) == 0 && len(unread) == 0 {
-		if len(unguarded) > 0 || len(stale) > 0 {
+	if len(d.drifted) == 0 && len(d.prose) == 0 && len(d.unread) == 0 {
+		if len(d.unguarded) > 0 || len(d.stale) > 0 {
 			return
 		}
-		report.addf("tree config", StatusOK, "%d enrolled tree(s)", checked)
+		report.addf("tree config", StatusOK, "%d enrolled tree(s)", d.checked)
 		return
 	}
-	if len(prose) > 0 {
+	if len(d.prose) > 0 {
 		report.addf("tree config", StatusWarn, "%d instructions file(s) lost the "+
 			"credentials section; run `sudo faramir enrol` in each tree\n%s",
-			len(prose), strings.Join(prose, "\n"))
+			len(d.prose), strings.Join(d.prose, "\n"))
 	}
-	if len(unread) > 0 {
-		report.unaskedf("tree config", len(unread), "%d file(s) unreadable, not "+
-			"checked\n%s", len(unread), strings.Join(unread, "\n"))
+	if len(d.unread) > 0 {
+		report.unaskedf("tree config", len(d.unread), "%d file(s) unreadable, not "+
+			"checked\n%s", len(d.unread), strings.Join(d.unread, "\n"))
 	}
-	if len(drifted) > 0 {
-		// What drifted is not said, only that something did: this compares a merge
+	if len(d.drifted) > 0 {
+		// What d.drifted is not said, only that something did: this compares a merge
 		// rather than reading the file, so it knows the file no longer carries
 		// everything an enrolment writes and not which part. Saying "nothing is
 		// redacted" was wrong whenever the hook was intact and only the deny rules
 		// had gone, which is what declaring a blocked path leaves behind.
 		report.addf("tree config", StatusWarn, "%d file(s) lost part of what "+
 			"enrolment wrote; run `sudo faramir enrol` in each tree\n%s",
-			len(drifted), strings.Join(drifted, "\n"))
+			len(d.drifted), strings.Join(d.drifted, "\n"))
 	}
 }
 

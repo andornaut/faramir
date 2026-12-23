@@ -168,7 +168,7 @@ func (p *project) refuseUnwritableFiles() error {
 	refused := agentcfg.RefuseUnwritable(p.fs, p.opts.Dir, p.uid, p.opts.Dir, paths)
 	// The mode the share settles on, so what this asks is what the write asks.
 	refused = append(refused, hostfs.RefuseUnenterableDirs(
-		p.opts.Dir, 0o2770|os.ModeSetgid, p.uid, p.gid, paths)...)
+		p.opts.Dir, sharedDirMode, p.uid, p.gid, paths)...)
 	if len(refused) > 0 {
 		return errors.New(strings.Join(refused, "\n"))
 	}
