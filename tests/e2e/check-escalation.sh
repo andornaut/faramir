@@ -55,8 +55,8 @@ s.sendall(json.dumps(p).encode()+b'\n')
 print(s.recv(65536).decode()[:160])" "$2" "$VERSION" 2>&1; }
 
 # The notifier the grant is installed with. A script rather than wall, which
-# writes to terminals a container has none of; what is being checked is that the
-# broker runs the thing at all and what it hands it, not what wall does with it.
+# cannot write to a terminal from inside the broker's sandbox; what is being
+# checked is that the broker runs the thing at all and what it hands it.
 # It writes into the log directory because that is one of the two places the
 # broker's own unit can write, PrivateTmp= putting its /tmp somewhere nothing
 # else sees.

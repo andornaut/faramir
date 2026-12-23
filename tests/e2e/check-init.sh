@@ -230,4 +230,76 @@ waitfor 25 answers op \
   || bad "the broker is not serving after the refused runs"
 
 # --------------------------------------------------------------------------
+head_ "a re-run restarts the daemons only when they are behind what is installed"
+#
+# A restart kills every brokered command in flight, so a re-run that changed
+# nothing leaves the daemons alone, and one that finds a loaded file newer than
+# a daemon's start restarts all three.
+
+SERVICES="faramir-keeper.service faramir-exec.service faramir-broker.service"
+BIN=/usr/local/bin/faramir
+pids() {
+  local unit
+  for unit in $SERVICES; do
+    printf '%s=%s ' "$unit" "$(systemctl show "$unit" -p MainPID --value)"
+  done
+}
+allrunning() {
+  local unit
+  for unit in $SERVICES; do
+    [ "$(systemctl is-active "$unit")" = active ] || return 1
+    [ "$(systemctl show "$unit" -p MainPID --value)" -gt 0 ] || return 1
+  done
+}
+systemdStep() { jq -r '[.steps[]|select(.step=="systemd")|"\(.changed) \(.detail)"]|join(" ")'; }
+
+# All three are socket activated, and a service that is not running is never
+# behind. A brokered command starts each of them, so none passes for being down.
+out=$(runuser -u op -- $BIN run --quiet -t 30 -- /bin/echo STARTED 2>&1)
+if [ "$out" = STARTED ] && allrunning; then
+  ok "a brokered command has all three services running"
+
+  before=$(pids)
+  step=$($BIN init --agent-user op --json 2>/dev/null | systemdStep)
+  [ "$step" = "false already running what is installed" ] \
+    && ok "an unchanged re-run reports the systemd step unchanged" \
+    || bad "an unchanged re-run reported the systemd step as [$step]"
+  [ "$(pids)" = "$before" ] && ok "  and every MainPID is the one it was" \
+    || bad "  an unchanged re-run restarted a daemon: [$before] became [$(pids)]"
+
+  # What a run that failed after installing the binary leaves behind.
+  touch $BIN
+  step=$($BIN init --agent-user op --dry-run --json 2>/dev/null | systemdStep)
+  [ "$step" = "true restart for binaries" ] \
+    && ok "a dry run over a newer binary predicts the restart" \
+    || bad "a dry run over a newer binary reported the systemd step as [$step]"
+  [ "$(pids)" = "$before" ] && ok "  and restarts nothing" \
+    || bad "  a dry run restarted a daemon: [$before] became [$(pids)]"
+
+  step=$($BIN init --agent-user op --json 2>/dev/null | systemdStep)
+  [ "$step" = "true restart for binaries" ] \
+    && ok "the re-run reports the restart and why" \
+    || bad "the re-run over a newer binary reported the systemd step as [$step]"
+  after=$(pids)
+  restarted=0
+  for unit in $SERVICES; do
+    was=$(grep -o "$unit=[0-9]*" <<<"$before"); is=$(grep -o "$unit=[0-9]*" <<<"$after")
+    [ "${is#*=}" -gt 0 ] && [ "$is" != "$was" ] && restarted=$((restarted + 1))
+  done
+  [ "$restarted" -eq 3 ] && ok "  and the keeper, executor and broker each have a new MainPID" \
+    || bad "  $restarted of 3 daemons were restarted: [$before] became [$after]"
+  waitfor 25 answers op && ok "  and the broker serves" \
+    || bad "  the broker is not serving after the restart"
+
+  step=$($BIN init --agent-user op --json 2>/dev/null | systemdStep)
+  [ "$step" = "false already running what is installed" ] \
+    && ok "a third run is unchanged again" \
+    || bad "a third run reported the systemd step as [$step]"
+  [ "$(pids)" = "$after" ] && ok "  and every MainPID is the one the restart left" \
+    || bad "  a third run restarted a daemon: [$after] became [$(pids)]"
+else
+  bad "a brokered command did not bring all three services up: [$out] $(pids)"
+fi
+
+# --------------------------------------------------------------------------
 summary
