@@ -52,6 +52,15 @@ func (l Layout) Validate() error {
 		return fmt.Errorf("ssh key path must not contain a control character (%s): %q",
 			name, l.SSHKey)
 	}
+	if err := l.validateAccounts(); err != nil {
+		return err
+	}
+	return l.validateNotifyCommand()
+}
+
+// validateAccounts holds the account and group names to what a unit and a
+// sudoers entry can carry, and to one account per daemon.
+func (l Layout) validateAccounts() error {
 	for name, account := range map[string]string{
 		"group":         l.ClientGroup,
 		"broker user":   l.BrokerUser,
@@ -120,7 +129,7 @@ func (l Layout) Validate() error {
 			}
 		}
 	}
-	return l.validateNotifyCommand()
+	return nil
 }
 
 // PrivateTmp is what PrivateTmp= gives every unit its own copy of. Both

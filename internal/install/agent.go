@@ -1,6 +1,7 @@
 package install
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -262,13 +263,7 @@ func (r *runner) stepEnrolledTrees() error {
 			refused = append(refused, tree.Dir)
 			continue
 		}
-		uid, gid := r.operatorUID, r.operatorGID
-		if id, err := hostfs.LookupUser(tree.AgentUser); err == nil && tree.AgentUser != "" {
-			uid = id
-		}
-		if id, _, err := hostfs.PrimaryGroup(tree.AgentUser); err == nil && tree.AgentUser != "" {
-			gid = id
-		}
+		uid, gid := r.treeOwner(tree)
 		for _, name := range tree.Agents {
 			target, known := agentcfg.Targets[name]
 			if !known {
@@ -316,6 +311,29 @@ func (r *runner) stepEnrolledTrees() error {
 	}
 	r.warnAccountNotes(trees)
 	return nil
+}
+
+// treeOwner is who a tree's files are written for: the account recorded at its
+// enrolment, and the operator where the record names none or names one that no
+// longer resolves, which is said.
+func (r *runner) treeOwner(tree agentcfg.EnrolledTree) (uid, gid int) {
+	uid, gid = r.operatorUID, r.operatorGID
+	if tree.AgentUser == "" {
+		return uid, gid
+	}
+	id, userErr := hostfs.LookupUser(tree.AgentUser)
+	if userErr == nil {
+		uid = id
+	}
+	id, _, groupErr := hostfs.PrimaryGroup(tree.AgentUser)
+	if groupErr == nil {
+		gid = id
+	}
+	if err := cmp.Or(userErr, groupErr); err != nil {
+		r.warnf("enrolled tree %s is recorded for %s, which does not resolve (%v); "+
+			"its files are written for %s", tree.Dir, tree.AgentUser, err, r.opts.AgentUser)
+	}
+	return uid, gid
 }
 
 // warnAccountNotes says what the agents this run configured cannot be made to

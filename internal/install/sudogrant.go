@@ -123,10 +123,7 @@ func (r *runner) stepSudoGrant() error {
 	// The account authenticates through the broker and never with a password, so
 	// a usable hash would be a second way in that the broker is not asked about.
 	// Re-asserted every run.
-	if _, err := command("usermod", "-L", r.layout.ExecUser); err != nil {
-		r.warnf("%s's password not locked:\n%s\n  run usermod -L %s",
-			r.layout.ExecUser, indent(err.Error()), r.layout.ExecUser)
-	}
+	r.lockExecPassword()
 	if granted || authChanged || envChanged || branchChanged {
 		r.restartFor("sudo grant")
 	}
@@ -166,6 +163,14 @@ func (r *runner) reportSudoGrant(detail string) error {
 	}
 	r.step("sudo grant", !bytes.Equal(current, body), detail)
 	return nil
+}
+
+// lockExecPassword locks the executor's password, and warns where it could not.
+func (r *runner) lockExecPassword() {
+	if _, err := command("usermod", "-L", r.layout.ExecUser); err != nil {
+		r.warnf("%s's password not locked:\n%s\n  run usermod -L %s",
+			r.layout.ExecUser, indent(err.Error()), r.layout.ExecUser)
+	}
 }
 
 // syncPamService writes faramir's own service file, or removes one that should
@@ -242,10 +247,7 @@ func (r *runner) revokeSudoGrant() error {
 	}
 	// Locking rather than clearing: an account with an empty password field is one
 	// some PAM stacks let in without asking.
-	if _, err := command("usermod", "-L", r.layout.ExecUser); err != nil {
-		r.warnf("%s's password not locked:\n%s\n  run usermod -L %s",
-			r.layout.ExecUser, indent(err.Error()), r.layout.ExecUser)
-	}
+	r.lockExecPassword()
 	r.restartFor("sudo grant")
 	r.step("sudo grant", true, "revoked: "+hostlayout.SudoersFile+" and the PAM service removed")
 	return nil

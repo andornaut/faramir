@@ -224,30 +224,7 @@ func AddLink(opts Options, link config.Link) (Report, bool, error) {
 	opts, derived := withLinkDerivation(opts, configDir, edit.blocked(), typed, link)
 	existing := edit.links()
 	if other, claimed := linkNamed(existing, link.Ref); claimed {
-		// The strictness is how the entry is matched rather than what it names, so
-		// a re-add that changes it edits the entry instead of colliding with it.
-		// In both directions: what a converge names every run is the state it
-		// wants, and a --strict left off the list means it was withdrawn.
-		tightened := other
-		tightened.Strict = link.Strict
-		if tightened != link {
-			return Report{}, false, redefinedRef(edit.file, other, link)
-		}
-		if other.Strict != link.Strict {
-			updated := slices.Clone(existing)
-			for i := range updated {
-				if updated[i].Ref == link.Ref {
-					updated[i].Strict = link.Strict
-				}
-			}
-			report, err := reassertLink(opts, edit, updated, link)
-			derived.say(&report, typed, link)
-			// Changed: the rules this renders are not the ones the host had.
-			return report, err == nil, err
-		}
-		report, err := reassertLink(opts, edit, existing, link)
-		derived.say(&report, typed, link)
-		return report, false, err
+		return readdLink(opts, edit, existing, other, link, typed, derived)
 	}
 	// Blocked rather than recorded: a link nothing could verify may refuse every
 	// brokered command later, at a moment nobody chose.
@@ -312,6 +289,37 @@ type linkDerivation struct {
 	// there before this add as one the operator typed, which a link's removal
 	// leaves standing.
 	written, declared bool
+}
+
+// readdLink is AddLink for a ref the install already carries: the same entry is
+// re-asserted, a changed strictness edits it, and any other difference is a
+// second definition of the ref.
+func readdLink(opts Options, edit *configEdit, existing []config.Link, other, link config.Link,
+	typed string, derived linkDerivation) (Report, bool, error) {
+	// The strictness is how the entry is matched rather than what it names, so
+	// a re-add that changes it edits the entry instead of colliding with it.
+	// In both directions: what a converge names every run is the state it
+	// wants, and a --strict left off the list means it was withdrawn.
+	tightened := other
+	tightened.Strict = link.Strict
+	if tightened != link {
+		return Report{}, false, redefinedRef(edit.file, other, link)
+	}
+	if other.Strict != link.Strict {
+		updated := slices.Clone(existing)
+		for i := range updated {
+			if updated[i].Ref == link.Ref {
+				updated[i].Strict = link.Strict
+			}
+		}
+		report, err := reassertLink(opts, edit, updated, link)
+		derived.say(&report, typed, link)
+		// Changed: the rules this renders are not the ones the host had.
+		return report, err == nil, err
+	}
+	report, err := reassertLink(opts, edit, existing, link)
+	derived.say(&report, typed, link)
+	return report, false, err
 }
 
 // withLinkDerivation folds the derived entry into the options an add is about

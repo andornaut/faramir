@@ -109,44 +109,50 @@ func (r *runner) stepValidate() error {
 	r.step("validate", false, fmt.Sprintf("%d ref(s) from %d file(s)",
 		report.Secrets.Count, len(report.Secrets.Files)))
 
-	// Asked through the broker rather than read off disk, what matters being what
-	// a brokered command gets. The daemon comes up without a loaded key and lets
-	// SSH fail where it is used, so nothing else would say the key is missing at
-	// install time. Gated on the key that reached disk rather than on --ssh-key,
-	// which is a relocation and empty on most runs.
-	//
-	// Skipped while the broker is refusing, which a managed file that did not
-	// load is: this probe would report that refusal as an SSH fault.
-	if r.sshKey != "" && !report.Serves() {
+	return r.checkSSHAgent(report.Serves())
+}
+
+// checkSSHAgent asks the broker whether it holds a usable key. Asked through
+// the broker rather than read off disk, what matters being what a brokered
+// command gets. The daemon comes up without a loaded key and lets SSH fail
+// where it is used, so nothing else would say the key is missing at install
+// time. Gated on the key that reached disk rather than on --ssh-key, which is a
+// relocation and empty on most runs.
+//
+// Skipped while the broker is refusing, which a managed file that did not
+// load is: this probe would report that refusal as an SSH fault.
+func (r *runner) checkSSHAgent(serves bool) error {
+	if r.sshKey == "" {
+		return nil
+	}
+	if !serves {
 		r.warnf("a managed file did not load; the broker refuses brokered commands")
 		r.step("broker ssh agent", false, "not asked")
+		return nil
 	}
-	if r.sshKey != "" && report.Serves() {
-		// -C /, so the probe asks about the agent rather than about where init was
-		// run from: a brokered command runs in its caller's directory, and one the
-		// daemon cannot see fails the probe rather than answering it.
-		out, agentErr := command(filepath.Join(r.layout.BinDir, "faramir"),
-			"run", "-C", "/", "--quiet", "--", "ssh-add", "-l")
-		// The error carries stderr, where the reason is; dropping it reports every
-		// failure as "holds no usable key ()".
-		if agentErr != nil {
-			if why := protocol.NestedRun(); why != "" {
-				return fmt.Errorf("broker ssh agent not checked: %s", why)
-			}
-			if held := escalationHeld(agentErr); held != "" {
-				return fmt.Errorf("installed, but the broker ssh agent check waits on another "+
-					"escalation (%s)\n  approve or reject it, then run init again", held)
-			}
-			return failed("broker ssh agent not checked", agentErr)
+	// -C /, so the probe asks about the agent rather than about where init was
+	// run from: a brokered command runs in its caller's directory, and one the
+	// daemon cannot see fails the probe rather than answering it.
+	out, agentErr := command(filepath.Join(r.layout.BinDir, "faramir"),
+		"run", "-C", "/", "--quiet", "--", "ssh-add", "-l")
+	// The error carries stderr, where the reason is; dropping it reports every
+	// failure as "holds no usable key ()".
+	if agentErr != nil {
+		if why := protocol.NestedRun(); why != "" {
+			return fmt.Errorf("broker ssh agent not checked: %s", why)
 		}
-		if !strings.Contains(out, "SHA256") {
-			return fmt.Errorf("the broker's ssh agent holds no usable key from %s: %s\n"+
-				"  make the key readable by %s and passphrase-free, then restart faramir-broker",
-				r.sshKey, strings.TrimSpace(out), r.layout.BrokerUser)
+		if held := escalationHeld(agentErr); held != "" {
+			return fmt.Errorf("installed, but the broker ssh agent check waits on another "+
+				"escalation (%s)\n  approve or reject it, then run init again", held)
 		}
-		r.step("broker ssh agent", false, "holds a usable key")
+		return failed("broker ssh agent not checked", agentErr)
 	}
-
+	if !strings.Contains(out, "SHA256") {
+		return fmt.Errorf("the broker's ssh agent holds no usable key from %s: %s\n"+
+			"  make the key readable by %s and passphrase-free, then restart faramir-broker",
+			r.sshKey, strings.TrimSpace(out), r.layout.BrokerUser)
+	}
+	r.step("broker ssh agent", false, "holds a usable key")
 	return nil
 }
 
