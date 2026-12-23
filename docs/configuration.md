@@ -223,6 +223,8 @@ Form | Rule
 
 - A path under a home is also refused in the spellings a shell expands to it: `~/`, `$HOME/` and `${HOME}/`. No bare `~`, which nothing expands here. The tail of the path is refused on its own where the tail is a path rather than a word, meaning it holds a `/` or starts with a dot: a rule has no working directory to follow, so `cd $HOME && cat .ssh/id_rsa` is refused, and so is the same tail under another root. On a host with several homes, `/home/other/.ssh/id_rsa` is refused by this account's entry, and the refusal names that entry rather than the file the command touched. This is deliberate: the same looseness catches a path built from a variable such as `$PWD/.ssh/id_rsa`, and narrowing it to the account's own tree would drop both. A tail that is a plain word, such as `~/notes`, is refused only in the four spellings above: a rule for the word itself would refuse every command using that word.
 
+- A shell command that names a file relative to any other directory is not refused: `cd ~/.ssh && cat id_rsa`, `git -C`, `pushd`, or a directory changed in an earlier call. File tools are normally given the full path, which is refused.
+
 - `/` is refused: it is every file on the host.
 
 - **A wildcard is refused in every position but one.** A path is matched as written, not expanded, so `/srv/keys/*.key` would refuse a command typing that pattern and leave `/srv/keys/server.key` readable. Name the directory, which covers everything under it.
