@@ -1,4 +1,5 @@
 ARG NODE_VERSION=26
+ARG GO_VERSION
 FROM node:${NODE_VERSION} AS node
 WORKDIR /opt/markdown
 COPY tests/container/package.json tests/container/package-lock.json ./
@@ -6,7 +7,7 @@ COPY tests/container/package.json tests/container/package-lock.json ./
 # https://github.com/advisories/GHSA-238p-pmpm-9mq7
 # Remove the override when the upstream CLI resolves a patched version unaided.
 RUN npm ci --ignore-scripts --no-audit --no-fund
-FROM golang:1.27
+FROM golang:${GO_VERSION}
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 COPY --from=node /opt/markdown /opt/markdown

@@ -64,10 +64,11 @@ warn_untracked tests "$root"
 chmod 0444 "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
 node_version=$(go_node_version "$root")
+go_version=$(go_image_version "$root")
 tar -C "$root" -cf - tests/container/Dockerfile tests/container/check \
   tests/container/package.json tests/container/package-lock.json |
   docker build -q -t faramir-check:local --iidfile "$scratch/image.id" \
-    --build-arg "NODE_VERSION=${node_version#v}" -f tests/container/Dockerfile - >/dev/null
+    --build-arg "NODE_VERSION=${node_version#v}" --build-arg "GO_VERSION=$go_version" -f tests/container/Dockerfile - >/dev/null
 image=$(cat "$scratch/image.id")
 go_cache_mounts
 args=(--user 19001:19001 --group-add "$(stat -c %g "$root")" --cpus 4 --memory 4g --pids-limit 512

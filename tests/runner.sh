@@ -28,6 +28,19 @@ require_same_source() {
   fi
 }
 
+# go_image_version ROOT prints the Go release go.mod names. Every golang image
+# tag comes from here, as a GO_VERSION build argument where a Dockerfile uses it.
+go_image_version() {
+  local root=$1 version
+  [ -f "$root/go.mod" ] && [ ! -L "$root/go.mod" ] || {
+    echo 'tests: go.mod must be a regular file' >&2; return 1
+  }
+  version=$(sed -n 's/^go \([0-9][0-9.]*\)$/\1/p' "$root/go.mod")
+  [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || {
+    echo 'tests: go.mod must name one numeric Go release' >&2; return 1
+  }
+  printf '%s\n' "$version"
+}
 go_node_version() {
   local root=$1 version
   [ -f "$root/.nvmrc" ] && [ ! -L "$root/.nvmrc" ] || {

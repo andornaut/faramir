@@ -83,6 +83,7 @@ if [ "$mode" = verify-e2e ]; then verify_e2e; exit; fi
 # shellcheck source=runner.sh
 source "$root/tests/runner.sh"
 go_cache_mounts
+go_version=$(go_image_version "$root")
 scratch=$(mktemp -d)
 name=faramir-artifacts-$$
 owned=0
@@ -108,7 +109,7 @@ docker create --name "$name" --cpus 2 --memory 3g --pids-limit 256 \
   --env "FARAMIR_BUILD_REVISION=$revision" --env "FARAMIR_BUILD_SOURCE_SHA256=$digest" \
   --env "FARAMIR_BUILD_DIRTY=$dirty" --env "FARAMIR_CHECKOUT_GID=$(stat -c %g "$root")" \
   --env GOTOOLCHAIN=local --env GOCACHE=/cache/go-build --env GOMODCACHE=/go/pkg/mod \
-  --env GOMAXPROCS=2 --env GOFLAGS=-p=2 --workdir /work golang:1.27 bash -ec '
+  --env GOMAXPROCS=2 --env GOFLAGS=-p=2 --workdir /work "golang:$go_version" bash -ec '
     mkdir -p /out
     chown 19001:19001 /go/pkg/mod /cache /out
     exec setpriv --reuid=19001 --regid=19001 --groups="$FARAMIR_CHECKOUT_GID" \

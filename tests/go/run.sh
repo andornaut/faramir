@@ -46,9 +46,10 @@ warn_untracked tests/go "$root"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
 
 node_version=$(go_node_version "$root")
+go_version=$(go_image_version "$root")
 tar -C "$root" -cf - tests/go/Dockerfile tests/go/inside.sh tests/cgroup.sh |
   docker build -q -t faramir-go-test:local --iidfile "$scratch/image.id" \
-    --build-arg "NODE_VERSION=${node_version#v}" -f tests/go/Dockerfile - >/dev/null
+    --build-arg "NODE_VERSION=${node_version#v}" --build-arg "GO_VERSION=$go_version" -f tests/go/Dockerfile - >/dev/null
 image=$(cat "$scratch/image.id")
 args=(-i --cgroupns=private --cap-add SYS_ADMIN
   --security-opt apparmor=unconfined --security-opt seccomp=unconfined

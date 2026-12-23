@@ -66,6 +66,8 @@ NETWORK=${NETWORK:-faramirnet$SUFFIX}
 HERE=$(cd "$(dirname "$0")" && pwd)
 # The tree under test, two levels up from tests/e2e.
 REPO=${REPO:-$(cd "$HERE/../.." && pwd)}
+# shellcheck source=../runner.sh
+source "$REPO/tests/runner.sh"
 SUITES=(init project config disclose plugin guard wrap leak stream exec logs ssh doctor escalation secrets link block uninstall)
 
 # The third-party binaries the image installs, pinned by version and by digest.
@@ -227,13 +229,14 @@ cmd_up() {
     [ -f "$HERE/$tool" ] || die "$tool is missing from the build context; run ./e2e.sh fetch, or copy it in beside this script"
     check_pinned "$tool"
   done
+  go_version=$(go_image_version "$REPO")
   echo "== building the image"
   tar -cf - -C "$HERE" Dockerfile.e2e sops age age-keygen faramir faramir-skew \
     -C "$REPO/tests" cgroup.sh |
-    docker build -q -f Dockerfile.e2e -t "$IMAGE" - >/dev/null
+    docker build -q --build-arg "GO_VERSION=$go_version" -f Dockerfile.e2e -t "$IMAGE" - >/dev/null
   echo "== building the managed host image"
   tar -C "$HERE" -cf - Dockerfile.managed |
-    docker build -q -f Dockerfile.managed -t "$MANAGED_IMAGE" - >/dev/null
+    docker build -q --build-arg "GO_VERSION=$go_version" -f Dockerfile.managed -t "$MANAGED_IMAGE" - >/dev/null
   docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
   echo "== starting the containers"
   docker rm -f "$NAME" "$MANAGED" >/dev/null 2>&1 || true

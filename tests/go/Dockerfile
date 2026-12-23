@@ -5,8 +5,9 @@
 #
 # The tests run as uid 19001, which owns nothing on the host.
 ARG NODE_VERSION=26
+ARG GO_VERSION
 FROM node:${NODE_VERSION} AS node
-FROM golang:1.27
+FROM golang:${GO_VERSION}
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Retries=2 -o Acquire::https::Timeout=20 \

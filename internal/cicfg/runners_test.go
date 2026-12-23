@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -56,20 +57,25 @@ func sourceRepo(t *testing.T) string {
 // $root, and returns the exit status and stderr.
 func inRunner(t *testing.T, root, body string) (int, string) {
 	t.Helper()
+	status, _, stderr := runnerOutput(t, root, body)
+	return status, stderr
+}
+
+func runnerOutput(t *testing.T, root, body string) (status int, stdout, stderr string) {
+	t.Helper()
 	command := exec.Command("bash", "-euo", "pipefail", "-c",
 		`root=$1; source "$root/tests/runner.sh"; `+body, "_", root)
-	var stderr strings.Builder
-	command.Stderr = &stderr
+	var out, errs strings.Builder
+	command.Stdout, command.Stderr = &out, &errs
 	err := command.Run()
 	var exit *exec.ExitError
 	switch {
-	case err == nil:
-		return 0, stderr.String()
 	case errors.As(err, &exit):
-		return exit.ExitCode(), stderr.String()
+		status = exit.ExitCode()
+	case err != nil:
+		t.Fatal(err)
 	}
-	t.Fatal(err)
-	return 0, ""
+	return status, out.String(), errs.String()
 }
 
 const recordSource = `revision=$(git -C "$root" rev-parse HEAD)
@@ -155,3 +161,42 @@ func TestAnUnstagedDeleteIsNamedWithARemedy(t *testing.T) {
 	}
 }
 
+// go.mod's `go` line is the one place the golang image tag is written.
+func TestTheGoImageTagComesFromGoModAlone(t *testing.T) {
+	root := sourceRepo(t)
+	for body, want := range map[string]string{
+		"module example.com/m\n\ngo 1.27\n":          "1.27",
+		"module example.com/m\n\ngo 1.27.3\n":        "1.27.3",
+		"module example.com/m\n":                     "",
+		"module example.com/m\n\ngo 1.27\ngo 1.28\n": "",
+	} {
+		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		status, stdout, _ := runnerOutput(t, root, `go_image_version "$root"`)
+		got := strings.TrimSpace(stdout)
+		if (status == 0) != (want != "") || got != want {
+			t.Errorf("go.mod %q: status %d, version %q, want %q", body, status, got, want)
+		}
+	}
+	uses := map[string]string{
+		"tests/go/Dockerfile":          "FROM golang:${GO_VERSION}\n",
+		"tests/container/Dockerfile":   "FROM golang:${GO_VERSION}\n",
+		"tests/e2e/Dockerfile.e2e":     "FROM golang:${GO_VERSION} AS golang\n",
+		"tests/e2e/Dockerfile.managed": "FROM golang:${GO_VERSION} AS golang\n",
+		"tests/artifacts.sh":           `"golang:$go_version"`,
+		"tests/go/run.sh":              `--build-arg "GO_VERSION=$go_version"`,
+		"tests/container/run":          `--build-arg "GO_VERSION=$go_version"`,
+		"tests/e2e/e2e.sh":             `--build-arg "GO_VERSION=$go_version" -f Dockerfile.managed`,
+	}
+	literal := regexp.MustCompile(`golang:[0-9]`)
+	for name, want := range uses {
+		body := repoFile(t, name)
+		if !strings.Contains(body, want) {
+			t.Errorf("%s does not take the Go version from go.mod: want %q", name, want)
+		}
+		if literal.MatchString(body) {
+			t.Errorf("%s names a golang image tag of its own", name)
+		}
+	}
+}
