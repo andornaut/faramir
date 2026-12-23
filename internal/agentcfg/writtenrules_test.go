@@ -332,3 +332,32 @@ func TestRemovingTheLastEntryTakesTheRecordWithIt(t *testing.T) {
 		t.Errorf("the record is still there: %v", err)
 	}
 }
+
+// A record that does not parse stops the run before any file is written:
+// replacing it with one file's entry would drop every other file's.
+func TestAMalformedRecordStopsTheWriteAndIsKept(t *testing.T) {
+	home := t.TempDir()
+	configDir := t.TempDir()
+	record := writtenRulesPath(configDir)
+	const broken = `{"/somewhere/settings.json": ["Read(a)"`
+	if err := os.WriteFile(record, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := []File{{Path: ".claude/settings.json", Mode: 0o640, Merge: true}}
+	render := func(File) ([]byte, error) { return settings(`Read(**/secrets*)`), nil }
+	_, _, err := WriteFiles(hostfs.FS{}, nil, home, configDir,
+		os.Getuid(), os.Getgid(), 0o700, false, render, files)
+	if err == nil || !strings.Contains(err.Error(), record) ||
+		!strings.Contains(err.Error(), "repair or delete it") {
+		t.Fatalf("err = %v, want the record named with its remedy", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(home, ".claude/settings.json")); !os.IsNotExist(statErr) {
+		t.Errorf("a file was written before the record was refused: %v", statErr)
+	}
+	if kept, _ := os.ReadFile(record); string(kept) != broken {
+		t.Errorf("the record was replaced: %q", kept)
+	}
+	if err := recordWrittenRules(configDir, "/other", []string{"Read(b)"}); err == nil {
+		t.Error("recording over a malformed record succeeded")
+	}
+}

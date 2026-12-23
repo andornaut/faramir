@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/andornaut/faramir/internal/hostfs"
 )
@@ -35,6 +36,12 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 	render func(File) ([]byte, error), files []File) (bool, []string, error) {
 	changed := false
 	var written []string
+	// Before the first file, so a record that cannot be updated stops the run
+	// with nothing written instead of part way through.
+	wrote, err := readWrittenRules(configDir)
+	if err != nil && slices.ContainsFunc(files, func(file File) bool { return file.Merge }) {
+		return false, nil, err
+	}
 	for _, file := range files {
 		path := filepath.Join(root, file.Path)
 		// Only created, never re-owned: the directory is the account's or the
@@ -101,7 +108,7 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 			// What an earlier run rendered into this file, so a rule the config
 			// no longer declares comes out rather than accumulating beside the
 			// new ones. See writtenrules.go.
-			merged, err := file.MergeConfig(was, data, ReadWrittenRules(configDir)[path])
+			merged, err := file.MergeConfig(was, data, wrote[path])
 			if err != nil {
 				spot.Close()
 				return changed, written, fmt.Errorf("%s: %w", path, err)

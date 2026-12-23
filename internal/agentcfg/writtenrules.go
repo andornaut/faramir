@@ -32,8 +32,8 @@ import (
 //
 // Advisory, and allowed to be stale, like the enrolment record beside it. A
 // missing or unreadable file means this run knows of nothing it wrote, so it
-// removes nothing and adds what it renders: the same behaviour as before there
-// was a record at all. Nothing here is a boundary.
+// removes nothing and adds what it renders. One that does not parse stops a
+// write instead. Nothing here is a boundary.
 const writtenRulesFile = "written-rules.json"
 
 // writtenRulesPath is where the record lives, beside the config it belongs to.
@@ -45,17 +45,28 @@ func writtenRulesPath(configDir string) string {
 }
 
 // ReadWrittenRules is what faramir last wrote, keyed by the absolute path of
-// the file it wrote it into. A file that will not parse reads as empty.
+// the file it wrote it into. A file that cannot be read or parsed reads as
+// empty, which is enough for a caller that only compares.
 func ReadWrittenRules(configDir string) map[string][]string {
-	body, err := os.ReadFile(writtenRulesPath(configDir))
+	written, _ := readWrittenRules(configDir)
+	return written
+}
+
+// readWrittenRules is ReadWrittenRules for a caller about to replace the
+// record: a file that does not parse is an error there, because writing one
+// entry over it drops every other file's.
+func readWrittenRules(configDir string) (map[string][]string, error) {
+	path := writtenRulesPath(configDir)
+	body, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	var written map[string][]string
 	if err := json.Unmarshal(body, &written); err != nil {
-		return nil
+		return nil, fmt.Errorf("%s is not valid JSON (%w), so the rules faramir wrote "+
+			"cannot be told from yours; nothing was written\n  repair or delete it, then run this again", path, err)
 	}
-	return written
+	return written, nil
 }
 
 // recordWrittenRules replaces this file's entry with what was just rendered
@@ -72,7 +83,10 @@ func recordWrittenRules(configDir, path string, rules []string) error {
 	if err != nil {
 		return err
 	}
-	written := ReadWrittenRules(configDir)
+	written, err := readWrittenRules(configDir)
+	if err != nil {
+		return err
+	}
 	if written == nil {
 		written = map[string][]string{}
 	}
