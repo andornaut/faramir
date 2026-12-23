@@ -79,9 +79,21 @@ const SudoUser = CommandStart + sudoFlags + `\s+(?:-[A-Za-z]*u\s*|--user(?:=|\s+
 // sudoFlags is sudo and its own flags, which end at its command word. The
 // flags that take an argument are named, in step with the runners table: a
 // guess would read the command word as a flag's argument.
-const sudoFlags = `sudo(?:\s+(?:-[A-Za-z]*[CDghpRrTtUu]\s+\S+` +
-	`|--(?:close-from|chdir|group|host|prompt|chroot|role|command-timeout|type|other-user|user)\s+\S+` +
-	`|-\S+))*`
+//
+// Each flag is matched with its value or not at all, so a value is never read
+// as the command: `sudo -g NAME ls` runs ls.
+//
+// Case matters among them, -p taking a value and -P none, and the rules are
+// compiled without it.
+const sudoFlags = `sudo(?:\s+(?-i:` +
+	// A short flag and its value, as the next word or attached.
+	`-[A-Za-z]*[CDghpRrTtUu](?:\s+\S+|\S+)` +
+	`|--(?:close-from|chdir|group|host|prompt|chroot|role|command-timeout|type|other-user|user)(?:=\S*|\s+\S+)` +
+	// The flags that take no value.
+	`|-[ABbEeHiKklNnPSsVv]+` +
+	`|--(?:askpass|bell|background|preserve-env|edit|set-home|help|login|remove-timestamp|reset-timestamp` +
+	`|list|non-interactive|no-update|preserve-groups|stdin|shell|version|validate)(?:=\S*)?` +
+	`))*`
 
 // CommandRule is a declared command as the rules match it: the words taken
 // literally, any run of whitespace between them, and a word boundary at each

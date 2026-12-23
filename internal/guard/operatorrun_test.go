@@ -150,6 +150,15 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"sudo -n journalctl -u faramir-broker", false},
 		{"sudo ls -u faramir", false},
 		{"sudo systemctl status -u faramir", false},
+		// The values of sudo's own flags are not its command.
+		{"sudo -D faramir ls", false},
+		{"sudo -g faramir-secrets ls", false},
+		{"sudo -p 'faramir init: ' true", false},
+		{"sudo --prompt='faramir init: ' true", false},
+		// Only the tmux subcommands that run something read their arguments.
+		{"tmux display-message 'faramir init'", false},
+		{"tmux rename-window 'faramir init'", false},
+		{"tmux -L sock rename-session 'faramir init'", false},
 		// A runner in front does not make an argument a command.
 		{`sudo grep -rn "faramir enrol" /etc`, false},
 		{`git ls-files | xargs grep -n "faramir enrol"`, false},

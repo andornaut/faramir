@@ -112,7 +112,7 @@ A command too long or too deeply nested to read to its end | Refused, with a mes
 A `grep` or `rg` pattern, a commit message, `echo` or `printf` text, a comment, a heredoc written to a file | Allowed
 `go run ./cmd/faramir ...` | Allowed
 
-The recognized runners are `sudo`, `doas`, `env`, `nohup`, `time`, `command`, `builtin`, `exec`, `xargs`, `stdbuf`, `nice`, `ionice`, `setsid`, `chronic`, `timeout`, `watch`, `script`, `tmux`, `screen`, `su`, `runuser`, `pkexec`, `systemd-run`, `setpriv`, `strace`, `flock`, `parallel` and `trap`. An argument of the command behind one is still an argument: `sudo grep "..."` and `xargs grep "..."` pass.
+The recognized runners are `sudo`, `doas`, `env`, `nohup`, `time`, `command`, `builtin`, `exec`, `xargs`, `stdbuf`, `nice`, `ionice`, `setsid`, `chronic`, `timeout`, `watch`, `script`, `tmux`, `screen`, `su`, `runuser`, `pkexec`, `systemd-run`, `setpriv`, `strace`, `flock`, `parallel` and `trap`. Of `tmux`, only the subcommands that run something are read, such as `send-keys`, `new-window` and `run-shell`. The value of a runner's own flag is not its command, and an argument of the command behind one is still an argument: `sudo grep "..."` and `xargs grep "..."` pass.
 
 Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): text that `echo` or `printf` pipes into a shell, a name held in a variable, alias or function, a script file, `make`, `at`, another interpreter such as `python3 -c`, another host or container (`ssh`, `docker exec`), and a runner that is not recognized. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
 
