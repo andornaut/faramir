@@ -9,7 +9,7 @@ import (
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
-// unitDirWith points systemUnitDir at a fixture and writes the files given,
+// unitDirWith points SystemUnitDir at a fixture and writes the files given,
 // each name relative to it, so a drop-in is named "faramir-exec.service.d/10.conf".
 func unitDirWith(t *testing.T, files map[string]string) {
 	t.Helper()

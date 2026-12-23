@@ -12,8 +12,8 @@
 #
 # ONLY ON A HOST WHOSE SUDO IS THE ORIGINAL. sudo-rs has no pam_service, reaches
 # no service a caller may name, and so has no way to be sent here; there the same
-# four lines are written into {{.SudoPamFile}} behind a branch on the account,
-# and this file is not written at all. See etc/pam.d-sudo.tmpl.
+# three auth modules are written into {{.SudoPamFile}} behind a branch on the
+# account, and this file is not written at all. See etc/pam.d-sudo.tmpl.
 #
 # There is no password in this. The authentication step is a helper that asks
 # the broker whether the brokered command making this call was approved by a

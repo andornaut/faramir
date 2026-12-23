@@ -239,7 +239,7 @@ func TestEnsureDirAllowsASymlinkItOnlyReadsThrough(t *testing.T) {
 
 // The question both preflights ask of the directories a write would create.
 // A symlinked component is the one that matters: the write would land wherever
-// it points rather than under root, and refuseUnwritable cannot answer for it
+// it points rather than under root, and agentcfg.RefuseUnwritable cannot answer for it
 // while the directory itself is not there.
 func TestRefuseUnenterableDirsNamesASymlinkedComponent(t *testing.T) {
 	root := t.TempDir()
@@ -270,7 +270,7 @@ func TestRefuseUnenterableDirsNamesASymlinkedComponent(t *testing.T) {
 }
 
 // A home where an agent's settings directory is a symlink into a dotfiles
-// checkout is one writeAgentFiles writes to happily: it calls EnsureDir with
+// checkout is one agentcfg.WriteFiles writes to happily: it calls EnsureDir with
 // own=false, which reads through the link on purpose. So the precondition that
 // stands in for that write has to accept it too, or `init`, `link add` and
 // `block add` all refuse an install that would have worked.

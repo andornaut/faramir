@@ -164,7 +164,7 @@ func TestTheSudoersGrantAuthenticatesThroughThePrivateService(t *testing.T) {
 			t.Errorf("NOPASSWD skips PAM, which is where the question is asked: %q", line)
 		}
 		// env_keep would put the caller's own value back under the same name, which
-		// is what env_reset threw away and why env_file is what this uses.
+		// is what env_reset threw away and why the pam_env file is what this uses.
 		if strings.Contains(line, "env_keep") {
 			t.Errorf("env_keep preserves what the executor's uid was holding: %q", line)
 		}

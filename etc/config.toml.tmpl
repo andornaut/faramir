@@ -167,8 +167,8 @@ min_length = {{.SecretMinLength}}
 # open cannot disagree. How the keeper invokes sops is not a key either.
 {{if .Links}}
 # Managed by `faramir link`. The file stays where its own tool keeps it; init
-# grants {{.BrokerUser}} read on it and re-asserts that every run. Ask for the
-# ref by name: reading the file itself is refused whichever route asks, and
+# checks every run that {{.BrokerUser}} can read it and alters nothing. Ask for
+# the ref by name: reading the file itself is refused whichever route asks, and
 # strict refuses naming it at all.
 {{range .Links}}
 [[secret.link]]

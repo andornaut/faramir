@@ -43,7 +43,7 @@ func spliceRoundTrip(t *testing.T, original string) (after, withBlock string, wr
 }
 
 // markerLines counts markers that are lines of their own, which is what
-// placePamBlock treats as a boundary. Not strings.Count: a marker quoted inside
+// placeBlock treats as a boundary. Not strings.Count: a marker quoted inside
 // somebody's comment is text, not a boundary, and counting it as one would
 // assert the opposite of what lineIndex is for.
 func markerLines(body, marker string) int {

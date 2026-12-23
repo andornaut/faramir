@@ -7,7 +7,7 @@
 // is decided once and read everywhere rather than spelled per template.
 //
 // It writes nothing and asks the host nothing. What provisions a host is
-// internal/install; what reads one back is internal/install's doctor. Both
+// internal/install; what reads one back is internal/doctor. Both
 // build a Layout first, and a check that compares them is comparing values from
 // one source rather than two readings.
 package hostlayout
@@ -160,8 +160,8 @@ type Layout struct {
 	SSHKey string
 
 	// Links is the [[secret.link]] entries, read off the config rather than given
-	// by a flag. They render back into config.toml, so init asserts them, and
-	// the grant they need, on every run. One field for both jobs: the entries
+	// by a flag. They render back into config.toml, so init re-renders them, and
+	// checks the access they need, on every run. One field for both jobs: the entries
 	// config.toml carries, and the paths the deny rules refuse.
 	//
 	// The account-wide lists only. A linked file is one operator's own, so
@@ -235,7 +235,7 @@ type Layout struct {
 	// rather than named on this run, which is what a refusal has to say: an
 	// operator who typed no flag is being told about a value they last set on
 	// another run, and one told to fix "--notify-command" would look for a flag
-	// that is not in their command line. Unexported: nothing renders it.
+	// that is not in their command line. Nothing renders it.
 	NotifyAdopted bool
 }
 
@@ -281,7 +281,7 @@ func (l Layout) PamFile() string { return PamServiceFile }
 // the service name is the launch type: `sudo` for a command, `sudo-i` for a login
 // shell, and an arrangement covering one is one that fails on the other.
 //
-// A function rather than a variable: pamDir is redirected by tests, and a list
+// A function rather than a variable: PamDir is redirected by tests, and a list
 // built at package init would keep pointing at /etc.
 func SudoPamStacks() []string { return []string{PamDir + "/sudo", PamDir + "/sudo-i"} }
 

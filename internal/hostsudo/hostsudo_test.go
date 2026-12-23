@@ -121,7 +121,7 @@ func TestTheBranchSkipsEveryModuleItPutThere(t *testing.T) {
 	}
 }
 
-// The block is the whole stack on a sudo-rs host, so everything pamStackProblem
+// The block is the whole stack on a sudo-rs host, so everything StackProblem
 // asserts about a service file has to hold of it too: the helper is requisite,
 // runs with seteuid, and is faramir's own.
 func TestTheBlockIsAStackPamStackProblemAccepts(t *testing.T) {

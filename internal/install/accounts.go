@@ -33,9 +33,9 @@ import (
 type serviceAccount struct {
 	name string
 	home string
-	// sshDir is created for the accounts that keep keys: the broker's holds the
-	// identity it lends, the executor's is where keys would live with [ssh] key
-	// unset.
+	// sshDir creates ~/.ssh, 0700. The executor's holds the known_hosts that
+	// --known-hosts pins. The broker's identity defaults to the config directory
+	// (see Layout.SSHKey), so its own is empty unless --ssh-key points there.
 	sshDir bool
 	// clientGroup joins Layout.ClientGroup, which for a service account is for the
 	// tree rather than for the socket: the broker stats a request's cwd and the
@@ -45,9 +45,8 @@ type serviceAccount struct {
 
 func (r *runner) serviceAccounts() []serviceAccount {
 	return []serviceAccount{
-		// A real, writable home: it holds the SSH keys and ansible creates
-		// ~/.ansible/tmp. In the client group because it stats a request's cwd,
-		// which may sit inside a 0700 home.
+		// In the client group because it stats a request's cwd, which may sit
+		// inside a 0700 home.
 		{name: r.layout.BrokerUser, home: r.layout.BrokerHome(), sshDir: true, clientGroup: true},
 		// The keeper holds the age key and nothing else; a home only because sops
 		// writes ~/.config. Out of the client group: it opens no path under a
