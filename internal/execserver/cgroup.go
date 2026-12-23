@@ -232,8 +232,9 @@ func (e *Executor) untrack(c *runCgroup) {
 
 // quiescence reports whether any process of this uid is alive outside this
 // daemon and outside the runs it is confining, which is the fact an escalation
-// rests on: /proc/<pid>/environ is readable within a uid, so a process the
-// broker does not know about can read an approved run's token and sudo on it.
+// rests on: a run's sudo is attributed by the processes above it, and a process
+// of this uid the broker does not know about can act through an approved run's
+// processes.
 // The broker's own map can part from the process table -- a bounded drain that
 // gave up, a teardown it did not wait for, its own restart -- so the map is
 // checked against the kernel here.
@@ -288,9 +289,9 @@ func (e *Executor) strays() ([]string, error) {
 			continue
 		}
 		if !hasUserspace(pid) {
-			// A kernel thread or a zombie: no address space, so no environment to
-			// read a token out of and nothing to exec sudo with. Counting it would
-			// make a host permanently un-quiet.
+			// A kernel thread or a zombie: no address space, so nothing that can
+			// act on a run or exec sudo. Counting it would make a host permanently
+			// un-quiet.
 			continue
 		}
 		strays = append(strays, entry.Name()+" ("+strings.TrimSpace(comm(pid))+")")

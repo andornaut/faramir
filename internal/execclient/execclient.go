@@ -309,16 +309,6 @@ func decodeUTF8(b []byte) (string, []byte) {
 	return string(b), nil
 }
 
-// outputBuffer holds what a command printed, bounded by the output cap: the
-// head, so the start of a run is legible, and the tail, so the end -- the
-// error, the summary, the last thing it managed to say -- survives.
-//
-// Keeping the head alone dropped the half a failing command is read for. A run
-// that printed twelve thousand lines and then the error that ended it returned
-// the first six thousand and no error at all, leaving the exit code as the only
-// sign of what happened, and the agent no way to find out but to run it again.
-//
-// The same shape audit.Collector keeps a record in, counted in the bytes the
 // truncationMarker says what the response cap dropped. The response is capped
 // in raw bytes rather than the bytes a record encodes to, so it carries its
 // own marker; audit.Bounded is the ring under both.

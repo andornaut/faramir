@@ -10,9 +10,8 @@ import (
 )
 
 // A process of this uid that belongs to no run is what an escalation must not be
-// granted alongside: it can read the approved run's token out of /proc, exec
-// with it set, and sudo on it. So it is reported, by pid, and the answer is
-// not quiet.
+// granted alongside: it shares the approved run's uid and can act through its
+// processes. So it is reported, by pid, and the answer is not quiet.
 func TestQuiescenceSeesAProcessOutsideEveryRun(t *testing.T) {
 	e := &Executor{live: map[*runCgroup]struct{}{}}
 	stray := sleeper(t)

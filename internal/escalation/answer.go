@@ -152,10 +152,10 @@ func (s *Server) Answer(id string, approve bool, who string) error {
 		return err
 	}
 	// Sole occupancy: root is handed to a run only when it is the one brokered
-	// command running, anything else on the executor's uid being able to read its
-	// runID and ride the escalation. A refusal needs no such quiet, and refusing
-	// here answers the question no rather than holding it open; see
-	// refuseForNoise.
+	// command running, anything else on the executor's uid being able to act
+	// through its processes and ride the escalation. A refusal needs no such
+	// quiet, and refusing here answers the question no rather than holding it
+	// open; see refuseForNoise.
 	//
 	// The backstop rather than the binding check, pend and Register having
 	// already refused the states this rules out, and made rather than assumed.

@@ -72,6 +72,8 @@ func Escalate(socketPath string, ancestors []int) (bool, string, error) {
 	return response.Approved, response.Reason, nil
 }
 
+const escalationMarginSec = 30
+
 // escalationWait is the ceiling on one question: the broker decides when to
 // give up, and this only stops a lost connection from holding sudo open for
 // ever.
@@ -82,6 +84,4 @@ func Escalate(socketPath string, ancestors []int) (bool, string, error) {
 // a margin for the round trip: the helper cannot read the config, and the
 // broker refuses to load a longer timeout, so the broker always decides first
 // and this only ever fires on a broker that stopped answering.
-const escalationMarginSec = 30
-
 var escalationWait = time.Duration(config.MaxSudoTimeoutSec+escalationMarginSec) * time.Second

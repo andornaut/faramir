@@ -223,10 +223,10 @@ func DescribeManaged(path string, wanted []string, haveRule bool) ManagedFile {
 	return file
 }
 
-// refsInFile is the refs a managed file names, taken from its structure rather than
-// its values. sops encrypts values and leaves keys readable, so this answers
-// without the age key: [keeper.Flatten] is given the file as it sits on disk,
-// so each ref maps onto ciphertext and only the names are kept.
+// refsInFile is the refs a managed file names, taken from its structure rather
+// than its values. sops encrypts values and leaves keys readable, so this
+// answers without the age key: [keeper.Flatten] is given the file as it sits on
+// disk, so each ref maps onto ciphertext and only the names are kept.
 func refsInFile(path string) ([]string, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {

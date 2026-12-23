@@ -117,9 +117,6 @@ func (a execEscalation) fields() map[string]any {
 	return out
 }
 
-// execResponse is what the caller is told about a command that ran. What the
-// escalation has to say rides along, each field present only where it says
-// something.
 // addRunConditions sets the audit-record fields that a run carries only when
 // they say something, keeping a zero off every record.
 func addRunConditions(record map[string]any, result *execclient.Result) {
@@ -150,6 +147,9 @@ func okResponse(exitCode int, output string) protocol.Response {
 	}
 }
 
+// execResponse is what the caller is told about a command that ran. What the
+// escalation has to say rides along, each field present only where it says
+// something.
 func execResponse(logID string, judged execEscalation,
 	result *execclient.Result) protocol.Response {
 	response := protocol.Response{

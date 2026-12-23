@@ -142,8 +142,8 @@ func waitForQuestion(t *testing.T, s *Server) string {
 
 // The serialization, one half: while a run holds an escalation and has
 // not ended, no other brokered command may start. They share the executor's
-// uid, so a second could read the approved run's token from /proc and spend it
-// on the root it was never shown for. Held, and admitted again once the run
+// uid, so a second could act through the approved run's processes and take the
+// root it was never shown for. Held, and admitted again once the run
 // ends.
 func TestAnEscalationHoldsEveryOtherCommand(t *testing.T) {
 	s := started(t, baseConfig())

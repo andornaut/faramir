@@ -126,7 +126,7 @@ func TestTheQuestionNamesTheResolvedProgram(t *testing.T) {
 // says the host is quiet. The map here and the process table can part (a
 // cgroup teardown that gave up, a run aborted from the broker's side, this
 // process restarting), and every live executor-uid process during an approved
-// window can read the run's token and sudo on it.
+// window shares the run's uid and can act through its processes.
 //
 // A no fails the sudo then and there, and closes the question. Holding it open
 // for another try is the kinder-looking behaviour and the wrong one: it makes

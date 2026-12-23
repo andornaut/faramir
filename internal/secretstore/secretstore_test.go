@@ -18,7 +18,7 @@ import (
 )
 
 // newStore configures a store against a stand-in keeper, both given the same
-// file list: the store no longer stats those files itself.
+// file list: the store does not stat those files itself.
 func newStore(t *testing.T, fake *keepertest.Keeper, files ...string) *Store {
 	t.Helper()
 	atInterval(t, 0)

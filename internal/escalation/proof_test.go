@@ -155,7 +155,8 @@ func TestARefusalSaysWhichLimitItHit(t *testing.T) {
 	first := mustRegister(s, Run{Argv: []string{"playbook", "one"}})
 	second := mustRegister(s, Run{Argv: []string{"playbook", "two"}})
 	// Two commands registered, so neither may be approved whatever a human types:
-	// each could read the other's token. The refusal names the one in the way.
+	// each could act through the other's processes. The refusal names the one in
+	// the way.
 	if _, _, _, reason := s.pend(first, run()); !strings.Contains(reason, "playbook two") {
 		t.Errorf("reason = %q, want the other running command named", reason)
 	}

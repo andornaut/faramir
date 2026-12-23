@@ -25,11 +25,12 @@ func managedFile(t *testing.T) string {
 	return path
 }
 
-// secretFiles is set here because the store copies the secrets config at
-// construction, so a later assignment to s.Config.Secret reads nothing.
 // newServer is a healthy install: one managed file, present and read, which is
 // what the exec and redact gate asks for. A test that wants the store
 // unconfigured calls newUnconfiguredServer.
+//
+// secretFiles is set here because the store copies the secrets config at
+// construction, so a later assignment to s.Config.Secret reads nothing.
 func newServer(t *testing.T, values map[string]string, secretFiles ...string) *Server {
 	t.Helper()
 	if len(secretFiles) == 0 {

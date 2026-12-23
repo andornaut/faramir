@@ -147,7 +147,3 @@ func (s *Server) record(entry map[string]any) {
 		s.Record(entry)
 	}
 }
-
-// --------------------------------------------------------------------------
-// The answer channel (reached through the broker socket, root only)
-// --------------------------------------------------------------------------

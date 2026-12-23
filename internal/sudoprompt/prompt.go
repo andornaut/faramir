@@ -21,11 +21,6 @@ import (
 	"github.com/andornaut/faramir/internal/termui"
 )
 
-// waitedIn is how much of the duration was the question rather than the
-// command, where that is worth saying. The duration is wall time from fork to
-// exit and the child sits inside sudo for the whole escalation, so a slowly
-// answered run would otherwise read as a slow command. Said rather than
-// subtracted: [command] max_timeout_sec is enforced against the same clock.
 // ranFor is how long the command itself took, and what the wait and the total
 // were where the command sat blocked on its own escalation.
 //
