@@ -61,3 +61,26 @@ func TestLinkedAccessIsUnaskedWithoutRoot(t *testing.T) {
 		t.Error("nothing was recorded as unasked")
 	}
 }
+
+// An account the liveness probe could not ask as answers "no" to everything,
+// which would read as the broker shut out of every linked file.
+func TestLinkedAccessIsUnaskedWhenNothingCanRunAsTheBroker(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Secret.Links = []config.Link{
+		{Ref: "gh/token", Path: "/nowhere"}, {Ref: "npm/token", Path: "/nowhere-else"},
+	}
+	var report Report
+	diagnoseLinkedAccess(&report, Options{
+		BrokerUser: "faramir-broker", ExecUser: "faramir-exec",
+		deadProbers: map[string]bool{"faramir-broker": true},
+	}, cfg)
+
+	finding := findingFor(t, report, "linked file access")
+	if finding.Status != StatusWarn || report.NotAsked != 2 || report.Failed {
+		t.Errorf("status %q, %d unasked, failed %v; want both links unasked: %s",
+			finding.Status, report.NotAsked, report.Failed, finding.Detail)
+	}
+	if !strings.Contains(finding.Detail, "nothing can run as it") {
+		t.Errorf("the finding does not say why: %s", finding.Detail)
+	}
+}

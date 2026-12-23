@@ -76,7 +76,7 @@ func (d *treeDrift) examine(tree agentcfg.EnrolledTree, configFile string) {
 	d.checked++
 	// An enrolment that registered no agent: the tree is shared with the
 	// client group and nothing in it is redacted, which is the consequence a
-	// d.drifted file has. Reported for as long as it holds, the one line saying
+	// drifted file has. Reported for as long as it holds, the one line saying
 	// so at enrolment having scrolled past.
 	if len(tree.Agents) == 0 {
 		d.unguarded = append(d.unguarded, tree.Dir)
@@ -167,7 +167,7 @@ func (d *treeDrift) report(report *Report) {
 			"checked\n%s", len(d.unread), strings.Join(d.unread, "\n"))
 	}
 	if len(d.drifted) > 0 {
-		// What d.drifted is not said, only that something did: this compares a merge
+		// What drifted is not said, only that something did: this compares a merge
 		// rather than reading the file, so it knows the file no longer carries
 		// everything an enrolment writes and not which part. Saying "nothing is
 		// redacted" was wrong whenever the hook was intact and only the deny rules
