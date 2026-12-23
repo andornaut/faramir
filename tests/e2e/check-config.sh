@@ -141,7 +141,6 @@ head_ "6. a wrong value is refused by a fresh process"
 #
 # The daemons read this file at startup, so a bad one is caught before it is
 # served rather than after. --check is what init and doctor read.
-
 #
 # One case: that the installed binary reads the installed file as the broker's
 # account. Which values the loader refuses is internal/config's to prove.

@@ -15,8 +15,8 @@ builds:
     # -s -w drops the symbol table and DWARF. Declaring ldflags replaces
     # goreleaser's defaults rather than adding to them, so the version stamp has
     # to be restated here: without it a tagged binary reports the "dev" its
-    # source declares. The dev build in release.yml passes the same pair without
-    # the stamp, which is what makes a dev archive report dev.
+    # source declares. The dev archive is built by tests/artifacts.sh, which
+    # stamps dev and the revision.
     flags: [-trimpath]
     ldflags: ['-s -w -X github.com/andornaut/faramir/internal/version.Version={{.Version}}']
 

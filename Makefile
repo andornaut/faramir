@@ -61,10 +61,6 @@ REPORT := awk ' \
 	  if (named < n) \
 	    printf "  %4d  (no reason recorded against the skip)\n", n - named }'
 
-# The platforms the release ships, so a local cross-compile check covers what
-# GoReleaser will actually build. Linux only: the broker is systemd units, PAM
-# and cgroups.
-
 .PHONY: all build check clean coverage e2e exec fmt fuzz install lint release release-check shellcheck test test-go uninstall
 
 all: build
@@ -97,14 +93,13 @@ build:
 ## libraries, which is what keeps every cloud KMS SDK out of the module as well
 ## as out of the binary, and it is the only way to hold a test against how sops
 ## itself resolves a creation rule.
-##
-## The status is taken from the pipeline's first command rather than left to
-## pipefail, so that the skip report still runs when the suite failed: a run
-## that fails is not one that checked everything else.
 test: e2e
 	@$(MAKE) --no-print-directory test-go
 
 ## test-go: dependency checks, build, race detection and delegated-cgroup tests
+##
+## The status is taken from the pipeline's first command rather than left to
+## pipefail, so that the skip report still runs when the suite failed.
 test-go:
 	@mkdir -p $(BIN)
 	@tests/container/run test-go 2>&1 \
