@@ -90,6 +90,13 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"builtin command faramir init", true},
 		{"trap 'faramir init' EXIT", true},
 		{"env -S 'faramir init'", true},
+		// Text echoed or printed into a shell.
+		{"echo 'faramir init' | sh", true},
+		{"echo faramir init | sudo sh", true},
+		{`printf 'faramir init\n' | bash -s`, true},
+		{`printf '%s\n' 'faramir init' | sh`, true},
+		{"echo 'faramir init' | tee log | bash", true},
+		{"/bin/echo 'sudo faramir status' | /bin/sh", true},
 		{"su --command='faramir init'", true},
 		{"su --command 'faramir init'", true},
 		{"env -S 'A=1 faramir init'", true},
@@ -150,6 +157,11 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"sudo -n journalctl -u faramir-broker", false},
 		{"sudo ls -u faramir", false},
 		{"sudo systemctl status -u faramir", false},
+		// Echoed or printed text that no shell reads.
+		{"echo 'faramir init' | tee notes", false},
+		{`printf 'faramir init\n' | wc -l`, false},
+		{`echo "sudo faramir init" | grep sudo`, false},
+		{"echo 'faramir init' > notes; sh -c 'ls'", false},
 		// The values of sudo's own flags are not its command.
 		{"sudo -D faramir ls", false},
 		{"sudo -g faramir-secrets ls", false},
@@ -203,12 +215,11 @@ func TestACommandThatCannotBeReadToItsEndIsRefused(t *testing.T) {
 	}
 }
 
-// Known limits, pinned: text that reaches a shell through a pipe, a variable,
-// an interpreter or another host is not read as a command. The
+// Known limits, pinned: text that reaches a shell through a variable, an
+// interpreter, a scheduler or another host is not read as a command. The
 // declared-command rules have the same limits.
 func TestWhereAnOperatorCommandIsNotSeen(t *testing.T) {
 	for _, command := range []string{
-		"echo 'faramir init' | sh",
 		"ssh example.com 'faramir init'",
 		"docker exec box faramir init",
 		"echo 'faramir init' | at now",

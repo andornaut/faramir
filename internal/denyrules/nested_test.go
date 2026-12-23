@@ -29,6 +29,16 @@ func TestNestedCommandsAreRead(t *testing.T) {
 		{"source ./agentctl", false},
 		{"wc -l <<< 'agentctl get'", false},
 		{"cat <<< 'agentctl get' | grep sh", false},
+
+		// Words echo and printf print are the script of the shell they are piped
+		// into, for a declared command as for an operator one.
+		{"echo 'agentctl get' | sh", true},
+		{"echo agentctl get | sudo sh", true},
+		{`printf 'ls\nagentctl get\n' | bash -s`, true},
+		{"echo 'agentctl get' | tee log | sh", true},
+		{"echo 'agentctl get'", false},
+		{"echo 'agentctl get' | tee log", false},
+		{`printf 'agentctl get\n' | wc -l`, false},
 	} {
 		if _, match := ShellCommands(tc.line).Match(rule); (match != "") != tc.deny {
 			t.Errorf("deny = %v, want %v: %q", match != "", tc.deny, tc.line)

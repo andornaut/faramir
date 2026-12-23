@@ -107,14 +107,15 @@ After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized runner, 
 In `$( )`, backticks, `( )`, `{ }` or an `if`, `for` or `while` body | Refused
 In a script given to a shell with `-c`, to `eval`, to `trap`, to `find -exec` or to a runner that takes one string, such as `su -c`, `env -S`, `watch`, `tmux send-keys` or screen's `stuff`, at any depth of quoting | Refused
 In a heredoc or here-string a shell reads, directly or through a pipe, the shell of `sudo -s` and `su` included | Refused
+Text `echo` or `printf` pipes into a shell, also through `sudo sh`, `bash -s` or another pipe stage | Refused
 In a substitution whose output a shell runs: `bash -c "$(...)"`, `bash < <(...)` | Refused
 A command too long or too deeply nested to read to its end | Refused, with a message saying so
-A `grep` or `rg` pattern, a commit message, `echo` or `printf` text, a comment, a heredoc written to a file | Allowed
+A `grep` or `rg` pattern, a commit message, `echo` or `printf` text that no shell reads, a comment, a heredoc written to a file | Allowed
 `go run ./cmd/faramir ...` | Allowed
 
 The recognized runners are `sudo`, `doas`, `env`, `nohup`, `time`, `command`, `builtin`, `exec`, `xargs`, `stdbuf`, `nice`, `ionice`, `setsid`, `chronic`, `timeout`, `watch`, `script`, `tmux`, `screen`, `su`, `runuser`, `pkexec`, `systemd-run`, `setpriv`, `strace`, `flock`, `parallel` and `trap`. Of `tmux`, only the subcommands that run something are read, such as `send-keys`, `new-window` and `run-shell`. The value of a runner's own flag is not its command, and an argument of the command behind one is still an argument: `sudo grep "..."` and `xargs grep "..."` pass.
 
-Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): text that `echo` or `printf` pipes into a shell, a name held in a variable, alias or function, a script file, `make`, `at`, another interpreter such as `python3 -c`, another host or container (`ssh`, `docker exec`), and a runner that is not recognized. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
+Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): a name held in a variable, alias or function, a script file, `make`, `at`, another interpreter such as `python3 -c`, another host or container (`ssh`, `docker exec`), and a runner that is not recognized. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
 
 `logs` is refused even though it only reads the audit log: it needs root, and needs it through the broker as well, so allowing it would answer with a permission error pointing at a `sudo` that is also refused.
 

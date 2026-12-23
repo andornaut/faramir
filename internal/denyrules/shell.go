@@ -241,7 +241,8 @@ func (c *Commands) shellArgs(args []string, depth int) {
 
 // How a statement's text reaches a shell.
 const (
-	// fedStdin: its heredoc is the script, as in `cat <<EOF | sh`.
+	// fedStdin: its heredoc is the script, as in `cat <<EOF | sh`, and so are
+	// the words echo and printf print.
 	fedStdin = iota + 1
 	// fedOutput: its output is the script, as in `bash -c "$(...)"`, so its
 	// arguments are read as one too.
@@ -329,14 +330,29 @@ func (w *walk) statement(stmt *syntax.Stmt) {
 		return
 	}
 	w.add(argv, w.depth)
-	if fed == fedOutput {
-		w.parse(strings.Join(argv[1:], " "), w.depth+1)
+	if fed == fedOutput || (fed == fedStdin && printsWords(argv[0])) {
+		w.parse(printed(strings.Join(argv[1:], " ")), w.depth+1)
 		for _, arg := range argv[1:] {
 			if hasSpace(arg) {
-				w.parse(arg, w.depth+1)
+				w.parse(printed(arg), w.depth+1)
 			}
 		}
 	}
+}
+
+// printsWords reports whether a program prints its own arguments, so that
+// piping it into a shell runs them.
+func printsWords(name string) bool {
+	switch filepath.Base(name) {
+	case "echo", "printf":
+		return true
+	}
+	return false
+}
+
+// printed is text as printf and `echo -e` print it, where `\n` ends a line.
+func printed(text string) string {
+	return strings.ReplaceAll(text, `\n`, "\n")
 }
 
 // argv is a simple command's words, or nil for any other command.
