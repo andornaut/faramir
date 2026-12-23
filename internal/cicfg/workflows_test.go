@@ -307,8 +307,8 @@ func TestBothSudoArrangementsConsumeTheSamePreparedRevision(t *testing.T) {
 }
 
 // A tag can be moved to other code and a commit cannot, so an action from
-// outside GitHub's own actions/ is named by commit, with its version beside it
-// for Dependabot to raise.
+// another owner than GitHub or this project is named by commit, with its version
+// beside it for Dependabot to raise.
 func TestThirdPartyActionsArePinnedByCommit(t *testing.T) {
 	pinned := regexp.MustCompile(`^[^@ ]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$`)
 	files, err := filepath.Glob(filepath.Join("..", "..", ".github", "workflows", "*.yml"))
