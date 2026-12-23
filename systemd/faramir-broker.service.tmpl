@@ -151,7 +151,9 @@ UMask=0077
 #   SystemCallFilter=~@privileged
 #       Removed above except @chown, for the ssh-agent socket's group.
 #   PrivateUsers=
-#       Would map the agent uid that owns the working tree to nobody.
+#       Would map every other uid to nobody: the peer credentials that admit a
+#       caller and prove an approver is root, the owner of a request's cwd, and
+#       the executor's group the ssh-agent socket is handed to.
 #   MemoryDenyWriteExecute=
 #       Children are arbitrary operator-chosen programs.
 #   RootDirectory=/RootImage=
