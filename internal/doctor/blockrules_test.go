@@ -188,18 +188,18 @@ func TestDoctorSaysSoWhenNothingIsRefused(t *testing.T) {
 // faramir would write and calls anything else stale, so that render has to
 // carry the blocked paths as well as the linked ones.
 //
-// The path ends in .key, which looksManaged matches, so a finding would name it.
+// The path has "faramir" in it, which looksManaged matches, so a finding would
+// name it.
 func TestARefusedPathIsNotReportedAsDriftToRemove(t *testing.T) {
 	dir := t.TempDir()
 	body := "[command]\ntimeout_sec = 600\n\n[[secret.block]]\n" +
-		"path = \"/etc/luks/volume.key\"\n"
+		"path = \"/etc/luks/faramir/volume.key\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	home := writeRules(t, ".claude/settings.json", `{
 	  "permissions": {"deny": [
-	    "Read(/etc/luks/volume.key)",
-	    "Edit(/etc/luks/volume.key)"
+	    "Read(//etc/luks/faramir/volume.key)"
 	  ]}
 	}`)
 
@@ -207,7 +207,7 @@ func TestARefusedPathIsNotReportedAsDriftToRemove(t *testing.T) {
 	reportRuleDrift(&report, home, filepath.Join(dir, "config.toml"))
 
 	finding := findingFor(t, report, "agent rule drift")
-	if strings.Contains(finding.Detail, "/etc/luks/volume.key") {
+	if strings.Contains(finding.Detail, "/etc/luks/faramir/volume.key") {
 		t.Errorf("a blocked path was reported as a rule to remove, which would "+
 			"undo the entry: %s", finding.Detail)
 	}

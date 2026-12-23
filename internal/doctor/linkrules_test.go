@@ -88,17 +88,16 @@ func findingFor(t *testing.T, report Report, name string) Finding {
 func TestALinkedPathIsNotReportedAsStaleDrift(t *testing.T) {
 	dir := t.TempDir()
 	body := "[command]\ntimeout_sec = 600\n\n[[secret.link]]\n" +
-		"ref = \"aws/secret\"\npath = \"/home/operator/.aws/credentials\"\n" +
+		"ref = \"aws/secret\"\npath = \"/home/operator/.aws/faramir/credentials\"\n" +
 		"type = \"ini\"\nkey = \"default/aws_secret_access_key\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// "credentials" is in protectedPaths, so looksManaged calls this faramir's
-	// and the finding would name it.
+	// The path has "faramir" in it, which looksManaged matches, so a finding
+	// would name it.
 	home := writeRules(t, ".claude/settings.json", `{
 	  "permissions": {"deny": [
-	    "Read(/home/operator/.aws/credentials)",
-	    "Edit(/home/operator/.aws/credentials)"
+	    "Read(//home/operator/.aws/faramir/credentials)"
 	  ]}
 	}`)
 
@@ -106,7 +105,7 @@ func TestALinkedPathIsNotReportedAsStaleDrift(t *testing.T) {
 	reportRuleDrift(&report, home, filepath.Join(dir, "config.toml"))
 
 	finding := findingFor(t, report, "agent rule drift")
-	if strings.Contains(finding.Detail, "/home/operator/.aws/credentials") {
+	if strings.Contains(finding.Detail, "/home/operator/.aws/faramir/credentials") {
 		t.Errorf("a linked path was reported as a rule to remove: %s", finding.Detail)
 	}
 }
