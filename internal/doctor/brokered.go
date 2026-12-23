@@ -155,8 +155,8 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 		report.unaskedf(name, 1, "not exercised: probe not written to the store\n%v", err)
 		return
 	}
-	// Removed and refreshed out whatever happens below, so the probe never
-	// outlives the examination.
+	// Removed and refreshed out whatever happens below, so the probe does not
+	// outlive the examination unless the removal itself fails, which is reported.
 	defer func() {
 		removeProbe(report, target)
 		_ = refreshStore(cfg.Server.SocketPath)

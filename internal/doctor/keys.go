@@ -11,8 +11,6 @@ import (
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
-// diagnoseAgeKey: the key decrypts every managed file retroactively, so an
-// account that can read it needs nothing else here.
 // wrongMode says a file is not at the mode and owner the install sets, under
 // the check's name. True where it reported, which ends the check.
 func wrongMode(report *Report, name, path, want string) bool {
@@ -32,6 +30,8 @@ func ageKeyPath(opts Options, cfg *config.Config) string {
 	return hostlayout.AgeKeyIn(opts.configDir())
 }
 
+// diagnoseAgeKey: the key decrypts every managed file retroactively, so an
+// account that can read it needs nothing else here.
 func diagnoseAgeKey(report *Report, opts Options, cfg *config.Config) {
 	path := ageKeyPath(opts, cfg)
 	want := "0400 " + opts.KeeperUser

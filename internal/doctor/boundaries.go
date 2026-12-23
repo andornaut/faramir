@@ -81,8 +81,8 @@ func diagnoseBoundaries(report *Report, opts Options, cfg *config.Config, serves
 			"as root", len(checks))
 		return
 	}
-	// The probe itself, per account: every check below reads a refusal as a
-	// boundary, so an account whose runuser cannot run, or that cannot execute
+	// The liveness probe Diagnose ran, per account: every check below reads a
+	// refusal as a boundary, so an account whose runuser cannot run, or that cannot execute
 	// this binary, would have every question about it answered as holding.
 	// Every account can read /, so a refusal there is the asking failing, not
 	// an answer. The keeper failing means runuser itself is broken and nothing

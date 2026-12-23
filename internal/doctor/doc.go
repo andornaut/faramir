@@ -1,8 +1,10 @@
 // Package doctor reads a host back and says whether the install on it works.
 //
-// It reads; it never writes. Provisioning is internal/install's, and the two
-// are siblings rather than one calling the other: a check that could repair
-// what it found would be a check that cannot report the state it repaired.
+// It repairs nothing. Provisioning is internal/install's, and the two are
+// siblings rather than one calling the other: a check that could repair what
+// it found would be a check that cannot report the state it repaired. The one
+// thing it writes is the redaction check's synthetic secret, sealed into the
+// store, read back through a brokered command and removed.
 //
 // What separates it from the install steps is where the answer comes from. A
 // step can only know what it wrote, and a mode on a filesystem that ignores it,

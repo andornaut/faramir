@@ -159,7 +159,7 @@ func components(home, dir string) []string {
 // blockers is every directory from the starting root down to the tree that the group
 // cannot enter. Nothing is altered: these directories are the operator's.
 //
-// Walked through descriptors rather than by path, as shareTree walks the tree:
+// Walked through descriptors rather than by path, as shareTreePolicy walks the tree:
 // this runs as root over paths the agent's uid can replace, so resolving a name
 // once to stat it and again to report it can answer about two different
 // directories.

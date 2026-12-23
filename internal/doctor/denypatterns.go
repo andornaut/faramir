@@ -104,10 +104,9 @@ func reportDenyPatterns(report *Report, opts Options, path string) {
 	}
 }
 
-// renderedDenyPatterns is what this install would write, or "" where it cannot
-// be rendered. Empty rather than an error: the checks above have already said
-// whether the file is there, and a re-render that fails is this command's
-// problem rather than the host's.
+// renderedDenyPatterns is what this install would write. The template is
+// embedded and none of its functions fails, so the "" a render error would
+// return is not a state a host reaches.
 func renderedDenyPatterns(configFile string) string {
 	body, err := agentcfg.RenderDenyPatterns(agentcfg.RuleLayout(configFile))
 	if err != nil {

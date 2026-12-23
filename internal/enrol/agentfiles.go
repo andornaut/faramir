@@ -220,9 +220,9 @@ func (p *project) instructions() error {
 	return nil
 }
 
-// Adding a harness preserves still-enabled enrollments without restoring a
+// Adding a harness preserves still-enabled enrolments without restoring a
 // routing configuration the operator removed. Global-only harnesses have no
-// project routing file, so their enrollment record remains the evidence.
+// project routing file, so their enrolment record remains the evidence.
 func (p *project) enabledTargets() []*agentcfg.Target {
 	byName := map[string]*agentcfg.Target{}
 	for _, target := range p.targets {

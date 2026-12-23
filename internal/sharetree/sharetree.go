@@ -216,7 +216,7 @@ func (o Options) logf(format string, args ...any) {
 	}
 }
 
-// shareTree regroups and widens every entry under root.
+// shareTreePolicy regroups and widens every entry under root.
 //
 // Each operation goes through an os.Root rather than through the walked path:
 // this runs as root over a tree the agent's uid can write, so between the walk
