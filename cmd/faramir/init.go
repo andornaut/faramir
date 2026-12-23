@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/config"
@@ -32,9 +33,9 @@ type initFlags struct {
 	dryRun        bool
 	asJSON        bool
 
-	// The tunables. Each flag's default is the real one, so --help says what a
-	// host gets; clearUnset then blanks the ones nobody typed, a value left out
-	// meaning "keep what the install has".
+	// The tunables. Each flag's default is the real one, which --help states as
+	// what a first install gets; clearUnset then blanks the ones nobody typed, a
+	// value left out meaning "keep what the install has".
 	commandEnv []string
 	// The three durations are strings, so a caller may write 5m as well as 300.
 	// Parsed once in runInit, which is where a bad spelling is refused.
@@ -138,7 +139,28 @@ func newInitCmd() *cobra.Command {
 		"how long an escalation waits for an answer (1s to 1h, at most --command-max-timeout)")
 	fl.IntVar(&f.secretMinLength, "secret-min-length", secret.MinLength,
 		"refuse a secret shorter than this (at least 6)")
+	describeTunableDefaults(fl, &f)
 	return c
+}
+
+// describeTunableDefaults words each tunable's default as the other flags word
+// theirs: the installed value, then the built-in one. pflag's own "(default N)"
+// would say a re-run applies N, which clearUnset prevents, so the shown default
+// is blanked to the zero pflag leaves out. The flag's value is untouched.
+func describeTunableDefaults(fl *pflag.FlagSet, f *initFlags) {
+	for name := range f.tunables() {
+		flag := fl.Lookup(name)
+		note := "default: installed, then " + flag.DefValue + ")"
+		if bounds, ok := strings.CutSuffix(flag.Usage, ")"); ok {
+			flag.Usage = bounds + "; " + note
+		} else {
+			flag.Usage += " (" + note
+		}
+		flag.DefValue = ""
+		if flag.Value.Type() == "int" {
+			flag.DefValue = "0"
+		}
+	}
 }
 
 // namedValues turns repeated NAME=VALUE flags into the table they describe. A

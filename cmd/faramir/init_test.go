@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/hostlayout"
@@ -137,5 +138,22 @@ func TestInitRefusesTheAccountsItIsNaming(t *testing.T) {
 		if !refused[account] {
 			t.Errorf("%q is installed and is not refused", account)
 		}
+	}
+}
+
+// A tunable left out of a re-run keeps the installed value, so its help names
+// the built-in default as the fallback and never as what a run applies.
+func TestInitHelpSaysATunableDefaultsToTheInstalledValue(t *testing.T) {
+	var f initFlags
+	c := newInitCmd()
+	usage := c.Flags().FlagUsages()
+	for name := range f.tunables() {
+		flag := c.Flags().Lookup(name)
+		if !strings.Contains(flag.Usage, "default: installed, then ") {
+			t.Errorf("--%s: usage %q does not say the installed value comes first", name, flag.Usage)
+		}
+	}
+	if strings.Contains(usage, "(default ") {
+		t.Errorf("a flag still shows pflag's own default, which a re-run does not apply:\n%s", usage)
 	}
 }
