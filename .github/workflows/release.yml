@@ -79,7 +79,7 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$SOURCE_SHA" ]
 
       # Matched by name, not merged blindly: `files: artifacts/*` publishes
-      # whatever lands here, so the coverage artifact the called test workflow
+      # whatever lands here, so the coverage artifact the calling test workflow
       # uploads would otherwise become a dev-release asset no checksum covers.
       - name: Download build artifacts
         uses: actions/download-artifact@v8.0.2

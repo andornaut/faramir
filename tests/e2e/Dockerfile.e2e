@@ -24,7 +24,7 @@ RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources \
 COPY sops age age-keygen /usr/local/bin/
 COPY faramir /opt/faramir/faramir
 # A build reporting a version the installed one does not, which is how the
-# doctor suite reaches version skew.  Built by e2e.sh, never installed.
+# doctor suite reaches version skew.  Built by tests/artifacts.sh, never installed.
 COPY faramir-skew /opt/faramir/faramir-skew
 COPY cgroup.sh /usr/local/sbin/faramir-cgroup
 STOPSIGNAL SIGRTMIN+3

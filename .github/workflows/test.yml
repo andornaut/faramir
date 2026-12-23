@@ -186,7 +186,7 @@ jobs:
         run: chmod 0755 tests/e2e/faramir tests/e2e/faramir-skew
 
       # sops, age and age-keygen, pinned by version and sha256 in e2e.sh. The
-      # image has no network, so it installs what it finds in the build context.
+      # image build copies them from its context rather than downloading them.
       - name: Fetch the third-party binaries
         working-directory: tests/e2e
         run: ./e2e.sh fetch

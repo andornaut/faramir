@@ -28,9 +28,9 @@
 # a box its predecessors never set up. `run` warns about that too, and the way
 # back from either is `up` and then a whole run.
 #
-# sops, age and age-keygen must be present beside this script: the image has no
-# network, so they are copied into the build context rather than fetched inside
-# it. `fetch` puts them there. See README.md.
+# sops, age and age-keygen must be present beside this script: the image build
+# copies them from its context rather than downloading them. `fetch` puts them
+# there. See README.md.
 set -euo pipefail
 
 # Which sudo this stack's host runs, and so which arrangement `--allow-sudo`
@@ -206,10 +206,8 @@ cmd_fetch() {
 
 # build_binaries produces the two binaries that go into the image. Its own
 # function because cmd_both runs an `up` per arrangement at the same time and
-# both would write these same two paths: one build then reads a file the other
-# is partway through writing, and go refuses that as "already exists and is not
-# an object file". The arrangement decides which sudo the image installs and
-# nothing about the binary, so one build serves both.
+# both would write these same two paths. The arrangement decides which sudo the
+# image installs and nothing about the binary, so one build serves both.
 build_binaries() {
   "$REPO/tests/artifacts.sh" e2e
 }
@@ -424,9 +422,7 @@ cmd_down() {
 # the subcommands are, and how to pick an arrangement.
 #
 # Taken by counting the blank comment lines that separate the paragraphs rather
-# than by a line number. The line number was 13 and the paragraph grew past it,
-# so `./e2e.sh` with no arguments ended its own help mid-sentence, on "Every
-# container, image and". A count follows the text it is counting.
+# than by a line number, so the cut follows the text when a paragraph grows.
 usage() {
   awk 'NR == 1 { next }
        !/^#/ { exit }

@@ -64,8 +64,8 @@ run() { # plugin-path, case
 REAL=/usr/local/bin/faramir
 ASIDE=/usr/local/bin/faramir.aside
 
-# On the way out as well as between cases: twelve suites run against this box
-# after this one, and every one of them needs the binary where it was.
+# On the way out as well as between cases: the later suites run against this box,
+# and every one of them needs the binary where it was.
 restore_binary() {
   local rc=$?
   [ -e "$ASIDE" ] && mv -f "$ASIDE" "$REAL"
