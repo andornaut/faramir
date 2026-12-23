@@ -40,13 +40,13 @@ func (p *project) preflight() error {
 	if err := RefuseInstallDirs(p.opts.Dir, p.opts.configFile()); err != nil {
 		return err
 	}
-	// auto looks at the tree, enrolling costing something here. Resolved before
-	// anything is written, so an unknown name stops the run before the tree's
-	// ownership changes.
 	// Not fatal: an account that does not resolve fails later with a message
 	// about the account, and auto losing one agent is not the error to report
 	// here.
 	p.agentHome, _ = agentcfg.HomeFor(p.opts.AgentUser)
+	// auto looks at the tree, enrolling costing something here. Resolved before
+	// anything is written, so an unknown name stops the run before the tree's
+	// ownership changes.
 	targets, err := agentcfg.Resolve(p.opts.Agents, agentcfg.ScopeTree, p.opts.Dir, p.agentHome)
 	if err != nil {
 		return err
@@ -238,8 +238,8 @@ func refuseOversharing(operation, operator, dir string) error {
 		return tooBig("a home directory")
 	}
 	// The account's own home as passwd records it, which catches one outside
-	// /home and /root. Resolved, because dir is. An unknown account fails later
-	// in shareTree, with the error that names it.
+	// /home and /root. Resolved, because dir is. An unknown account fails
+	// later, with the error that names it.
 	if entry, err := user.Lookup(operator); err == nil && entry.HomeDir != "" {
 		home, err := sharetree.Resolve(entry.HomeDir)
 		if err != nil {
@@ -262,7 +262,7 @@ func refuseOversharing(operation, operator, dir string) error {
 //
 // Named rather than derived from "outside /home": a checkout on shared storage
 // is a tree an operator may legitimately enrol, needing the drop-in extending
-// ReadWritePaths= that shareTree warns about. /root is absent, homeOf naming it
+// ReadWritePaths= that shareTree warns about. /root is absent, HomeOf naming it
 // as the home it is.
 //
 // The merged-/usr targets are listed with the links that point at them: the

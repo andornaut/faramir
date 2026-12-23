@@ -177,7 +177,7 @@ func TestTreeConfigPassesOverATreeThatIsGone(t *testing.T) {
 // A file an install would refuse to write is named before a run stops on it.
 func TestEditableFilesReportsWhatAnInstallWouldRefuse(t *testing.T) {
 	home := t.TempDir()
-	// A dangling link at a path init edits, which editedFile refuses.
+	// A dangling link at a path init edits, which EditedFile refuses.
 	path := filepath.Join(home, agentcfg.Targets["claude"].HomeInstructions)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -410,7 +410,7 @@ func TestTreeModesReportsWritableFilesAndUnstickyDirectories(t *testing.T) {
 }
 
 // The rules an enrolment writes are the rules doctor re-renders to compare
-// against. Both go through ruleLayout, so a tree that was just enrolled is not
+// against. Both go through RuleLayout, so a tree that was just enrolled is not
 // reported as drifted.
 func TestWhatAnEnrolmentWritesIsWhatDoctorCompares(t *testing.T) {
 	dir := t.TempDir()
@@ -424,7 +424,7 @@ func TestWhatAnEnrolmentWritesIsWhatDoctorCompares(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Through the merge, as writeAgentFiles writes it: the first write is
+	// Through the merge, as WriteFiles writes it: the first write is
 	// byte-for-byte what a second would produce, and the asset as authored is
 	// not.
 	merged, err := agentcfg.MergeJSON(nil, body, nil)

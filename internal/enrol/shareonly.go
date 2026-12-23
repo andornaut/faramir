@@ -11,7 +11,7 @@ import (
 )
 
 // ShareOnly grants filesystem access without configuring or recording agents.
-// Group and Dir must be explicit. Descendants without group read permission
+// ClientGroup and Dir must be explicit. Descendants without group read permission
 // retain their group and mode, and private directories are not visited.
 func ShareOnly(opts Options) (Report, error) {
 	report := Report{ClientGroup: opts.ClientGroup, DryRun: opts.DryRun}

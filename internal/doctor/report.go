@@ -32,8 +32,9 @@ func childCause(err error) string {
 // Status is a finding's verdict.
 //
 // Warn means the question could not be put, for want of root, runuser, systemd
-// or a broker holding values; the install may be perfect. A check that can
-// reach its subject and cannot establish it fails instead of guessing.
+// or a broker holding values, and the install may be perfect; or the host has
+// something to look at that is not a fault. A check that can reach its subject
+// and cannot establish it fails instead of guessing.
 //
 // N/a means the subject belongs to an arrangement this host was not installed
 // with. It is reported rather than left out, and is not counted in NotAsked:

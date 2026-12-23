@@ -204,7 +204,7 @@ func ReportSkipped(path string, skipped int) {
 
 // EmptyReason is why the listing is empty. A count that asked for nothing and
 // a log that holds nothing are different answers. An absent log is neither,
-// and tailRecords reports it by opening the file whatever the count was.
+// and Tail reports it by opening the file whatever the count was.
 func EmptyReason(path string, count int) string {
 	if count <= 0 {
 		return fmt.Sprintf("--count %d asks for no records", count)

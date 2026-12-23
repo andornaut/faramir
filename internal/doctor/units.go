@@ -96,7 +96,7 @@ func diagnoseSocketEnablement(report *Report) {
 
 // diagnoseDropIns names any drop-in overriding a faramir unit: a
 // units.d/override.conf can change User=, drop ProtectSystem= or repoint the
-// config, and until now nothing in this report said a file did it. Warned, not
+// config, and no other check says a file did it. Warned, not
 // failed: a drop-in is the operator's own arrangement, and what this buys is
 // that it is named next to the checks that read the resolved values.
 func diagnoseDropIns(report *Report) {

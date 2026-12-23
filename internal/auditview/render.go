@@ -13,7 +13,7 @@ import (
 )
 
 // logIDWidth is what audit.NewLogID mints plus the separating space, sized past
-// the id rather than to it; see opWidth.
+// the id rather than to it; see OpWidth.
 const logIDWidth = 15
 
 // OpWidth is the longest op recorded, `run_started` at eleven, plus the

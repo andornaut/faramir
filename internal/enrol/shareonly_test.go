@@ -36,7 +36,7 @@ func TestShareProtectionUsesDeclaredPathsAndPrefixes(t *testing.T) {
 	}
 }
 
-func TestShareOnlyDryRunWritesNoEnrollmentOrAgentConfiguration(t *testing.T) {
+func TestShareOnlyDryRunWritesNoEnrolmentOrAgentConfiguration(t *testing.T) {
 	me, err := user.Current()
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestShareOnlyDryRunWritesNoEnrollmentOrAgentConfiguration(t *testing.T) {
 		t.Errorf("dry run changed config entries: %v, %v", after, err)
 	}
 	if _, err := os.Stat(filepath.Join(configDir, "enrolled.json")); !os.IsNotExist(err) {
-		t.Errorf("dry run wrote enrollment record: %v", err)
+		t.Errorf("dry run wrote enrolment record: %v", err)
 	}
 	_, err = ShareOnly(Options{
 		Dir: "/", AgentUser: me.Username, ClientGroup: group.Name,

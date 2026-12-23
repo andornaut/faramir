@@ -86,7 +86,7 @@ func (f *Follower) Close() {
 // Drain calls visit with each line completed since the last pass, and returns
 // when it reaches the end of what has been written. Blank lines are skipped,
 // as in scanAuditLog. Nothing to read while detached, which is not an error:
-// rotated() is what says a file has appeared.
+// Rotated is what says a file has appeared.
 func (f *Follower) Drain(visit func(line []byte)) error {
 	if !f.Following() {
 		return nil

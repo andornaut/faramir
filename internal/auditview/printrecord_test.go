@@ -10,7 +10,7 @@ import (
 	"github.com/andornaut/faramir/internal/testio"
 )
 
-// renderRecord is printRecord's output, captured. The command writes to stdout
+// renderRecord is PrintRecord's output, captured. The command writes to stdout
 // directly, this being what an operator reads.
 func renderRecord(t *testing.T, line string, paint termui.Palette) string {
 	t.Helper()

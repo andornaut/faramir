@@ -45,7 +45,7 @@ func diagnoseAgentRuleDrift(report *Report, opts Options) {
 // a test can put one somewhere other than a real account's.
 func reportRuleDrift(report *Report, home, configFile string) {
 	// With every per-install path, or each is a rule faramir writes and this
-	// render does not, which staleRules would report as drift to delete. Both
+	// render does not, which StaleRules would report as drift to delete. Both
 	// kinds: a blocked path is only ever a rule, so being told to delete it is
 	// being told to undo the entry.
 	layout := agentcfg.RuleLayout(configFile)
@@ -120,7 +120,7 @@ func diagnoseLinkedFiles(report *Report, opts Options, cfg *config.Config) {
 
 // diagnoseAgentCode: the plugin, extension and hook files under a home are
 // what routes and refuses for the agents that have no enforcing rule file, and
-// until now only their existence was asked. They are the operator's files and
+// asking only whether they exist is not enough. They are the operator's files and
 // the agent runs as the operator, so one rewritten to nothing silently ends
 // routing; compared against their own render, the way the deny patterns are.
 func diagnoseAgentCode(report *Report, opts Options) {
@@ -288,8 +288,8 @@ func (c coverageCheck) report(report *Report, name, home string,
 
 // uncoveredIn reports, for every account-wide rule file under home, which of
 // paths no rule in it names, and how many files were read at all. Shared by the
-// two checks that ask this: a linked file and a blocked path are rendered into
-// the same rule files by the same step.
+// three checks that ask this: an install path, a linked file and a blocked path
+// are rendered into the same rule files by the same step.
 //
 // A count of zero is "nothing to read here", not "nothing refuses these". An
 // agent with no rule file of its own is refused by the guard instead, which
@@ -377,14 +377,13 @@ func uncoveredIn(home string, paths []string,
 //
 // Worth asking even though a mode refuses each of these to the agent's uid as
 // well. The rules are the half that produces a corrective message naming
-// `faramir run` instead of an EACCES the agent will try to work around, and until
-// this check existed an agent's settings could drop them and every other check
-// still passed.
+// `faramir run` instead of an EACCES the agent will try to work around, and no
+// other check fails when an agent's settings drop them.
 func diagnoseInstallRules(report *Report, opts Options) {
 	const name = "install rules"
 	// The same layout the rules were rendered from, agentcfg.RuleLayout reading the
-	// units, the config and its entries: a hand-built one left the per-install
-	// half empty, so a moved audit log was asked about at a directory it does
+	// units, the config and its entries: a hand-built one leaves the per-install
+	// half empty, so a moved audit log is asked about at a directory it does
 	// not use.
 	layout := agentcfg.RuleLayout(opts.configFile())
 	paths := append(agentcfg.Dirs(layout), agentcfg.PerInstallPaths(layout)...)

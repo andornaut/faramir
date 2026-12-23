@@ -10,7 +10,7 @@ import (
 	"github.com/andornaut/faramir/internal/hostunit"
 )
 
-// canRead answers false for an account it cannot name, which is the same answer
+// CanRead answers false for an account it cannot name, which is the same answer
 // a boundary that holds gives, so a check that asks about an unnamed operator
 // and then passes reports a boundary nobody established.
 func TestTheSSHKeyCheckDoesNotPassOnAnUnaskedOperator(t *testing.T) {

@@ -21,7 +21,7 @@ func namedConfig(t *testing.T, body string) (string, string) {
 	return dir, file
 }
 
-func TestEnrollmentReadsTheNamedConfigForItsGroupAndAgentRules(t *testing.T) {
+func TestEnrolmentReadsTheNamedConfigForItsGroupAndAgentRules(t *testing.T) {
 	const blocked = "/project/named-config-only"
 	dir, file := namedConfig(t, sharedGroupConfig+
 		"\n[[secret.block]]\npath = "+strconv.Quote(blocked)+"\n")

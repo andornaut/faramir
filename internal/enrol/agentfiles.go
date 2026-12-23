@@ -37,10 +37,9 @@ func warnMissingAccountRules(p *project, target *agentcfg.Target) {
 	}
 	// What those rules cover is what this install writes, plus whatever a
 	// [[secret.link]] or [[secret.block]] entry names: see agentcfg's protected
-	// paths,
-	// which renders the same set into the bash deny list. Named that way rather
-	// than by example, a rule for a path faramir did not choose being the thing
-	// that design refuses to compile in.
+	// paths, which renders the same set into the bash deny list. Named that way
+	// rather than by example, a rule for a path faramir did not choose being the
+	// thing that design refuses to compile in.
 	p.warnf("%s has no account-wide deny rules: %s missing\n  run `sudo faramir init --agent %s`",
 		target.Name, strings.Join(missing, ", "), target.Name)
 }
@@ -293,7 +292,7 @@ func (p *project) writeSections(section string) (bool, []string, []string, error
 	var written, stale []string
 	for _, file := range p.instructionsFiles() {
 		// Shared and setgid at every level, as the walk leaves the rest of the
-		// tree: see agentConfig and ensureDirs. An agent whose rules file sits
+		// tree: see agentConfig and EnsureDirsIn. An agent whose rules file sits
 		// under a directory none of its config files do -- antigravity's
 		// .agents/rules -- has this as the only thing that creates it, and it
 		// holds a file this wrote, so it is sticky like the rest of them.

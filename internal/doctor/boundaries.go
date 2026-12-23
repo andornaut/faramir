@@ -36,7 +36,7 @@ func asOperator(opts Options, args ...string) (string, error) {
 // Held as a list so a run that skips them can say how many went unasked.
 func diagnoseBoundaries(report *Report, opts Options, cfg *config.Config, serves brokerServes) {
 	// Split by what an unnamed operator costs, not by subject: CanRead and
-	// canWrite answer false for an account they cannot name, which is the answer
+	// CanWrite answer false for an account they cannot name, which is the answer
 	// a boundary that holds gives, so a check turning on the operator would report
 	// an unearned OK. A check that never asks about the operator still runs.
 	//
@@ -179,7 +179,7 @@ func diagnoseConfigWritable(report *Report, opts Options) {
 		return
 	}
 	// The creation rule is kept if it already exists, so an operator-created one
-	// never went through the install's own writeFile. Whoever can write it
+	// never went through the install's own write. Whoever can write it
 	// chooses which age keys future values are readable by.
 	sopsConfig := opts.layout().SopsConfigPath()
 	if hostfs.Exists(sopsConfig) && asaccount.CanWrite(opts.AgentUser, sopsConfig) {

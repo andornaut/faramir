@@ -18,7 +18,7 @@ func TestDoctorLinkedAccessSaysSoWhenNothingIsLinked(t *testing.T) {
 	}
 }
 
-// canRead answers false for an account it cannot name, which is what it
+// CanRead answers false for an account it cannot name, which is what it
 // answers for one that is properly shut out, so an unnamed account is not a
 // pass and not a failure.
 func TestDoctorLinkedAccessIsUnaskedWithoutBothAccounts(t *testing.T) {

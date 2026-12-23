@@ -31,8 +31,8 @@ import (
 type Options struct {
 	// Dir is the tree to enrol. Defaults to the working directory.
 	Dir string
-	// Operator owns the tree and keeps owning it; this grants group access for the
-	// executor's uid.
+	// AgentUser is the operator, who owns the tree and keeps owning it; this
+	// grants group access for the executor's uid.
 	AgentUser string
 	// ConfigDir holds enrolment records when ConfigFile is empty.
 	ConfigDir string

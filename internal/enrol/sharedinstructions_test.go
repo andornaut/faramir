@@ -58,7 +58,7 @@ func TestReenrolmentCombinesPreviouslyEnabledHarnesses(t *testing.T) {
 	}
 	records := agentcfg.ReadEnrolled(configDir)
 	if len(records) != 1 || len(records[0].Agents) != 3 {
-		t.Fatalf("project enrollment was split or lost a harness: %+v", records)
+		t.Fatalf("project enrolment was split or lost a harness: %+v", records)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestReenrolmentDoesNotRestoreRemovedProjectRouting(t *testing.T) {
 	}
 	for _, target := range run.enabledTargets() {
 		if target.Name == "claude" {
-			t.Fatal("re-enrollment would restore removed Claude routing")
+			t.Fatal("re-enrolment would restore removed Claude routing")
 		}
 	}
 	if err := run.instructions(); err != nil {
@@ -102,7 +102,7 @@ func TestReenrolmentDoesNotRestoreRemovedProjectRouting(t *testing.T) {
 	}
 }
 
-func TestUnreadableEnrollmentRecordDoesNotReplaceSharedInstructions(t *testing.T) {
+func TestUnreadableEnrolmentRecordDoesNotReplaceSharedInstructions(t *testing.T) {
 	tree, configDir := t.TempDir(), t.TempDir()
 	path := filepath.Join(tree, "AGENTS.md")
 	const before = "User text and existing managed instructions\n"
@@ -117,7 +117,7 @@ func TestUnreadableEnrollmentRecordDoesNotReplaceSharedInstructions(t *testing.T
 		t.Fatal("unknown enrolled harnesses must stop the write")
 	}
 	if after, err := os.ReadFile(path); err != nil || string(after) != before {
-		t.Fatal("existing instructions changed with an unreadable enrollment record")
+		t.Fatal("existing instructions changed with an unreadable enrolment record")
 	}
 }
 

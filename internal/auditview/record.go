@@ -1,7 +1,7 @@
 package auditview
 
 // One record in full, field by field, which is what `logs --id` prints. Every
-// value came from somewhere else, so each goes through internal/termui first.
+// value came from somewhere else, so each goes through internal/termsafe first.
 
 import (
 	"fmt"

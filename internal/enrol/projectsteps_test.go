@@ -101,8 +101,9 @@ func TestEnrolmentWarnsWhenTheBinaryTheHookExecsIsAbsent(t *testing.T) {
 // the one thing in it that group cannot reach, until a later run's walk widened
 // it and reported a change on what reads as a no-op re-enrolment.
 //
-// Through agentConfig rather than through writeAgentFiles, so what is asserted
-// is the mode this command asks for and not the one the test passed in.
+// Through agentConfig rather than through agentcfg.WriteFiles, so what is
+// asserted is the mode this command asks for and not the one the test passed
+// in.
 func TestAgentDirectoriesInATreeAreSharedLikeTheRest(t *testing.T) {
 	tree := t.TempDir()
 	run := &project{

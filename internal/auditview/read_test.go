@@ -139,7 +139,7 @@ func TestTailRecordsCountsInteriorLinesItSkipped(t *testing.T) {
 // Every line that ends properly and yields no record is counted, whatever shape
 // it is. "null" is the one that unmarshals without an error and leaves no
 // record behind, so a reader testing only the error shows a listing that looks
-// complete with a line missing from it, which is the failure reportSkipped
+// complete with a line missing from it, which is the failure ReportSkipped
 // exists to prevent.
 func TestTailRecordsCountsEveryLineThatIsNotARecord(t *testing.T) {
 	for _, line := range []string{"null", "false", "123", `"text"`, "[1]", "garbage"} {
@@ -185,7 +185,7 @@ func TestTailRecordsDoesNotCountALineStillBeingAppended(t *testing.T) {
 	}
 }
 
-// findRecord scans the log and keeps the match and nothing else, so a lookup
+// Find scans the log and keeps the match and nothing else, so a lookup
 // costs the same on a log of any length.
 func TestFindRecordScansForTheMatchingLine(t *testing.T) {
 	path := writeLog(t,

@@ -36,7 +36,7 @@ func TestTheConfigReachFailureSaysWhatItMeansForAReload(t *testing.T) {
 	if err := os.WriteFile(configFile, []byte("[command]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// An account that cannot be named answers no to canRead, which is the same
+	// An account that cannot be named answers no to CanRead, which is the same
 	// answer the broker gives for a directory it cannot enter.
 	var report Report
 	diagnoseConfigReadable(&report, Options{

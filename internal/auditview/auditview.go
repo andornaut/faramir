@@ -9,7 +9,7 @@
 //
 // Rendering it is not just printing fields. Every value in a record came from
 // somewhere else -- a command line, a peer's name, a path -- and a terminal
-// obeys what it is sent, so what reaches one goes through internal/termui
+// obeys what it is sent, so what reaches one goes through internal/termsafe
 // first. The «SECRET:ref» markers are the exception worth painting: they say
 // where a credential was used without being one.
 package auditview
