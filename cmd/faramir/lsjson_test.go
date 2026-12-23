@@ -79,21 +79,11 @@ func TestBlockLsCarriesTheInstallsOwnDirectories(t *testing.T) {
 		t.Errorf("the listing carries %d of this install's directories, want at "+
 			"least four: %v", dirs, rows)
 	}
-	// No pattern is compiled in, so nothing built in is a name: the built-in half
-	// is this host's own paths and the commands faramir carries, and a name would
-	// be a guess at a file it does not write.
-	for _, row := range rows {
-		if row["source"] == "built-in" && row["kind"] == "name" {
-			t.Errorf("the listing carries a built-in name pattern: %v", row)
-		}
-	}
-	// And a row is one of three kinds, whatever half it came from: a suffix and a
-	// prefix are spellings of a name, and the entry shows which.
 	for _, row := range rows {
 		switch row["kind"] {
-		case "name", "path", "command":
+		case "path", "command":
 		default:
-			t.Errorf("%v is kind %v, want one of name, path or command", row["entry"], row["kind"])
+			t.Errorf("%v is kind %v, want path or command", row["entry"], row["kind"])
 		}
 	}
 }
