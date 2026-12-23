@@ -66,11 +66,16 @@ const CommandStart = CommandPosition + CommandPathPrefix
 
 // SudoStart is CommandStart for a program run under sudo, past sudo's own
 // flags and any further prefix.
-const SudoStart = CommandStart + sudoFlags + `\s+` + commandPrefixes + CommandPathPrefix
+const SudoStart = CommandStart + sudoFlags + `(?:\s+--)?\s+` + commandPrefixes + CommandPathPrefix
 
 // SwitchUser is the start of the account su or runuser switches to, past
 // their flags.
-const SwitchUser = CommandStart + `(?:su|runuser)(?:\s+-\S*(?:\s+\S+)?)*\s+`
+//
+// A flag is matched with its value or not at all, so neither a value nor the
+// command behind an account is read as the account.
+const SwitchUser = CommandStart + `(?:su|runuser)(?:\s+(?-i:` +
+	`-[A-Za-z]*[cgGsw](?:\s+\S+|\S+)` +
+	`|-(?:[A-Za-z-]*[abd-fh-rt-vx-zA-FH-Z])?|--))*\s+(?:-[A-Za-z]*u|--user=)?`
 
 // SudoUser is the start of the account a sudo runs its command as. Only
 // sudo's own flags are read: `sudo journalctl -u NAME` is a flag of journalctl.
@@ -87,7 +92,7 @@ const SudoUser = CommandStart + sudoFlags + `\s+(?:-[A-Za-z]*u\s*|--user(?:=|\s+
 // compiled without it.
 const sudoFlags = `sudo(?:\s+(?-i:` +
 	// A short flag and its value, as the next word or attached.
-	`-[A-Za-z]*[CDghpRrTtUu](?:\s+\S+|\S+)` +
+	`-[ABbEeHiKklNnPSsVv]*[CDghpRrTtUu](?:\s+\S+|\S+)` +
 	`|--(?:close-from|chdir|group|host|prompt|chroot|role|command-timeout|type|other-user|user)(?:=\S*|\s+\S+)` +
 	// The flags that take no value.
 	`|-[ABbEeHiKklNnPSsVv]+` +

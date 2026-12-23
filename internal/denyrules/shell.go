@@ -3,6 +3,7 @@ package denyrules
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -111,17 +112,18 @@ func (c *Commands) add(argv []string, depth int) {
 	if len(argv) == 0 {
 		return
 	}
-	line := strings.Join(argv, " ")
+	shown := showEmpty(argv)
+	line := strings.Join(shown, " ")
 	if !c.spend(len(line)) {
 		return
 	}
-	masked := maskArgumentSpaces(argv, line)
+	masked := maskArgumentSpaces(shown, line)
 	c.calls = append(c.calls, commandCall{original: line, masked: masked})
 	var cleanedArgs []string
-	for i, arg := range argv {
+	for i, arg := range shown {
 		if cleaned := NormalizePaths(arg); cleaned != arg {
 			if cleanedArgs == nil {
-				cleanedArgs = append([]string(nil), argv...)
+				cleanedArgs = append([]string(nil), shown...)
 			}
 			cleanedArgs[i] = cleaned
 		}
@@ -131,6 +133,22 @@ func (c *Commands) add(argv []string, depth int) {
 		c.calls = append(c.calls, commandCall{original: cleaned, masked: maskArgumentSpaces(cleanedArgs, cleaned)})
 	}
 	c.handOn(argv, depth)
+}
+
+// showEmpty writes an empty word as a pair of quotes, so it still stands
+// between its neighbours once the words are joined: the empty value of a flag
+// is a value.
+func showEmpty(argv []string) []string {
+	if !slices.Contains(argv, "") {
+		return argv
+	}
+	shown := slices.Clone(argv)
+	for i, word := range shown {
+		if word == "" {
+			shown[i] = "''"
+		}
+	}
+	return shown
 }
 
 // handOn reads the commands a call runs in turn: a script given to a shell or
