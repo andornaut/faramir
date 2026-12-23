@@ -86,8 +86,10 @@ type runner struct {
 
 	// What this run changed that the running daemons would not otherwise pick
 	// up: none re-reads its config or reloads its binary, and nothing else is
-	// worth killing the commands in flight for. See restartPlan for what an
-	// earlier run left.
+	// worth killing the commands in flight for. They are what a dry run predicts
+	// a restart from, since it changes no file, and the only record of the two
+	// changes no watched file shows: the secrets ownership and the sudo grant.
+	// See restartPlan for what an earlier run left.
 	restartReasons []string
 
 	// What this run took from the install it found rather than from a flag, as

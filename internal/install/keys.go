@@ -206,6 +206,11 @@ func (r *runner) keepSopsConfig(path string) {
 func (r *runner) stepSSHKey() error {
 	if r.opts.DryRun {
 		r.reportPresence("broker ssh key", r.layout.SSHKey, "mint")
+		// The mint is the one change a dry run can predict here: an existing key
+		// is checked by the real run and never repaired.
+		if present, known := hostfs.Probe(r.layout.SSHKey); known && !present {
+			r.restartFor("ssh key")
+		}
 		return nil
 	}
 	// own=false: the directory may be the config directory, which is root's, or

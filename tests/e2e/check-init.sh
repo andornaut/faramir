@@ -233,8 +233,9 @@ waitfor 25 answers op \
 head_ "a re-run restarts the daemons only when they are behind what is installed"
 #
 # A restart kills every brokered command in flight, so a re-run that changed
-# nothing leaves the daemons alone, and one that finds a loaded file newer than
-# a daemon's start restarts all three.
+# nothing leaves the daemons alone, and one that finds a loaded file changed
+# since a daemon's start restarts all three. The inode change time decides, so a
+# binary put in place with an old modification time is still seen.
 
 SERVICES="faramir-keeper.service faramir-exec.service faramir-broker.service"
 BIN=/usr/local/bin/faramir
@@ -267,19 +268,21 @@ if [ "$out" = STARTED ] && allrunning; then
   [ "$(pids)" = "$before" ] && ok "  and every MainPID is the one it was" \
     || bad "  an unchanged re-run restarted a daemon: [$before] became [$(pids)]"
 
-  # What a run that failed after installing the binary leaves behind.
-  touch $BIN
+  # A binary copied into place with its old timestamp, which is also what a run
+  # that failed after installing it leaves behind: the change time moves, the
+  # modification time says 2020.
+  touch -d '2020-01-01 00:00:00' $BIN
   step=$($BIN init --agent-user op --dry-run --json 2>/dev/null | systemdStep)
   [ "$step" = "true restart for binaries" ] \
-    && ok "a dry run over a newer binary predicts the restart" \
-    || bad "a dry run over a newer binary reported the systemd step as [$step]"
+    && ok "a dry run over a replaced binary with an old mtime predicts the restart" \
+    || bad "a dry run over a replaced binary reported the systemd step as [$step]"
   [ "$(pids)" = "$before" ] && ok "  and restarts nothing" \
     || bad "  a dry run restarted a daemon: [$before] became [$(pids)]"
 
   step=$($BIN init --agent-user op --json 2>/dev/null | systemdStep)
   [ "$step" = "true restart for binaries" ] \
     && ok "the re-run reports the restart and why" \
-    || bad "the re-run over a newer binary reported the systemd step as [$step]"
+    || bad "the re-run over a replaced binary reported the systemd step as [$step]"
   after=$(pids)
   restarted=0
   for unit in $SERVICES; do

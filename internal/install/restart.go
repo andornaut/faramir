@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
+	"time"
 
 	"github.com/andornaut/faramir/internal/hostunit"
 	"github.com/andornaut/faramir/internal/steps"
@@ -22,6 +24,11 @@ var (
 // off the host rather than off this run: a unit that started before a file it
 // loads at start last changed. So a run that failed after writing, or a binary
 // replaced by hand, is restarted onto by the next run.
+//
+// The inode change time is compared, not the modification time: a copy that
+// keeps its old timestamp still changes it, and so does a chown or chmod. So
+// nothing may chown or chmod one of these files without a difference to make,
+// or an unchanged run restarts the daemons.
 //
 // A service that is not running is not behind: its socket starts it on what is
 // installed. A socket that is not listening is. A unit whose start time cannot
@@ -67,7 +74,7 @@ func (r *runner) behind() []string {
 				// A dry run without root: the real run can look.
 			case err != nil:
 				add(file.what + " that cannot be read")
-			case !info.ModTime().Before(started):
+			case !changedAt(info).Before(started):
 				add(file.what)
 			}
 		}
@@ -77,6 +84,15 @@ func (r *runner) behind() []string {
 
 // watchedFile is a file a daemon loads at start, and the name a report gives it.
 type watchedFile struct{ what, path string }
+
+// changedAt is a file's inode change time, which a write, a rename, a chown and
+// a chmod all move and nothing can set.
+func changedAt(info os.FileInfo) time.Time {
+	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+		return time.Unix(stat.Ctim.Unix())
+	}
+	return info.ModTime()
+}
 
 // restartPlan is every reason to restart the daemons: what this run changed
 // that no file records, and what the host shows they are behind. Empty where
