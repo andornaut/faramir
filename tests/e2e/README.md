@@ -14,11 +14,11 @@ Three binaries must be beside `e2e.sh` before the first `up`. The image copies t
 ./e2e.sh fetch              # downloads all three on x86_64 and arm64
 ```
 
-| File | Where it comes from |
-| --- | --- |
-| `sops` | <https://github.com/getsops/sops/releases> |
-| `age` | <https://github.com/FiloSottile/age/releases> |
-| `age-keygen` | the same age release |
+| File         | Where it comes from                           |
+| ------------ | --------------------------------------------- |
+| `sops`       | <https://github.com/getsops/sops/releases>    |
+| `age`        | <https://github.com/FiloSottile/age/releases> |
+| `age-keygen` | the same age release                          |
 
 `fetch` takes upstream's own builds, which are static, so the image needs no libc to match. Both the version and the sha256 are pinned in `e2e.sh`: these are what the suites decrypt and generate keys with, so a run that says a release is fit to ship says it about a tool named there. A digest that does not match is refused and nothing is written. Bumping a version means changing its digest too, which the refusal prints.
 
@@ -75,26 +75,26 @@ Each suite prints one line per check and exits non-zero if any failed.
 
 In run order, which is what the prefix rule above is about: a set named to `run` that is not a prefix of this table runs against a box its predecessors never set up.
 
-| Script | What it covers |
-| --- | --- |
-| `check-init.sh` | `faramir init` against the layout in `docs/layout.md`, and which agents it writes rules for |
-| `check-project.sh` | `faramir enrol`: the enrolment that protects a tree, the record of what was enrolled, and the credentials section |
-| `check-config.sh` | changing a configuration: a flag plus a reload |
-| `check-disclose.sh` | what the broker tells the account it keeps values from |
-| `check-plugin.sh` | the opencode and Kilo Code plugins, pi's extension and Pi Roam's plugin, executed |
-| `check-guard.sh` | the guard's decision surface |
-| `check-wrap.sh` | the rewrite the guard hands back, executed |
-| `check-leak.sh` | the leak hunt: every place a value could come back out |
-| `check-stream.sh` | the redact stream |
-| `check-exec.sh` | the executor boundary |
-| `check-logs.sh` | `faramir logs`, the operator's record |
-| `check-ssh.sh` | the SSH agent relay, against `managed-host` |
-| `check-doctor.sh` | `faramir doctor` as a fault detector |
-| `check-escalation.sh` | the `--allow-sudo` escalation channel |
-| `check-secrets.sh` | the secret lifecycle: edit, reseal, the `.sops.yaml` shapes that seal a store to the wrong people, and a store that will not open |
-| `check-link.sh` | `[[secret.link]]`: a value read out of a file another tool maintains, and the grant that lets the broker read it and nobody else |
-| `check-block.sh` | `[[secret.block]]`: a path or command blocked from the agent, the listing that shows the built-in rules beside them, and the two costs of never reading it: the mode is left alone and the value is absent from the redactor |
-| `check-uninstall.sh` | `faramir uninstall`, and what it is right to leave behind |
+| Script                | What it covers                                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-init.sh`       | `faramir init` against the layout in `docs/layout.md`, and which agents it writes rules for                                                                                                                                  |
+| `check-project.sh`    | `faramir enrol`: the enrolment that protects a tree, the record of what was enrolled, and the credentials section                                                                                                            |
+| `check-config.sh`     | changing a configuration: a flag plus a reload                                                                                                                                                                               |
+| `check-disclose.sh`   | what the broker tells the account it keeps values from                                                                                                                                                                       |
+| `check-plugin.sh`     | the opencode and Kilo Code plugins, pi's extension and Pi Roam's plugin, executed                                                                                                                                            |
+| `check-guard.sh`      | the guard's decision surface                                                                                                                                                                                                 |
+| `check-wrap.sh`       | the rewrite the guard hands back, executed                                                                                                                                                                                   |
+| `check-leak.sh`       | the leak hunt: every place a value could come back out                                                                                                                                                                       |
+| `check-stream.sh`     | the redact stream                                                                                                                                                                                                            |
+| `check-exec.sh`       | the executor boundary                                                                                                                                                                                                        |
+| `check-logs.sh`       | `faramir logs`, the operator's record                                                                                                                                                                                        |
+| `check-ssh.sh`        | the SSH agent relay, against `managed-host`                                                                                                                                                                                  |
+| `check-doctor.sh`     | `faramir doctor` as a fault detector                                                                                                                                                                                         |
+| `check-escalation.sh` | the `--allow-sudo` escalation channel                                                                                                                                                                                        |
+| `check-secrets.sh`    | the secret lifecycle: edit, reseal, the `.sops.yaml` shapes that seal a store to the wrong people, and a store that will not open                                                                                            |
+| `check-link.sh`       | `[[secret.link]]`: a value read out of a file another tool maintains, and the grant that lets the broker read it and nobody else                                                                                             |
+| `check-block.sh`      | `[[secret.block]]`: a path or command blocked from the agent, the listing that shows the built-in rules beside them, and the two costs of never reading it: the mode is left alone and the value is absent from the redactor |
+| `check-uninstall.sh`  | `faramir uninstall`, and what it is right to leave behind                                                                                                                                                                    |
 
 ## Writing a check
 
@@ -106,16 +106,16 @@ grep -q "$want" <<<"$out" && ok "it says why" || bad "it does not: [$out]"
 
 `ok` never fails, which is what makes the `||` safe. `.shellcheckrc` disables SC2015 for that reason, SC2016 for the single-quoted heredocs carrying another language's expansions, and SC1091 for the `lib.sh` source path shellcheck cannot resolve.
 
-Helper | Use
---- | ---
-`ok` / `bad` | Count a pass or a failure, and print. Say what was expected in the `bad` message and include the output
-`note` | Print without counting, for what a suite observes rather than claims. Reaching for `ok` on both sides of a branch writes an assertion that cannot fail and counts it as a pass; that is what this is for
-`waitfor SECONDS COMMAND...` | Poll until the command succeeds. Prefer it to a `sleep` long enough for the slowest case, which is slower than the usual case and still too short for the unusual one
-`ref_served USER REF`, `ref_not_served USER REF` | Whether the broker answered USER and its refs do or do not include REF, for `waitfor` after a store change. A broker that did not answer satisfies neither
-`answers USER` | Whether the broker answers USER, degraded or not, for `waitfor` after a restart. Not `refs`' exit status, which is 1 on the suites' stores because they hold a ref it cannot serve
-`head_` | A section heading
-`snap`, `st`, `dt` | `snap` writes `faramir doctor --json` to `$JSON`; `st CHECK` and `dt CHECK` print that check's statuses and details, joined across every finding of that name
-`summary` | End the suite. Takes its name from the filename, so the name in the output is the one `e2e.sh` and the table above use
+| Helper                                           | Use                                                                                                                                                                                                      |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok` / `bad`                                     | Count a pass or a failure, and print. Say what was expected in the `bad` message and include the output                                                                                                  |
+| `note`                                           | Print without counting, for what a suite observes rather than claims. Reaching for `ok` on both sides of a branch writes an assertion that cannot fail and counts it as a pass; that is what this is for |
+| `waitfor SECONDS COMMAND...`                     | Poll until the command succeeds. Prefer it to a `sleep` long enough for the slowest case, which is slower than the usual case and still too short for the unusual one                                    |
+| `ref_served USER REF`, `ref_not_served USER REF` | Whether the broker answered USER and its refs do or do not include REF, for `waitfor` after a store change. A broker that did not answer satisfies neither                                               |
+| `answers USER`                                   | Whether the broker answers USER, degraded or not, for `waitfor` after a restart. Not `refs`' exit status, which is 1 on the suites' stores because they hold a ref it cannot serve                       |
+| `head_`                                          | A section heading                                                                                                                                                                                        |
+| `snap`, `st`, `dt`                               | `snap` writes `faramir doctor --json` to `$JSON`; `st CHECK` and `dt CHECK` print that check's statuses and details, joined across every finding of that name                                            |
+| `summary`                                        | End the suite. Takes its name from the filename, so the name in the output is the one `e2e.sh` and the table above use                                                                                   |
 
 Assert on what an operator or an agent can observe, not on how it is implemented, and prefer a check that would have caught a real bug over one that restates the code.
 

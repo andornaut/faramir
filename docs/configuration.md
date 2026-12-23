@@ -6,25 +6,25 @@ Faramir manages one [configuration file](operating.md#finding-the-install). The 
 
 Faramir has no command allowlist. These limits apply alongside [declared blocks](#blocked-paths) and the [memory settings](#the-two-memory-settings).
 
-Setting | Effect
---- | ---
-`[command.env] PATH` | Where a bare program name is looked up, and the only `PATH` the child gets.
-`[command] max_timeout_sec` | How long a command may run.
-`[secret] min_length` | A value too short to redact is refused at load, so nothing can inject it. There is no maximum setting: a value of 16 KiB or more is always refused, because the broker will not hold it.
-Executor account | Its user and group permissions determine which files the command can access.
+| Setting                     | Effect                                                                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[command.env] PATH`        | Where a bare program name is looked up, and the only `PATH` the child gets.                                                                                                              |
+| `[command] max_timeout_sec` | How long a command may run.                                                                                                                                                              |
+| `[secret] min_length`       | A value too short to redact is refused at load, so nothing can inject it. There is no maximum setting: a value of 16 KiB or more is always refused, because the broker will not hold it. |
+| Executor account            | Its user and group permissions determine which files the command can access.                                                                                                             |
 
 ## The file is rewritten on every `init`
 
 `init` renders the whole file on each run. Before writing, it reads the old file and keeps some values from it. Everything else is rendered fresh.
 
-Edited by hand | Survives an `init`? | Why
---- | --- | ---
-Settings under [what a flag sets](#what-a-flag-sets) | **Yes**, unless you supply the matching flag. Keeping the `[sudo]` section requires `--allow-sudo` on every run. | `init` reads these back, so a bare re-run keeps the install instead of reverting it. A flag overrides the file.
-`[[secret.link]]` and `[[secret.block]]` entries | **Yes** | No flag sets them: `faramir link` and `faramir block` write them. Reading them back keeps a plain `init` from erasing the deny rules they added.
-A **new** `[command.env]` variable | **Yes** | The environment merges: the file first, then any flag on top.
-A **deleted built-in** `[command.env]` variable | **No**, it comes back | The built-in table is the base of that merge. A built-in variable cannot be unset.
-Comments, ordering, whitespace | **No** | The whole file is rendered, so you get the template's.
-Anything under [what is derived](#what-is-derived) | **No** | Re-derived from the install on every run. The account names come from the units' `User=` lines, not from the file, so editing `allowed_user` changes nothing.
+| Edited by hand                                       | Survives an `init`?                                                                                              | Why                                                                                                                                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings under [what a flag sets](#what-a-flag-sets) | **Yes**, unless you supply the matching flag. Keeping the `[sudo]` section requires `--allow-sudo` on every run. | `init` reads these back, so a bare re-run keeps the install instead of reverting it. A flag overrides the file.                                               |
+| `[[secret.link]]` and `[[secret.block]]` entries     | **Yes**                                                                                                          | No flag sets them: `faramir link` and `faramir block` write them. Reading them back keeps a plain `init` from erasing the deny rules they added.              |
+| A **new** `[command.env]` variable                   | **Yes**                                                                                                          | The environment merges: the file first, then any flag on top.                                                                                                 |
+| A **deleted built-in** `[command.env]` variable      | **No**, it comes back                                                                                            | The built-in table is the base of that merge. A built-in variable cannot be unset.                                                                            |
+| Comments, ordering, whitespace                       | **No**                                                                                                           | The whole file is rendered, so you get the template's.                                                                                                        |
+| Anything under [what is derived](#what-is-derived)   | **No**                                                                                                           | Re-derived from the install on every run. The account names come from the units' `User=` lines, not from the file, so editing `allowed_user` changes nothing. |
 
 Two consequences:
 
@@ -35,19 +35,19 @@ Two consequences:
 
 Each of these is written into the file and read back on the next run. A numeric flag given as 0 counts as not given: `init` keeps what the install already has, and takes the default only where the file holds none. The bounds apply to the file.
 
-Flag | Key | Default | Bounds
---- | --- | --- | ---
-`--command-env NAME=VALUE` | `[command.env] NAME` | `PATH`, `TERM`, `LANG`, `LC_ALL`, `DEBIAN_FRONTEND` | Repeatable, and it **adds**: naming one variable keeps the rest. `PATH` may not be empty, and every component must be absolute.
-`--command-timeout` | `[command] timeout_sec` | 600 | A duration (`10m`) or a bare number of seconds, in whole seconds. At least 1. Zero would kill every command as it started.
-`--command-max-timeout` | `[command] max_timeout_sec` | 3600 | A duration or a bare number of seconds. At least 1, and not below `timeout_sec`. A lower value would silently replace `timeout_sec` for every command.
-`--command-concurrency` | `[command] concurrency` | 10 | 1 to 16, the most the executor forks at once. `init` refuses a negative value and anything above 16, because above 16 the executor would refuse the surplus *after* the run was recorded as started.
-`--command-max-memory-percent` | `[command] max_memory_percent` | 25 | 1 to 100. Rendered as `MemoryMax=` on the executor unit.
-`--command-max-process-memory-mb` | `[command] max_process_memory_mb` | 4096 | 256 to 1048576. Rendered as `LimitDATA=` on the executor unit and inherited by every child.
-`--sudo-timeout` | `[sudo] timeout_sec` | 120 | A duration or a bare number of seconds. 1 to 3600, and never more than `[command] max_timeout_sec`: a longer value is read as that one. How long a sudo question waits for a human. While a question is open, and through the approved run that follows, every other brokered command is refused, so a long timeout blocks every brokered command on the host for that long.
-`--secret-min-length` | `[secret] min_length` | 8 | At least 6. Counted in characters, not bytes.
-`--client-group` | `[server] allowed_group` | `faramir-client` | The group admitted to the broker socket.
-`--ssh-key` | `[ssh] key` | `id_ed25519` in the config directory | Minted if missing.
-`--notify-command ARG` | `[sudo] notify_command` | none | Repeatable, one argument per flag, and it **replaces**: naming the flag at all discards the installed list. Must contain `{prompt}` or `{id}`, or it would announce a question without saying which. Needs `--allow-sudo`, which writes the `[sudo]` section: a re-run without that flag removes the grant and the notifier with it. The program must be installed: a kept notifier whose program has been removed refuses the run.
+| Flag                              | Key                               | Default                                             | Bounds                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------- | --------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--command-env NAME=VALUE`        | `[command.env] NAME`              | `PATH`, `TERM`, `LANG`, `LC_ALL`, `DEBIAN_FRONTEND` | Repeatable, and it **adds**: naming one variable keeps the rest. `PATH` may not be empty, and every component must be absolute.                                                                                                                                                                                                                                                                                                     |
+| `--command-timeout`               | `[command] timeout_sec`           | 600                                                 | A duration (`10m`) or a bare number of seconds, in whole seconds. At least 1. Zero would kill every command as it started.                                                                                                                                                                                                                                                                                                          |
+| `--command-max-timeout`           | `[command] max_timeout_sec`       | 3600                                                | A duration or a bare number of seconds. At least 1, and not below `timeout_sec`. A lower value would silently replace `timeout_sec` for every command.                                                                                                                                                                                                                                                                              |
+| `--command-concurrency`           | `[command] concurrency`           | 10                                                  | 1 to 16, the most the executor forks at once. `init` refuses a negative value and anything above 16, because above 16 the executor would refuse the surplus _after_ the run was recorded as started.                                                                                                                                                                                                                                |
+| `--command-max-memory-percent`    | `[command] max_memory_percent`    | 25                                                  | 1 to 100. Rendered as `MemoryMax=` on the executor unit.                                                                                                                                                                                                                                                                                                                                                                            |
+| `--command-max-process-memory-mb` | `[command] max_process_memory_mb` | 4096                                                | 256 to 1048576. Rendered as `LimitDATA=` on the executor unit and inherited by every child.                                                                                                                                                                                                                                                                                                                                         |
+| `--sudo-timeout`                  | `[sudo] timeout_sec`              | 120                                                 | A duration or a bare number of seconds. 1 to 3600, and never more than `[command] max_timeout_sec`: a longer value is read as that one. How long a sudo question waits for a human. While a question is open, and through the approved run that follows, every other brokered command is refused, so a long timeout blocks every brokered command on the host for that long.                                                        |
+| `--secret-min-length`             | `[secret] min_length`             | 8                                                   | At least 6. Counted in characters, not bytes.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `--client-group`                  | `[server] allowed_group`          | `faramir-client`                                    | The group admitted to the broker socket.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `--ssh-key`                       | `[ssh] key`                       | `id_ed25519` in the config directory                | Minted if missing.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `--notify-command ARG`            | `[sudo] notify_command`           | none                                                | Repeatable, one argument per flag, and it **replaces**: naming the flag at all discards the installed list. Must contain `{prompt}` or `{id}`, or it would announce a question without saying which. Needs `--allow-sudo`, which writes the `[sudo]` section: a re-run without that flag removes the grant and the notifier with it. The program must be installed: a kept notifier whose program has been removed refuses the run. |
 
 On a host that grants sudo, the `[command.env]` variables are also written to `/usr/local/libexec/faramir/sudo-env`, so a command keeps them across `sudo`: `env_reset` discards the caller's environment, and this file restores these variables from a location the caller cannot write. `HOME`, `PATH` and `SUDO_*` are not restored, because sudo sets those itself. A reserved name, a name that is not a valid variable name, or a value holding a newline or a `#`, is [left out with a warning](escalation.md#what-a-brokered-command-keeps-across-sudo).
 
@@ -68,34 +68,34 @@ The file carries two more things, and no flag writes either: [`[[secret.link]]`]
 
 Everything else. `init` computes these from the install and rewrites them on every run.
 
-Key | Derived from
---- | ---
-`socket_path` on `[server]`, `[keeper]`, `[executor]` | Rendered alongside the `.socket` units
-`[server] agent_user` | `faramir init --agent-user`, then `$FARAMIR_OPERATOR`, then `$SUDO_USER`, then you. No other command takes this flag: they all read this key, so adding an entry cannot rename the host's owner. Passed to every brokered command as `FARAMIR_OPERATOR`, and to its `sudo` through the environment file its PAM service reads
-`[keeper] allowed_user`, `[executor] allowed_user` | `--broker-user`
-`[keeper] age_key_file` | `--config-dir`
-`[keeper] age_key_credential` | Rendered alongside the keeper unit's `LoadCredential=`
-`[ssh] exec_group` | `--exec-user`, resolved to that account's own group
-`[ssh] ssh_agent`, `[ssh] ssh_add` | Resolved on `PATH` at install time. The broker runs them as its own uid
-`[ssh] agent_socket`, `[audit] log_path` | No flag: `/run/faramir` and `/var/log/faramir`, fixed in the binary
-`[sudo] exec_user`, `pam_service`, `pam_stack`, `helper` | `--allow-sudo`. `pam_stack` is the file carrying faramir's PAM stack on this host, which is not always what `pam_service` names: see [the two sudos](escalation.md#the-two-sudos)
+| Key                                                      | Derived from                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `socket_path` on `[server]`, `[keeper]`, `[executor]`    | Rendered alongside the `.socket` units                                                                                                                                                                                                                                                                                        |
+| `[server] agent_user`                                    | `faramir init --agent-user`, then `$FARAMIR_OPERATOR`, then `$SUDO_USER`, then you. No other command takes this flag: they all read this key, so adding an entry cannot rename the host's owner. Passed to every brokered command as `FARAMIR_OPERATOR`, and to its `sudo` through the environment file its PAM service reads |
+| `[keeper] allowed_user`, `[executor] allowed_user`       | `--broker-user`                                                                                                                                                                                                                                                                                                               |
+| `[keeper] age_key_file`                                  | `--config-dir`                                                                                                                                                                                                                                                                                                                |
+| `[keeper] age_key_credential`                            | Rendered alongside the keeper unit's `LoadCredential=`                                                                                                                                                                                                                                                                        |
+| `[ssh] exec_group`                                       | `--exec-user`, resolved to that account's own group                                                                                                                                                                                                                                                                           |
+| `[ssh] ssh_agent`, `[ssh] ssh_add`                       | Resolved on `PATH` at install time. The broker runs them as its own uid                                                                                                                                                                                                                                                       |
+| `[ssh] agent_socket`, `[audit] log_path`                 | No flag: `/run/faramir` and `/var/log/faramir`, fixed in the binary                                                                                                                                                                                                                                                           |
+| `[sudo] exec_user`, `pam_service`, `pam_stack`, `helper` | `--allow-sudo`. `pam_stack` is the file carrying faramir's PAM stack on this host, which is not always what `pam_service` names: see [the two sudos](escalation.md#the-two-sudos)                                                                                                                                             |
 
 ## What is not a key at all
 
 Eleven values are constants in the binary. No install sets them.
 
-Value | Is
---- | ---
-`max_output_bytes` | 256 KiB, roughly 64k tokens. It limits how much text reaches the model, which is a property of the conversation rather than of the host. Truncation is reported, never silent
-`max_request_bytes` | 256 KiB. The largest request line the broker socket reads. A guard against a malformed request, not a size anyone chooses
-`max_stdin_bytes` | 128 KiB. The most a caller may pipe into a brokered command. The bytes travel inside the request, base64 encoded, so this leaves room under `max_request_bytes` for the command, the cwd and the refs beside them. More is refused rather than truncated: a command that read half its input has done something nobody asked for
-`max_record_bytes` | 256 KiB. The largest one audit record's line may be, in encoded bytes. A record keeps the head and tail of the output and cuts every other field to fit, so a long command degrades its record rather than losing it
-`min_record_bytes` | 4 KiB. The smallest record limit the audit log is built to survive, not a value anybody sets. A record keeps its identity (the `log_id`, the op and the caller) when everything else has been cut away, and the reducer is held to producing one at this size, which is what makes it safe at any larger one
-`term_cols`, `term_rows` | 120x40. The PTY size every child gets, which decides where a program wraps its output
-`kill_grace_sec` | 5 seconds between SIGTERM and SIGKILL. This window opens only after a command has overrun its timeout
-`min_refresh_sec` | 1 second. The soonest the broker asks the keeper again whether a managed file changed. Checked when a command arrives, not on a timer, so an idle host makes no round trip. Not a setting because every larger value is worse: the check costs one stat per managed file, and a longer interval only widens the window in which a value rotated outside faramir is missing from the redactor. This interval does not apply to linked files: they are stat'ed on every request
-the managed store | `<config-dir>/secrets/` matching `*.sops.yml`. Derived from where the config sits, so the store cannot be pointed at a checkout. The deny rules name the directory by path, so the agent cannot open it
-the decrypt command | sops, invoked one way. A second invocation would be a second thing the account holding the age key could redirect
+| Value                    | Is                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `max_output_bytes`       | 256 KiB, roughly 64k tokens. It limits how much text reaches the model, which is a property of the conversation rather than of the host. Truncation is reported, never silent                                                                                                                                                                                                                                                                                                 |
+| `max_request_bytes`      | 256 KiB. The largest request line the broker socket reads. A guard against a malformed request, not a size anyone chooses                                                                                                                                                                                                                                                                                                                                                     |
+| `max_stdin_bytes`        | 128 KiB. The most a caller may pipe into a brokered command. The bytes travel inside the request, base64 encoded, so this leaves room under `max_request_bytes` for the command, the cwd and the refs beside them. More is refused rather than truncated: a command that read half its input has done something nobody asked for                                                                                                                                              |
+| `max_record_bytes`       | 256 KiB. The largest one audit record's line may be, in encoded bytes. A record keeps the head and tail of the output and cuts every other field to fit, so a long command degrades its record rather than losing it                                                                                                                                                                                                                                                          |
+| `min_record_bytes`       | 4 KiB. The smallest record limit the audit log is built to survive, not a value anybody sets. A record keeps its identity (the `log_id`, the op and the caller) when everything else has been cut away, and the reducer is held to producing one at this size, which is what makes it safe at any larger one                                                                                                                                                                  |
+| `term_cols`, `term_rows` | 120x40. The PTY size every child gets, which decides where a program wraps its output                                                                                                                                                                                                                                                                                                                                                                                         |
+| `kill_grace_sec`         | 5 seconds between SIGTERM and SIGKILL. This window opens only after a command has overrun its timeout                                                                                                                                                                                                                                                                                                                                                                         |
+| `min_refresh_sec`        | 1 second. The soonest the broker asks the keeper again whether a managed file changed. Checked when a command arrives, not on a timer, so an idle host makes no round trip. Not a setting because every larger value is worse: the check costs one stat per managed file, and a longer interval only widens the window in which a value rotated outside faramir is missing from the redactor. This interval does not apply to linked files: they are stat'ed on every request |
+| the managed store        | `<config-dir>/secrets/` matching `*.sops.yml`. Derived from where the config sits, so the store cannot be pointed at a checkout. The deny rules name the directory by path, so the agent cannot open it                                                                                                                                                                                                                                                                       |
+| the decrypt command      | sops, invoked one way. A second invocation would be a second thing the account holding the age key could redirect                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Linked secrets
 
@@ -116,13 +116,13 @@ type = "yaml"
 key  = "github.com/oauth_token"
 ```
 
-Field | Rule
---- | ---
-`ref` | The name a caller asks by, in the same namespace as the sops store. Nothing marks a ref as linked: where a secret is kept is not part of its name, so moving one into the store later does not rename it or change any `faramir.env` that names it. A link claiming a ref the store already defines is refused by `link add` before any entry is written.
-`path` | Absolute, and in its shortest form: the file is opened as written and the deny rule matches the path as written, so `/etc/./k` and `/etc/k` are one file and two rules, one of which matches nothing. No `~`: nothing expands it here, and the broker runs as its own account, so the home would be the wrong one. No control characters: the path is rendered into the deny rules one rule per line, and a newline would split the rule into two halves that do not compile. No wildcard, and not `/`: a link opens the file it names on every load, so the trailing-`*` form a blocked path may carry would render a rule and never resolve a value, leaving the ref permanently degraded. Otherwise held to [the same rules as a blocked path](#what-each-form-accepts): the two render the same rule over the file and differ only in which entry a refusal names.
-`type` | `text` or `base64` for the whole file. `json`, `yaml`, `toml` or `ini` to select a value out of it.
-`key` | Required for the four types that select, refused for the two that do not. Held to the same character rules as `path`, because `faramir link ls` prints it to a terminal. `a/b/c` walks a tree the way a sops ref does, and a number indexes a list; `ini` matches the whole key instead. See [selectors, escaping and the per-tool recipes](integrations.md#linking-a-credential-another-tool-owns).
-`strict` | Optional, written by `link add --strict`. Makes the broker refuse every command naming the file, not only the ones that would print it. The ref still answers either way. See [refusing every mention of an entry](#refusing-every-mention-of-an-entry).
+| Field    | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ref`    | The name a caller asks by, in the same namespace as the sops store. Nothing marks a ref as linked: where a secret is kept is not part of its name, so moving one into the store later does not rename it or change any `faramir.env` that names it. A link claiming a ref the store already defines is refused by `link add` before any entry is written.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `path`   | Absolute, and in its shortest form: the file is opened as written and the deny rule matches the path as written, so `/etc/./k` and `/etc/k` are one file and two rules, one of which matches nothing. No `~`: nothing expands it here, and the broker runs as its own account, so the home would be the wrong one. No control characters: the path is rendered into the deny rules one rule per line, and a newline would split the rule into two halves that do not compile. No wildcard, and not `/`: a link opens the file it names on every load, so the trailing-`*` form a blocked path may carry would render a rule and never resolve a value, leaving the ref permanently degraded. Otherwise held to [the same rules as a blocked path](#what-each-form-accepts): the two render the same rule over the file and differ only in which entry a refusal names. |
+| `type`   | `text` or `base64` for the whole file. `json`, `yaml`, `toml` or `ini` to select a value out of it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `key`    | Required for the four types that select, refused for the two that do not. Held to the same character rules as `path`, because `faramir link ls` prints it to a terminal. `a/b/c` walks a tree the way a sops ref does, and a number indexes a list; `ini` matches the whole key instead. See [selectors, escaping and the per-tool recipes](integrations.md#linking-a-credential-another-tool-owns).                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `strict` | Optional, written by `link add --strict`. Makes the broker refuse every command naming the file, not only the ones that would print it. The ref still answers either way. See [refusing every mention of an entry](#refusing-every-mention-of-an-entry).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ### The three commands are idempotent
 
@@ -153,10 +153,10 @@ Step 4 needs a running broker, and `link add` refuses rather than skipping it. A
 
 **faramir checks these and does not apply them.** The file and every directory above it belong to the operator, and faramir does not change the ownership or mode of a path it does not own. Whoever manages the host's permissions sets them; `link add`, `init` and `doctor` each report what is wrong along with the command that fixes it.
 
-Path | Has to be
---- | ---
-The linked file | Owned by the broker's group and group-readable, and readable by nobody else. The owner and the owner bits are the operator's choice. That group holds one account, which keeps the executor out. Never a symlink: `link add` resolves one before it writes the entry, and an entry that names one anyway, written by hand or pointed at a file that became a link afterwards, is refused with the target named
-Every ancestor from the filesystem root | Enterable by the broker account through its mode or access ACL. Traversal is not read access. Never `chmod o+x`, which grants the same to every account on the machine
+| Path                                    | Has to be                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The linked file                         | Owned by the broker's group and group-readable, and readable by nobody else. The owner and the owner bits are the operator's choice. That group holds one account, which keeps the executor out. Never a symlink: `link add` resolves one before it writes the entry, and an entry that names one anyway, written by hand or pointed at a file that became a link afterwards, is refused with the target named |
+| Every ancestor from the filesystem root | Enterable by the broker account through its mode or access ACL. Traversal is not read access. Never `chmod o+x`, which grants the same to every account on the machine                                                                                                                                                                                                                                         |
 
 Why it is designed this way (one ref per entry rather than a whole-file flatten, the broker reading these rather than the keeper, and modes rather than an ACL) is in [design.md](design.md#linked-secrets-are-read-by-the-broker).
 
@@ -178,9 +178,9 @@ What reports it:
 - `faramir doctor` fails, so you learn before a command does.
 - `faramir init` reports it and finishes. The fault is in one credential, the config for this run is already written, and the file belongs to a tool that `init` cannot write, so stopping would leave the install unfinished without repairing the link. The warning names the command that fixes the file, and `--json` carries it under `warnings`. The exception is a linked file the executor's account can read: `init` stops there, as `link add` does, because a brokered command could print it.
 
-**The unreadable case leaves a value exposed; the missing case does not.** If the file is there and cannot be read, the plaintext is still on disk while the redactor does not hold it, so that value can print in the clear through anything that reads the file. Withholding every command's output over it would break commands unrelated to the credential, so the broker names the missing ref instead of stopping. A file that is *gone* leaves no plaintext to cover.
+**The unreadable case leaves a value exposed; the missing case does not.** If the file is there and cannot be read, the plaintext is still on disk while the redactor does not hold it, so that value can print in the clear through anything that reads the file. Withholding every command's output over it would break commands unrelated to the credential, so the broker names the missing ref instead of stopping. A file that is _gone_ leaves no plaintext to cover.
 
-**One link is refused the way a managed file is**: a link claiming a ref the managed store already defines. The store answers that ref, so the *second* value the linked file holds for the same name is one nothing reads and nothing redacts. Rename the link or remove the managed value.
+**One link is refused the way a managed file is**: a link claiming a ref the managed store already defines. The store answers that ref, so the _second_ value the linked file holds for the same name is one nothing reads and nothing redacts. Rename the link or remove the managed value.
 
 ## Blocked paths
 
@@ -199,10 +199,10 @@ sudo faramir block add --command 'op read' --command 'pass show'
 
 **Each form has its own flag, and one entry is one form.** A bare argument is refused rather than read as a path. The two forms block different things, and neither is the default.
 
-Form | Covers | Blocks
---- | --- | ---
-`--path` | That path on this host, and everything under it | File tools, the shell, and a brokered command that would print it
-`--command` | Command text | The shell and a brokered command. A file tool cannot name a command, so the rule does not reach it
+| Form        | Covers                                          | Blocks                                                                                             |
+| ----------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--path`    | That path on this host, and everything under it | File tools, the shell, and a brokered command that would print it                                  |
+| `--command` | Command text                                    | The shell and a brokered command. A file tool cannot name a command, so the rule does not reach it |
 
 `--path` also takes [`--strict`](#refusing-every-mention-of-an-entry), which narrows what a **brokered** command may do to the entry. It changes nothing for the agent's own shell or file tools, which refuse any command naming a declared path either way.
 
@@ -212,10 +212,10 @@ The deny rules, the guard's patterns and the broker's own check are built from o
 
 ### What each form accepts
 
-Form | Rule
---- | ---
-`path` | Absolute and in its shortest form. Wildcards are limited to a trailing `*` after a literal filename prefix. Details below.
-`command` | A command the agent's shell may not run, written as it would be typed: `op read`, `sops -d`. The words are literal and the space between them matches any run of whitespace, so there is no pattern to get wrong. It reaches the guard and no file-tool rules, because a command is not a path. A single-character word is refused: it would match nearly every command line.
+| Form      | Rule                                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`    | Absolute and in its shortest form. Wildcards are limited to a trailing `*` after a literal filename prefix. Details below.                                                                                                                                                                                                                                                    |
+| `command` | A command the agent's shell may not run, written as it would be typed: `op read`, `sops -d`. The words are literal and the space between them matches any run of whitespace, so there is no pattern to get wrong. It reaches the guard and no file-tool rules, because a command is not a path. A single-character word is refused: it would match nearly every command line. |
 
 **Path entries:**
 
@@ -237,12 +237,12 @@ Form | Rule
 
 **Command rules apply at executable positions.** The guard parses shell syntax. The broker keeps the argument boundaries it receives and parses scripts passed to a recognized shell. Both check nested commands, including command substitutions inside double quotes.
 
-Input | How a command rule applies
---- | ---
-A command after an assignment, pipe or separator, in a subshell, or in a shell's `-c` script | Faramir checks the command, even if its name is quoted.
-A quoted argument, environment value or wrapper option containing the command name | Spaces inside the argument do not start another command.
-A wrapper such as `sudo` | Faramir checks the command after a [recognized runner](operating.md#operator-commands), by name or by path. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers).
-A heredoc or shell text the parser cannot read | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.
+| Input                                                                                        | How a command rule applies                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A command after an assignment, pipe or separator, in a subshell, or in a shell's `-c` script | Faramir checks the command, even if its name is quoted.                                                                                                                                                            |
+| A quoted argument, environment value or wrapper option containing the command name           | Spaces inside the argument do not start another command.                                                                                                                                                           |
+| A wrapper such as `sudo`                                                                     | Faramir checks the command after a [recognized runner](operating.md#operator-commands), by name or by path. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers). |
+| A heredoc or shell text the parser cannot read                                               | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.                                                       |
 
 Path rules still check quoted text. When documentation needs to quote a protected path or a blocked command, use an editing tool instead of a shell heredoc.
 
@@ -267,14 +267,14 @@ Path rules still check quoted text. When documentation needs to quote a protecte
 
 Faramir checks the final path component when you add an entry. A derived block for the second spelling inherits the source entry’s strictness. An existing explicit block keeps its own setting. `block ls` shows both rules.
 
-Operation | Effect
---- | ---
-`block add` on a symlink | Blocks the given name and derives a block for the target. The target's `derived_from` names the symlink. Faramir skips and reports a target that is or contains an enrolled tree.
-`link add` on a symlink | Records the target as the linked file and derives a block for the name you supplied. Here `derived_from` names the target.
-Create or repoint a symlink after declaring a block | Run `block add` again to update the target. Until then the old rule remains. `sudo faramir doctor` reports drift under `derived paths`.
-Remove the source with `block rm` or `link rm` | Removes the derived block unless another entry still reaches the file. In that case `derived_from` switches to that entry. Faramir keeps the rule if it cannot rule out another source.
-Declare the target separately | The explicit block survives removal of the symlink entry.
-Remove the derived block directly | The next `block add` or `link add` for the symlink can recreate it.
+| Operation                                           | Effect                                                                                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `block add` on a symlink                            | Blocks the given name and derives a block for the target. The target's `derived_from` names the symlink. Faramir skips and reports a target that is or contains an enrolled tree.       |
+| `link add` on a symlink                             | Records the target as the linked file and derives a block for the name you supplied. Here `derived_from` names the target.                                                              |
+| Create or repoint a symlink after declaring a block | Run `block add` again to update the target. Until then the old rule remains. `sudo faramir doctor` reports drift under `derived paths`.                                                 |
+| Remove the source with `block rm` or `link rm`      | Removes the derived block unless another entry still reaches the file. In that case `derived_from` switches to that entry. Faramir keeps the rule if it cannot rule out another source. |
+| Declare the target separately                       | The explicit block survives removal of the symlink entry.                                                                                                                               |
+| Remove the derived block directly                   | The next `block add` or `link add` for the symlink can recreate it.                                                                                                                     |
 
 A directory block covers the whole target, including files with individual rules. To protect only selected files, declare each file under both the symlinked and canonical directory names. Faramir does not derive a second spelling from a symlink in a parent component.
 
@@ -292,11 +292,11 @@ A strict entry arms both points on that host: the guard refuses the command the 
 
 **Path rules check names before execution.** Filesystem permissions control access when a process opens a file.
 
-Input | How Faramir checks relative paths
---- | ---
-Ordinary shell command | The guard checks command text. It does not evaluate shell variables or track changes of directory within a script.
-File tool or patch | The guard can resolve relative paths when it has a working directory. See [agent-specific behavior](coding-agents.md).
-Brokered command | The broker also checks relative arguments against the absolute working directory in the request. It skips the program name, flags and arguments containing spaces, tabs or newlines during this step.
+| Input                  | How Faramir checks relative paths                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary shell command | The guard checks command text. It does not evaluate shell variables or track changes of directory within a script.                                                                                    |
+| File tool or patch     | The guard can resolve relative paths when it has a working directory. See [agent-specific behavior](coding-agents.md).                                                                                |
+| Brokered command       | The broker also checks relative arguments against the absolute working directory in the request. It skips the program name, flags and arguments containing spaces, tabs or newlines during this step. |
 
 Local rules cover paths named in a command sent to another host. They cannot inspect later input to a remote session. Limit access on the remote host through file permissions and the account's privileges.
 
@@ -310,13 +310,13 @@ Both tiers are built from one catalogue and read it the same way, case included,
 
 `[[secret.link]]` entries are held to the same rule, for their own reason. A linked ref comes back tokenised wherever it appears, but a file holds more than the one key a link selects, and the rest of it is in no redactor. The mode that keeps the executor's uid out of a linked file is checked at install time and by `doctor`; this is the same bound at the moment the command runs.
 
-**On this side, and only this side, what is refused is a vocabulary rather than a direction: the commands that put a file's contents in the output, wherever the declared path sits in the line. Everything else is left alone, moving the file and writing over it included.** The agent's own shell is answered differently: there, naming a declared path is refused whatever the command would do with it. A brokered command has to be able to *use* a credential file and an agent's shell does not. A complete list of every program that reads a secret without printing it cannot be written, so the side that needs one keeps a vocabulary and the side that does not has none.
+**On this side, and only this side, what is refused is a vocabulary rather than a direction: the commands that put a file's contents in the output, wherever the declared path sits in the line. Everything else is left alone, moving the file and writing over it included.** The agent's own shell is answered differently: there, naming a declared path is refused whatever the command would do with it. A brokered command has to be able to _use_ a credential file and an agent's shell does not. A complete list of every program that reads a secret without printing it cannot be written, so the side that needs one keeps a vocabulary and the side that does not has none.
 
-Through the broker | Example
---- | ---
-Refused | `cat`, `head`, `python3`, `jq`, `cp`, `tar`, `scp`, `sops -d`, `< file`, and `p=/srv/keys/luks.key`
-Refused | `sed -n p`, `awk`, `rev`, `zcat`: readers under other names, which the vocabulary carries by name rather than by what the line looks like
-Left alone | `chmod`, `chown`, `setfacl`, `rm`, `shred`, `truncate`, `echo x > file`, `mv`, `ln`, `gzip`, `cryptsetup --key-file`, `stat`, `test -f`, `ls -l`
+| Through the broker | Example                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Refused            | `cat`, `head`, `python3`, `jq`, `cp`, `tar`, `scp`, `sops -d`, `< file`, and `p=/srv/keys/luks.key`                                              |
+| Refused            | `sed -n p`, `awk`, `rev`, `zcat`: readers under other names, which the vocabulary carries by name rather than by what the line looks like        |
+| Left alone         | `chmod`, `chown`, `setfacl`, `rm`, `shred`, `truncate`, `echo x > file`, `mv`, `ln`, `gzip`, `cryptsetup --key-file`, `stat`, `test -f`, `ls -l` |
 
 This is not the read/write split the agent's own rules use, and the difference is deliberate. What the agent types was not asked for by an operator, so it is refused in both directions: a value it cannot read is one it can still destroy, and an age key replaced makes every managed file unreadable retroactively. A brokered command runs as an account of its own, so managing a declared file is ordinary work: fixing its mode, changing its owner, moving one into place, removing one that is finished. None of that puts a byte of the file into the conversation. Reading it is refused because nothing else can cover it: a declared file is one faramir either never reads or reads a single ref out of, so the redactor holds nothing to replace the output with.
 
@@ -351,13 +351,13 @@ On a link it is about the file, not the value. The ref still answers, so `farami
 
 A link is still the stronger of the two entries, because it reads the file:
 
-What happens to the file | `[[secret.link]]` | `[[secret.block]]`
---- | --- | ---
-Refused to the agent's file tools | Yes | Yes
-A brokered command cannot print it | Yes | Yes
-Held away from the executor's uid by the mode | Yes, checked and reported | No, the mode is not checked
-The value is in the redactor, tokenised wherever it appears | Yes | No, faramir never reads it
-Injectable by ref | Yes | No
+| What happens to the file                                    | `[[secret.link]]`         | `[[secret.block]]`          |
+| ----------------------------------------------------------- | ------------------------- | --------------------------- |
+| Refused to the agent's file tools                           | Yes                       | Yes                         |
+| A brokered command cannot print it                          | Yes                       | Yes                         |
+| Held away from the executor's uid by the mode               | Yes, checked and reported | No, the mode is not checked |
+| The value is in the redactor, tokenised wherever it appears | Yes                       | No, faramir never reads it  |
+| Injectable by ref                                           | Yes                       | No                          |
 
 **A path may carry both, and the link is the entry that stays.** The rule is the same either way and only the message differs, so one path renders one rule, and the refusal names the link. The dropped entry still contributes `--strict`: the two are two readings of one path and the stricter reading applies, so a block written strict keeps that reading when the link beside it was not. Both are still listed, `faramir block ls` and `faramir link ls` each showing their own.
 
@@ -365,7 +365,7 @@ Injectable by ref | Yes | No
 
 - Under socket activation the daemons are handed a listening descriptor and never reach the bind path, so `ListenStream=` and `SocketMode=` define a socket.
 - No config key is a file mode. `--check` and `doctor` stat the bound socket rather than reading a setting.
-- `socket_path` stays in the file because the broker *dials* the keeper and the executor at it, and a daemon run outside systemd binds it itself. `init` rewrites both sides together, so they cannot drift apart.
+- `socket_path` stays in the file because the broker _dials_ the keeper and the executor at it, and a daemon run outside systemd binds it itself. `init` rewrites both sides together, so they cannot drift apart.
 - The broker binds its own ssh-agent socket. Its mode is a constant next to the code that sets it, not a value anything could widen past the group `exec_group` names.
 - `allowed_group` exists on `[server]` alone. `[keeper]` and `[executor]` have one legitimate client each, the broker, named in `allowed_user`. The group form is not a key there, and setting it is a hard error; the unknown-key refusal lists the keys that do exist. The only group in play is the client group, which holds the agent's own uid.
 
@@ -379,18 +379,18 @@ sudo -u faramir-broker faramir broker --check
 
 The broker takes no config flag. It reads `$FARAMIR_CONFIG`, or discovers it from the installed unit and sorted drop-ins. It does not fall back to a default path. To select a file explicitly, put the variable after sudo: `sudo -u faramir-broker env FARAMIR_CONFIG=FILE faramir broker --check`. [Discovery rules](operating.md#finding-the-install). Run as root it reads what the broker cannot, and the `allowed_user` check is skipped, since every name compares unequal from root.
 
-Fails on | Because
---- | ---
-An unknown key or `[section]`, or a value out of range | A config that reads as though it took effect. Reported by the loader, which exits 2
-A managed file that was found and did not load | Its values are in no redactor, so a command that prints one prints it in the clear
-A ref two managed files define with different values | One value wins. The other is on disk and in no redactor
-A ref too short to redact | Refused at load, so nothing covers it. `init` warns and carries on, since an install cannot lengthen a secret. `doctor` fails on it
-A `[[secret.link]]` entry whose file is missing or cannot be read | See [when a link breaks](#when-a-link-breaks). The exit code says a credential is missing; it does not mean the broker stopped
-An `[ssh] key` the agent cannot load | `ssh-add` refuses it, leaving every managed host unreachable. Passphrase-protected, unreadable, or pointed at the `.pub`
-An `[sudo] helper` or PAM service file that is missing, or a `notify_command` that is not installed | Either every escalation fails with `sudo` reporting an authentication error, or nothing announces the questions waiting
-`[keeper]` or `[executor] allowed_user` naming an account that is not the broker | Each socket has one legitimate client. The keeper's alternative is the age key by another route; the executor's runs a command with no policy, no redaction and no audit record
-The bound broker socket having world bits | Every account on the host reaches the broker, whatever `allowed_group` says. Stat'ed rather than read from the config. An unbound socket is reported as unchecked
-An audit log that cannot be written | A command that cannot be recorded is not run
+| Fails on                                                                                            | Because                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An unknown key or `[section]`, or a value out of range                                              | A config that reads as though it took effect. Reported by the loader, which exits 2                                                                                             |
+| A managed file that was found and did not load                                                      | Its values are in no redactor, so a command that prints one prints it in the clear                                                                                              |
+| A ref two managed files define with different values                                                | One value wins. The other is on disk and in no redactor                                                                                                                         |
+| A ref too short to redact                                                                           | Refused at load, so nothing covers it. `init` warns and carries on, since an install cannot lengthen a secret. `doctor` fails on it                                             |
+| A `[[secret.link]]` entry whose file is missing or cannot be read                                   | See [when a link breaks](#when-a-link-breaks). The exit code says a credential is missing; it does not mean the broker stopped                                                  |
+| An `[ssh] key` the agent cannot load                                                                | `ssh-add` refuses it, leaving every managed host unreachable. Passphrase-protected, unreadable, or pointed at the `.pub`                                                        |
+| An `[sudo] helper` or PAM service file that is missing, or a `notify_command` that is not installed | Either every escalation fails with `sudo` reporting an authentication error, or nothing announces the questions waiting                                                         |
+| `[keeper]` or `[executor] allowed_user` naming an account that is not the broker                    | Each socket has one legitimate client. The keeper's alternative is the age key by another route; the executor's runs a command with no policy, no redaction and no audit record |
+| The bound broker socket having world bits                                                           | Every account on the host reaches the broker, whatever `allowed_group` says. Stat'ed rather than read from the config. An unbound socket is reported as unchecked               |
+| An audit log that cannot be written                                                                 | A command that cannot be recorded is not run                                                                                                                                    |
 
 **The serving gate below applies on every request.** `--check` provides broader install diagnostics and is run by `init` and `doctor`; it does not replace the request-time checks.
 

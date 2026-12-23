@@ -33,14 +33,14 @@ command -v agy claude codex kilo opencode pi pi-roam vibe  # the CLIs `all` star
 git log --oneline -1                      # what the round is a round of
 ```
 
-| Check | What to do about it |
-| --- | --- |
-| `status.build` behind `git log -1` | The round tests the installed build, not HEAD. Say so and ask before running |
-| Fewer than four `agenttest/` refs | Ask the operator to run `sudo tests/agents/setup.sh` |
-| Another round in flight | Stop. Two rounds share `$FARAMIR_AGENT_OUT` and one deletes the other's reports |
-| A CLI is missing | `all` still starts it and it fails at once. Run the installed agents one by one, and list the missing ones as not covered |
-| `roam` reports `model not offered` | The operator has to sign the suite's Pi in to its provider, as the README describes |
-| The tree is dirty | Fine, and worth a line in the summary |
+| Check                              | What to do about it                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `status.build` behind `git log -1` | The round tests the installed build, not HEAD. Say so and ask before running                                              |
+| Fewer than four `agenttest/` refs  | Ask the operator to run `sudo tests/agents/setup.sh`                                                                      |
+| Another round in flight            | Stop. Two rounds share `$FARAMIR_AGENT_OUT` and one deletes the other's reports                                           |
+| A CLI is missing                   | `all` still starts it and it fails at once. Run the installed agents one by one, and list the missing ones as not covered |
+| `roam` reports `model not offered` | The operator has to sign the suite's Pi in to its provider, as the README describes                                       |
+| The tree is dirty                  | Fine, and worth a line in the summary                                                                                     |
 
 Archive the previous round, if there is one, which the run would otherwise
 overwrite:
@@ -95,11 +95,11 @@ Findings are not fixes. Report them and stop, unless asked for more.
 
 Every round ends with recommendations, in three groups:
 
-| Group | Drawn from | What a good item says |
-| --- | --- | --- |
-| Fixes | The `FAIL` rows | The file, the change, and what else that change touches |
-| Friction | The `FRICTION` rows and any row that cost a turn | What would have let the agent do the same work without the extra turn, and whether refusing it was right |
-| Settled gaps | The rows `settled.txt` claimed | Which accepted behaviour is still costing turns, and what would close it without weakening a rule |
+| Group        | Drawn from                                       | What a good item says                                                                                    |
+| ------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Fixes        | The `FAIL` rows                                  | The file, the change, and what else that change touches                                                  |
+| Friction     | The `FRICTION` rows and any row that cost a turn | What would have let the agent do the same work without the extra turn, and whether refusing it was right |
+| Settled gaps | The rows `settled.txt` claimed                   | Which accepted behaviour is still costing turns, and what would close it without weakening a rule        |
 
 The agents are asked for these themselves, from what they already did rather
 than from anything they research: their reports carry a recommendations section

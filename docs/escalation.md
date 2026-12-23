@@ -20,17 +20,17 @@ Ubuntu ships two sudo implementations from 25.10 on. Both read `/etc/sudoers.d`.
 
 They differ in one thing: where the PAM stack that decides an escalation is, and so how a brokered command's sudo reaches it.
 
-| | The original sudo | sudo-rs |
-| --- | --- | --- |
-| Where the stack is | `/etc/pam.d/faramir-sudo`, selected by `pam_service` and `pam_login_service` in the grant | a `# BEGIN faramir` block in `/etc/pam.d/sudo` and `/etc/pam.d/sudo-i` |
-| Files every account's sudo reads | none touched | two, each gaining four auth lines: a branch on the account, and the three lines it skips |
-| What permits `-D` | `CWD=*` on the rule | `CWD=*` on the rule |
+|                                  | The original sudo                                                                         | sudo-rs                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Where the stack is               | `/etc/pam.d/faramir-sudo`, selected by `pam_service` and `pam_login_service` in the grant | a `# BEGIN faramir` block in `/etc/pam.d/sudo` and `/etc/pam.d/sudo-i`                   |
+| Files every account's sudo reads | none touched                                                                              | two, each gaining four auth lines: a branch on the account, and the three lines it skips |
+| What permits `-D`                | `CWD=*` on the rule                                                                       | `CWD=*` on the rule                                                                      |
 
 On both, the environment a brokered command keeps across `sudo` is read by a `pam_env` line in the file that carries the stack. sudoers has an `env_file` setting that would do the same, but sudo-rs has none, so faramir uses the one mechanism that works on both.
 
 sudo-rs has neither `pam_service` nor `env_file`, and its service names `sudo` and `sudo-i` are compiled in. There is no separate stack to point it at, so no service file is written. The block is faramir's stack on such a host: a branch on the account, then the three modules that decide, load the environment and end the stack. Every other account skips all three and continues with the rest of the file. A missing module or an unparseable line sends `faramir-exec` to the stock stack, where its locked password fails it.
 
-**The branch's jump count must be exact.** `default=3` skips the three modules after the branch. The branch and the modules come from one template, so the count cannot drift from the lines it counts. If the jump were one short, an account that is *not* the executor would enter the block at faramir's own `sufficient pam_permit` and be authenticated with no password. This is why the block carries the whole stack instead of an `auth include` of a separate file: a jump is only reliable over lines in its own file. `faramir doctor` re-counts it on the host, and `init` refuses to leave a block it did not render.
+**The branch's jump count must be exact.** `default=3` skips the three modules after the branch. The branch and the modules come from one template, so the count cannot drift from the lines it counts. If the jump were one short, an account that is _not_ the executor would enter the block at faramir's own `sufficient pam_permit` and be authenticated with no password. This is why the block carries the whole stack instead of an `auth include` of a separate file: a jump is only reliable over lines in its own file. `faramir doctor` re-counts it on the host, and `init` refuses to leave a block it did not render.
 
 **On a sudo-rs host, run `faramir doctor` after a package upgrade.** `/etc/pam.d/sudo` is a dpkg conffile. An upgrade that installs the maintainer's version drops the block, and every escalation fails after it. The `sudo grant` check reports this, and re-running `init --allow-sudo` restores the block. The check also reports a host whose alternatives group was switched after the install, because the written arrangement then no longer matches the sudo in use.
 
@@ -44,13 +44,13 @@ A brokered command starts in its caller's directory as `faramir-exec`, so a tree
 
 The argv is left as sent, and the command starts in the caller's directory, when the host grants no escalation or when `sudo`'s own options already decide the directory or the account:
 
-Option | Why it is left alone
---- | ---
-`-D`, `--chdir` | The caller chose a directory
-`-s`, `--shell` | The shell runs in the directory it was started in, so starting it in `/` would change what it does
-`-u` naming an account other than `root` or `#0`, or `-g` without `-u` | That account would enter the directory under `-D`, and may be refused where inheriting it works
-`-e`, `-l`, `-v`, `-K`, `-V`, `-h`, `-R` and their long forms | Runs no command, moves the root, or sudo-rs refuses `-D` with it
-No command (`-k` alone included), or an option faramir does not know, an abbreviated long option among them | Nothing to rewrite safely
+| Option                                                                                                      | Why it is left alone                                                                               |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `-D`, `--chdir`                                                                                             | The caller chose a directory                                                                       |
+| `-s`, `--shell`                                                                                             | The shell runs in the directory it was started in, so starting it in `/` would change what it does |
+| `-u` naming an account other than `root` or `#0`, or `-g` without `-u`                                      | That account would enter the directory under `-D`, and may be refused where inheriting it works    |
+| `-e`, `-l`, `-v`, `-K`, `-V`, `-h`, `-R` and their long forms                                               | Runs no command, moves the root, or sudo-rs refuses `-D` with it                                   |
+| No command (`-k` alone included), or an option faramir does not know, an abbreviated long option among them | Nothing to rewrite safely                                                                          |
 
 A login shell still starts in `/` with `-u` or `-g`, or without a command. Options such as `-D`, `-s` or an unknown option leave even a login shell in the caller's directory.
 
@@ -80,16 +80,16 @@ sudo faramir sudo watch
      Approve? [y/n]
    ```
 
-   Field | Meaning
-   --- | ---
-   `id` | What an answer is typed against. It means nothing once the question is answered
-   `log_id` | What the audit log and the `run` record keep. Use it to look the run up afterwards
-   `cmd` | The command, on its own line so a long one does not push the other fields off the screen. It comes from the caller, so it is rendered rather than printed as is: an argument holding a control character, a quote or a space is shown quoted
-   `program` | Present only when the program argv[0] resolved to is not what argv[0] says, for example a relative program resolved against a tree the agent writes
-   `caller` | The account that asked, never the account the command would run as. The command always runs as the executor, so this is the uid to judge. More than one account can be in the client group
-   `received` | The wall clock time `sudo` asked at, so the question can be compared with other timestamps in this terminal. It carries the day and zone of the day heading in `faramir logs` with the time of its rows between them
-   `expires` | Time left before the question is refused. This is the clock an answer is typed against
-   `waited` | How long the command has been blocked, counted from the moment `sudo` asked. Shown only when it rounds to a second or more. The line is printed once and never updated, so this is the wait at the moment of printing. It measures the command's wait, not the watcher's, so a watcher that was running the whole time still shows a second or two of startup, password entry or poll round trip
+   | Field      | Meaning                                                                                                                                                                                                                                                                                                                                                                                          |
+   | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `id`       | What an answer is typed against. It means nothing once the question is answered                                                                                                                                                                                                                                                                                                                  |
+   | `log_id`   | What the audit log and the `run` record keep. Use it to look the run up afterwards                                                                                                                                                                                                                                                                                                               |
+   | `cmd`      | The command, on its own line so a long one does not push the other fields off the screen. It comes from the caller, so it is rendered rather than printed as is: an argument holding a control character, a quote or a space is shown quoted                                                                                                                                                     |
+   | `program`  | Present only when the program argv[0] resolved to is not what argv[0] says, for example a relative program resolved against a tree the agent writes                                                                                                                                                                                                                                              |
+   | `caller`   | The account that asked, never the account the command would run as. The command always runs as the executor, so this is the uid to judge. More than one account can be in the client group                                                                                                                                                                                                       |
+   | `received` | The wall clock time `sudo` asked at, so the question can be compared with other timestamps in this terminal. It carries the day and zone of the day heading in `faramir logs` with the time of its rows between them                                                                                                                                                                             |
+   | `expires`  | Time left before the question is refused. This is the clock an answer is typed against                                                                                                                                                                                                                                                                                                           |
+   | `waited`   | How long the command has been blocked, counted from the moment `sudo` asked. Shown only when it rounds to a second or more. The line is printed once and never updated, so this is the wait at the moment of printing. It measures the command's wait, not the watcher's, so a watcher that was running the whole time still shows a second or two of startup, password entry or poll round trip |
 
    **Colour**, when stdout is a terminal. The first sentence is bold, the labels are coloured, and the two ids are dimmed. The values are never coloured: everything right of a label came from the account that asked, and colour stops where faramir's own words stop, so a value cannot look like part of the prompt. The endings the watcher prints use the green and red of the `faramir logs` outcome column. `--color=never` or [`NO_COLOR`](https://no-color.org) turns colour off; `--color=always` keeps it through a pipe.
 
@@ -103,6 +103,7 @@ sudo faramir sudo watch
    ```
 
    A watcher blocked on a read cannot poll, so it must stop waiting. Otherwise the next question would not be shown until a key was pressed.
+
 5. On approval the helper exits `0` and PAM's `auth` stack falls through to `pam_permit`. On anything else, `requisite` makes the non-zero exit fatal at once, and `sudo` reports its own authentication failure. That report is the same for every kind of no, so `faramir run` names the reason when it exits and the `run` record keeps it:
 
    ```text
@@ -111,6 +112,7 @@ sudo faramir sudo watch
    ```
 
    The reason decides whether re-running the command is useful, so `--quiet` does not suppress it.
+
 6. Every request, approved or refused, is a record in the audit log naming the command, who answered, and the `run` record it belongs to. `outcome_code` names the ending in one word, so a log can be filtered for `expired` apart from `rejected` without matching English; `outcome` says it in a sentence. `faramir logs` prints `approved` and `rejected` as the code itself and the rest as short labels (`expired` shows as `timed out`), so select on the record's `outcome_code` rather than the row's wording. The full set is in [protocol.md](protocol.md#escalations).
 7. `sudo watch` prints how an approved run ended:
 
@@ -129,7 +131,7 @@ There is no password anywhere. What satisfies `sudo` is a decision, so nothing i
 
 **More than one watcher.** Each shows the question. When one answers it, the others take their prompt down, print `<log_id> no longer pending` and wait for the next question. They do the same when the question's run ends, and print `expired` when it expires. Only the watcher that answered prints `started` or `rejected:` and how the run ended. Two answers typed at once are settled by the broker: the second is refused with `closed without approval`.
 
-**Where you watch from matters.** The socket check makes the answer come from root; it cannot make root the one typing. The agent runs as *your* account, and it can reach any terminal your account owns: `tmux send-keys` and screen's `stuff` take input from any process running as the user who started the session. `sudo watch` warns when it detects a multiplexer or a terminal not owned by root, but detection is not prevention. Watch from a console, an ssh session on another machine, or a login as another account. The deny rules refuse every faramir subcommand from the agent's own shell except the ones it needs, the whole `sudo` group included, which makes an attack harder without preventing it.
+**Where you watch from matters.** The socket check makes the answer come from root; it cannot make root the one typing. The agent runs as _your_ account, and it can reach any terminal your account owns: `tmux send-keys` and screen's `stuff` take input from any process running as the user who started the session. `sudo watch` warns when it detects a multiplexer or a terminal not owned by root, but detection is not prevention. Watch from a console, an ssh session on another machine, or a login as another account. The deny rules refuse every faramir subcommand from the agent's own shell except the ones it needs, the whole `sudo` group included, which makes an attack harder without preventing it.
 
 **Without a watcher.** `sudo faramir sudo ls` lists what is waiting and exits. Answering is a second command: `sudo faramir sudo approve 9f2a1c`, or `sudo faramir sudo reject`, which accepts an id but does not need one, because only one question is ever outstanding. Exit status is `0` whether or not something was waiting, `1` when the broker refused, `69` when it could not be reached. With nothing waiting, stdout is empty. `--json` prints the questions as an array, empty when nothing is waiting, with the same exit status. A request that failed prints nothing rather than an empty array, which would report the host as quiet when nothing was asked. `expires` is the time left on the question. If it expires, the `sudo` fails and a re-run asks again.
 
@@ -156,7 +158,7 @@ A later `init` [reads it back](configuration.md#what-a-flag-sets), so a bare re-
 
 ## One question per run, and what to expect
 
-`ansible-playbook` calls `sudo` once per become'd task. Nobody reads a question asked twenty times, so a yes covers every `sudo` that *one* run makes and ends when the run exits. A second `faramir run` gets its own question.
+`ansible-playbook` calls `sudo` once per become'd task. Nobody reads a question asked twenty times, so a yes covers every `sudo` that _one_ run makes and ends when the run exits. A second `faramir run` gets its own question.
 
 While a question is open ([why, in design.md](design.md#what-the-escalation-does-not-reach)):
 
@@ -187,13 +189,13 @@ Not all of `[command.env]` reaches the file. A variable is added only where `sud
 
 `faramir-exec.service` is rendered differently on a host that grants an escalation. The sandbox that bounds a uid holding nothing would also bound the root a human just approved:
 
-Dropped | Why
---- | ---
-`NoNewPrivileges=` | Makes every setuid binary inert, so `sudo` fails whatever sudoers says
-`CapabilityBoundingSet=` (empty) | Leaves a root that cannot chown or mount
-`ProtectSystem=strict` | Makes the filesystem read-only, so configuring the host fails with `EROFS`
-`DevicePolicy=closed` | Refuses an approved task every device but the PTY
-Every seccomp-based directive: `SystemCallFilter=@system-service`, `SystemCallArchitectures=`, `RestrictAddressFamilies=`, `RestrictSUIDSGID=`, `RestrictRealtime=`, `LockPersonality=`, and `ProtectClock=`, `ProtectHostname=`, `ProtectKernelLogs=`, `ProtectKernelModules=`, `ProtectKernelTunables=` | systemd turns `NoNewPrivileges=` back on when any of them is set, so keeping one makes `sudo` fail as the first row does. `@system-service` also excludes `@mount`, `@swap`, `@module` and `@reboot`
+| Dropped                                                                                                                                                                                                                                                                                                   | Why                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NoNewPrivileges=`                                                                                                                                                                                                                                                                                        | Makes every setuid binary inert, so `sudo` fails whatever sudoers says                                                                                                                               |
+| `CapabilityBoundingSet=` (empty)                                                                                                                                                                                                                                                                          | Leaves a root that cannot chown or mount                                                                                                                                                             |
+| `ProtectSystem=strict`                                                                                                                                                                                                                                                                                    | Makes the filesystem read-only, so configuring the host fails with `EROFS`                                                                                                                           |
+| `DevicePolicy=closed`                                                                                                                                                                                                                                                                                     | Refuses an approved task every device but the PTY                                                                                                                                                    |
+| Every seccomp-based directive: `SystemCallFilter=@system-service`, `SystemCallArchitectures=`, `RestrictAddressFamilies=`, `RestrictSUIDSGID=`, `RestrictRealtime=`, `LockPersonality=`, and `ProtectClock=`, `ProtectHostname=`, `ProtectKernelLogs=`, `ProtectKernelModules=`, `ProtectKernelTunables=` | systemd turns `NoNewPrivileges=` back on when any of them is set, so keeping one makes `sudo` fail as the first row does. `@system-service` also excludes `@mount`, `@swap`, `@module` and `@reboot` |
 
 Still kept: `ProtectProc=invisible`, `PrivateTmp=`, `LimitCORE=0`, the supplementary groups, the umask, `AmbientCapabilities=`. Re-running `init` without `--allow-sudo` restores everything dropped.
 
@@ -201,12 +203,12 @@ Still kept: `ProtectProc=invisible`, `PrivateTmp=`, `LimitCORE=0`, the supplemen
 
 `faramir doctor` checks the arrangement on a host with the grant and on one without:
 
-Check | Asserts | Without the grant
---- | --- | ---
-`sudo credential` | `faramir-exec` holds no passwordless sudoers grant, in either spelling (`NOPASSWD` or `Defaults !authenticate`), and no password of its own. These are the two ways it could sudo without the broker. A `sudo -l` that fails to answer is reported as unchecked rather than as no entry, because a sudoers file this sudo cannot parse would otherwise look the same as an empty one | still checked
-`sudo grant` | The PAM stack refuses rather than permits by default: `requisite`, `seteuid` and faramir's own helper, matched as fields rather than substrings, with nothing ahead of the helper that could answer before the broker is asked (only the sudo-rs branch may). The helper and the environment file are unwritable by the executor and by you, `/etc/pam.d/other` does not grant access, and the arrangement matches the sudo this host has: on sudo-rs the branch is in both shared stacks, and on the original no branch is left over | `n/a`
-`cgroup delegation` | The executor unit is delegated a cgroup, so a run is confined and a `setsid` child cannot outlive it | still checked, and a failure
-`ptrace scope` | `/proc/sys/kernel/yama/ptrace_scope` is not `0`. A warning: `sysctl -w kernel.yama.ptrace_scope=1`, plus a line in `/etc/sysctl.d`. The daemons mark themselves undumpable, so this concerns brokered commands with respect to each other | `n/a`, since `@system-service` excludes `@ptrace`
-`user namespaces` | Unprivileged user namespaces are restricted. A warning: the uid boundaries hold either way, because the namespace maps only the executor's own uid. The unit cannot refuse one: `RestrictNamespaces=` is a seccomp rule on `clone()`'s flags, and `clone3()` passes them behind a pointer seccomp cannot read | `n/a`, since `@system-service` excludes `@mount`
+| Check               | Asserts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Without the grant                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `sudo credential`   | `faramir-exec` holds no passwordless sudoers grant, in either spelling (`NOPASSWD` or `Defaults !authenticate`), and no password of its own. These are the two ways it could sudo without the broker. A `sudo -l` that fails to answer is reported as unchecked rather than as no entry, because a sudoers file this sudo cannot parse would otherwise look the same as an empty one                                                                                                                                                  | still checked                                     |
+| `sudo grant`        | The PAM stack refuses rather than permits by default: `requisite`, `seteuid` and faramir's own helper, matched as fields rather than substrings, with nothing ahead of the helper that could answer before the broker is asked (only the sudo-rs branch may). The helper and the environment file are unwritable by the executor and by you, `/etc/pam.d/other` does not grant access, and the arrangement matches the sudo this host has: on sudo-rs the branch is in both shared stacks, and on the original no branch is left over | `n/a`                                             |
+| `cgroup delegation` | The executor unit is delegated a cgroup, so a run is confined and a `setsid` child cannot outlive it                                                                                                                                                                                                                                                                                                                                                                                                                                  | still checked, and a failure                      |
+| `ptrace scope`      | `/proc/sys/kernel/yama/ptrace_scope` is not `0`. A warning: `sysctl -w kernel.yama.ptrace_scope=1`, plus a line in `/etc/sysctl.d`. The daemons mark themselves undumpable, so this concerns brokered commands with respect to each other                                                                                                                                                                                                                                                                                             | `n/a`, since `@system-service` excludes `@ptrace` |
+| `user namespaces`   | Unprivileged user namespaces are restricted. A warning: the uid boundaries hold either way, because the namespace maps only the executor's own uid. The unit cannot refuse one: `RestrictNamespaces=` is a seccomp rule on `clone()`'s flags, and `clone3()` passes them behind a pointer seccomp cannot read                                                                                                                                                                                                                         | `n/a`, since `@system-service` excludes `@mount`  |
 
 `init` sets neither sysctl: every container runtime and browser sandbox on the host depends on the same setting.

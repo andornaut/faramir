@@ -18,7 +18,10 @@ builds:
     # source declares. The dev archive is built by tests/artifacts.sh, which
     # stamps dev and the revision.
     flags: [-trimpath]
-    ldflags: ['-s -w -X github.com/andornaut/faramir/internal/version.Version={{.Version}}']
+    ldflags:
+      [
+        "-s -w -X github.com/andornaut/faramir/internal/version.Version={{.Version}}",
+      ]
 
 # One archive, holding the one binary plus the README and the licence for
 # whoever unpacks it. `faramir init` needs only the binary: everything it
@@ -37,7 +40,7 @@ archives:
       - README.md
 
 checksum:
-  name_template: 'checksums.txt'
+  name_template: "checksums.txt"
 
 snapshot:
   version_template: "{{ incpatch .Version }}-next"

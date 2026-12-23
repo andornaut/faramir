@@ -23,11 +23,11 @@ func TestTheReadmeGroupsEveryOperatorCommand(t *testing.T) {
 		t.Fatalf("the README is not embedded: %v", err)
 	}
 	text := string(body)
-	start := strings.Index(text, "Group | Commands")
-	if start < 0 {
+	start := regexp.MustCompile(`(?m)^\| Group +\| Commands +\|$`).FindStringIndex(text)
+	if start == nil {
 		t.Fatal("the README carries no group table, so this asserts nothing")
 	}
-	table := text[start:]
+	table := text[start[0]:]
 	if end := strings.Index(table, "\n\n"); end > 0 {
 		table = table[:end]
 	}

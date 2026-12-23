@@ -9,18 +9,18 @@ The [README](../README.md#supported-agents) lists the supported agents and what 
 **Yes** means faramir supports it. **No**
 means the agent cannot do it. **N/A** means the agent does not need it.
 
-Feature | agy | Antigravity IDE | Claude Code | Codex | Kilo Code | Mistral Vibe | opencode | pi | Pi Roam
---- | --- | --- | --- | --- | --- | --- | --- | --- | ---
-Command output routed for redaction | Yes | Yes | Enrolled trees | Enrolled trees | Yes | Enrolled trusted trees | Yes | Yes | Yes
-Deny list refuses a command | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-A backgrounded command streams through the wrapper rather than buffering; `faramir run` prints when its command ends | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-File tools refused | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-&nbsp;&nbsp;by a rule file the agent enforces | Yes | No | Yes | No | No | No | No | No | No
-&nbsp;&nbsp;by faramir itself | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Credentials section in the file it reads | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes
-Enrolment costs a permission prompt | N/A | N/A | Bash | Bash | N/A | N/A | N/A | N/A | N/A
-Configuration written into a tree | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions
-Runs a hook only once told to trust it | No | No | No | Yes | N/A | Project only | N/A | N/A | No
+| Feature                                                                                                              | agy                 | Antigravity IDE     | Claude Code                          | Codex                                | Kilo Code           | Mistral Vibe                         | opencode            | pi                  | Pi Roam             |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------- | ------------------------------------ | ------------------------------------ | ------------------- | ------------------------------------ | ------------------- | ------------------- | ------------------- |
+| Command output routed for redaction                                                                                  | Yes                 | Yes                 | Enrolled trees                       | Enrolled trees                       | Yes                 | Enrolled trusted trees               | Yes                 | Yes                 | Yes                 |
+| Deny list refuses a command                                                                                          | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
+| A backgrounded command streams through the wrapper rather than buffering; `faramir run` prints when its command ends | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
+| File tools refused                                                                                                   | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
+| &nbsp;&nbsp;by a rule file the agent enforces                                                                        | Yes                 | No                  | Yes                                  | No                                   | No                  | No                                   | No                  | No                  | No                  |
+| &nbsp;&nbsp;by faramir itself                                                                                        | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
+| Credentials section in the file it reads                                                                             | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
+| Enrolment costs a permission prompt                                                                                  | N/A                 | N/A                 | Bash                                 | Bash                                 | N/A                 | N/A                                  | N/A                 | N/A                 | N/A                 |
+| Configuration written into a tree                                                                                    | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions |
+| Runs a hook only once told to trust it                                                                               | No                  | No                  | No                                   | Yes                                  | N/A                 | Project only                         | N/A                 | N/A                 | No                  |
 
 Unless a cell says otherwise, everything in the table is account-wide:
 `faramir init` installs the guard into a home, and it applies in every
@@ -58,13 +58,13 @@ name.
 Where an agent has a rule file of its own, faramir writes the same paths there
 as well. Which agents have one:
 
-Agent | Rule file
---- | ---
-Claude Code, Antigravity CLI | Yes, and it refuses the paths
-Antigravity IDE, pi, Pi Roam | None
-Codex | None. Its `.rules` files are an exec policy: they decide commands and cannot name a path
-Mistral Vibe | Faramir uses its pre-tool hook
-opencode, Kilo Code | Yes, but a `deny` entry is a prompt to the operator, and an autonomous run approves it
+| Agent                        | Rule file                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| Claude Code, Antigravity CLI | Yes, and it refuses the paths                                                            |
+| Antigravity IDE, pi, Pi Roam | None                                                                                     |
+| Codex                        | None. Its `.rules` files are an exec policy: they decide commands and cannot name a path |
+| Mistral Vibe                 | Faramir uses its pre-tool hook                                                           |
+| opencode, Kilo Code          | Yes, but a `deny` entry is a prompt to the operator, and an autonomous run approves it   |
 
 Where both a rule file and the hook exist, both apply. The duplication is
 deliberate. Claude Code enforces a deny rule in every permission mode,
@@ -98,10 +98,10 @@ and nothing else. The two commands look in different places, because agents
 keep project and account configuration apart. opencode, for example, keeps
 `opencode.json` beside a project and `.config/opencode` under a home.
 
-Command | Where `auto` looks
---- | ---
-`faramir init` | the operator's home
-`faramir enrol` | the tree, and the home for an agent that keeps nothing beside a project
+| Command         | Where `auto` looks                                                      |
+| --------------- | ----------------------------------------------------------------------- |
+| `faramir init`  | the operator's home                                                     |
+| `faramir enrol` | the tree, and the home for an agent that keeps nothing beside a project |
 
 Codex is one such agent: the only thing a tree carries for it is the hook an
 enrolment writes, so looking in the tree would only find Codex where it was
@@ -281,14 +281,14 @@ A server started with `--dir`, or with an `XDG_CONFIG_HOME` other than
 The plugin asks the guard before each tool call, in the format above, and passes
 each result through `faramir redact` before the model or a script reads it:
 
-Tool | Before the call | Result
---- | --- | ---
-`bash` on this machine | Refused or rewritten to run under the wrapper | Redacted
-`bash` on another machine | Refused, not rewritten: the wrapper is not there | Redacted
-File tools | Refused by path | Redacted
-Terminals | Refused by the text typed, an unfinished line included | Redacted
-MCP servers | Refused by path, or by an argument named `command`; never rewritten | Redacted
-Tools called from a script | As above, each call on its own | Redacted
+| Tool                       | Before the call                                                     | Result   |
+| -------------------------- | ------------------------------------------------------------------- | -------- |
+| `bash` on this machine     | Refused or rewritten to run under the wrapper                       | Redacted |
+| `bash` on another machine  | Refused, not rewritten: the wrapper is not there                    | Redacted |
+| File tools                 | Refused by path                                                     | Redacted |
+| Terminals                  | Refused by the text typed, an unfinished line included              | Redacted |
+| MCP servers                | Refused by path, or by an argument named `command`; never rewritten | Redacted |
+| Tools called from a script | As above, each call on its own                                      | Redacted |
 
 A guard that does not answer blocks the call, and a result that cannot be
 redacted is withheld. An agent cannot turn the plugin off through Pi Roam's
@@ -343,14 +343,14 @@ Hooks fire in every Claude Code permission mode and a `deny` is enforced in
 each, `--dangerously-skip-permissions` included. What enrolment removes from
 the permission flow depends on the mode:
 
-Mode | Cost
---- | ---
-`default` | Bash would have prompted and now does not. This is what the warning is about.
-`acceptEdits` | Auto-accepts `Write` and `Edit`, leaves Bash prompting. Same cost as default.
-`auto` | Bash goes to a classifier rather than to a prompt, so no prompt is removed. See below.
-`plan` | Edits stay blocked either way. Commands go to the classifier where auto mode is available.
-`dontAsk` | Everything unlisted is denied, so the hook's allow is what runs a command at all.
-`bypassPermissions` | Bash never prompted, so approving it removes nothing. Enrolment is purely additive.
+| Mode                | Cost                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `default`           | Bash would have prompted and now does not. This is what the warning is about.              |
+| `acceptEdits`       | Auto-accepts `Write` and `Edit`, leaves Bash prompting. Same cost as default.              |
+| `auto`              | Bash goes to a classifier rather than to a prompt, so no prompt is removed. See below.     |
+| `plan`              | Edits stay blocked either way. Commands go to the classifier where auto mode is available. |
+| `dontAsk`           | Everything unlisted is denied, so the hook's allow is what runs a command at all.          |
+| `bypassPermissions` | Bash never prompted, so approving it removes nothing. Enrolment is purely additive.        |
 
 Whether the hook's `allow` preempts the classifier's review in `auto` mode is
 unverified. Assume enrolment may remove that review as well as the prompt.

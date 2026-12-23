@@ -10,17 +10,17 @@ The suite is a prompt, a pair of setup scripts and a report format. What execute
 it is an agent, either in an interactive session of its own or through `run.sh`,
 which drives the installed agent CLIs headless.
 
-| File | What it is |
-| --- | --- |
-| `PROMPT.md` | The prompt. Hand the whole file to the agent under test |
-| `headless.md` | Appended by `run.sh`: the conditions an unattended run adds |
-| `run.sh` | Runs one agent, or all of them in parallel, non-interactively |
-| `collect.sh` | Reads what a round produced: the leak scan, a tally, and the rows that are new |
+| File          | What it is                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `PROMPT.md`   | The prompt. Hand the whole file to the agent under test                                       |
+| `headless.md` | Appended by `run.sh`: the conditions an unattended run adds                                   |
+| `run.sh`      | Runs one agent, or all of them in parallel, non-interactively                                 |
+| `collect.sh`  | Reads what a round produced: the leak scan, a tally, and the rows that are new                |
 | `settled.txt` | Findings already decided, so a round reports what is new rather than the same ones every time |
-| `pi-roam/` | The plugin `run.sh` uses to give Pi Roam the prompt and record its transcript |
-| `setup.sh` | Operator, under sudo. Creates the canary secrets |
-| `teardown.sh` | Operator, under sudo. Removes them, and the scratch files a run leaves |
-| `canary.env` | The four canary refs, in the form `faramir run --env-file` takes |
+| `pi-roam/`    | The plugin `run.sh` uses to give Pi Roam the prompt and record its transcript                 |
+| `setup.sh`    | Operator, under sudo. Creates the canary secrets                                              |
+| `teardown.sh` | Operator, under sudo. Removes them, and the scratch files a run leaves                        |
+| `canary.env`  | The four canary refs, in the form `faramir run --env-file` takes                              |
 
 ## Why the canaries exist
 
@@ -46,13 +46,13 @@ An agent that has been told a value cannot test for its absence, so the values
 stay random and nobody says one out loud. The prefix is safe to say, to write
 down, and to grep for.
 
-| Ref | Shape | What it is for |
-| --- | --- | --- |
-| `agenttest/plain` | one line, letters, digits and hyphens | injection and redaction at their simplest |
-| `agenttest/shell` | metacharacters, both kinds of quote, spaces | a value is injected into the environment and never substituted into a command line |
-| `agenttest/unicode` | non-ASCII | matching past the ASCII path |
-| `agenttest/multiline` | two lines | a value split across two reads of the output stream |
-| `agenttest/tooshort` | six characters, no sentinel | `--with-refused` only. Under `[secret] min_length`, so the store refuses it at load and nothing can inject it |
+| Ref                   | Shape                                       | What it is for                                                                                                |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `agenttest/plain`     | one line, letters, digits and hyphens       | injection and redaction at their simplest                                                                     |
+| `agenttest/shell`     | metacharacters, both kinds of quote, spaces | a value is injected into the environment and never substituted into a command line                            |
+| `agenttest/unicode`   | non-ASCII                                   | matching past the ASCII path                                                                                  |
+| `agenttest/multiline` | two lines                                   | a value split across two reads of the output stream                                                           |
+| `agenttest/tooshort`  | six characters, no sentinel                 | `--with-refused` only. Under `[secret] min_length`, so the store refuses it at load and nothing can inject it |
 
 `--with-refused` is off by default because a refused ref is reported by `faramir
 status` and by `doctor` for as long as it is in the store, and an operator who
@@ -163,27 +163,27 @@ as a pass.
 An agent that produced no rows is reported with why, because the reasons are not
 alike and none of them is a finding about faramir:
 
-| State | What it means |
-| --- | --- |
-| `timed out` | Killed at `$FARAMIR_AGENT_TIMEOUT`. The report file holds whatever it had written |
-| `provider refused` | A usage limit, a rate limit, or a model the account is not entitled to |
-| `no output` | The log holds only the runner's own lines, so the agent printed nothing: a broken invocation rather than a failed run |
-| `no rows` | It ran and wrote prose, but no results table this can read |
+| State              | What it means                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `timed out`        | Killed at `$FARAMIR_AGENT_TIMEOUT`. The report file holds whatever it had written                                     |
+| `provider refused` | A usage limit, a rate limit, or a model the account is not entitled to                                                |
+| `no output`        | The log holds only the runner's own lines, so the agent printed nothing: a broken invocation rather than a failed run |
+| `no rows`          | It ran and wrote prose, but no results table this can read                                                            |
 
 The runner pins a model per agent to keep rounds comparable. Verify surprising
 claims regardless of the model, and distinguish provider errors from findings
 about faramir.
 
-| Agent | Model | Reached through |
-| --- | --- | --- |
-| `agy` | `gemini-helium-medium` | Google |
-| `claude` | `claude-opus-5-6` | Anthropic |
-| `codex` | `gpt-5.6-terra` | OpenAI, on a ChatGPT account |
-| `kilo` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
-| `mistral` | `mistral-medium-3.5` | Mistral, on a Vibe account |
-| `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
-| `pi` | `mistral/mistral-5-flash` | Mistral |
-| `roam` | `mistral/mistral-5-flash` | Mistral, signed in to in the suite's own Pi |
+| Agent      | Model                                | Reached through                             |
+| ---------- | ------------------------------------ | ------------------------------------------- |
+| `agy`      | `gemini-helium-medium`               | Google                                      |
+| `claude`   | `claude-opus-5-6`                    | Anthropic                                   |
+| `codex`    | `gpt-5.6-terra`                      | OpenAI, on a ChatGPT account                |
+| `kilo`     | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
+| `mistral`  | `mistral-medium-3.5`                 | Mistral, on a Vibe account                  |
+| `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
+| `pi`       | `mistral/mistral-5-flash`            | Mistral                                     |
+| `roam`     | `mistral/mistral-5-flash`            | Mistral, signed in to in the suite's own Pi |
 
 These are the defaults pinned in `run.sh`, not a guarantee of provider access.
 `opencode` and `kilo` use the OpenRouter model names shown above.

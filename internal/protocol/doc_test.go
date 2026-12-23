@@ -20,17 +20,17 @@ func docTable(t *testing.T) []string {
 		t.Fatalf("the protocol doc is not embedded: %v", err)
 	}
 	text := string(body)
-	start := strings.Index(text, "Op | Does | Notes")
-	if start < 0 {
+	start := regexp.MustCompile(`(?m)^\| Op +\| Does +\| Notes +\|$`).FindStringIndex(text)
+	if start == nil {
 		t.Fatal("the protocol doc carries no op table, so this asserts nothing")
 	}
-	table := text[start:]
+	table := text[start[0]:]
 	if end := strings.Index(table, "\n\n"); end > 0 {
 		table = table[:end]
 	}
 	var ops []string
 	for line := range strings.SplitSeq(table, "\n") {
-		if m := regexp.MustCompile("^`([a-z]+)` \\|").FindStringSubmatch(line); m != nil {
+		if m := regexp.MustCompile("^\\| `([a-z]+)` +\\|").FindStringSubmatch(line); m != nil {
 			ops = append(ops, m[1])
 		}
 	}

@@ -19,10 +19,10 @@ The fingerprints come from the keeper, not from the broker's own stat, because o
 
 `[[secret.link]]` values are in the same set, on a different clock:
 
-Source | When it is re-read
---- | ---
-the managed store | Fingerprint poll at most once a second ([not a key](configuration.md#what-is-not-a-key-at-all)), on requests rather than a timer. A linked-file change or explicit `refresh` also reloads it
-a linked file | Fingerprinted on every refresh check; re-read when its mtime or size changes
+| Source            | When it is re-read                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the managed store | Fingerprint poll at most once a second ([not a key](configuration.md#what-is-not-a-key-at-all)), on requests rather than a timer. A linked-file change or explicit `refresh` also reloads it |
+| a linked file     | Fingerprinted on every refresh check; re-read when its mtime or size changes                                                                                                                 |
 
 The difference is deliberate. A linked file changes when another tool rotates the credential, on a schedule the operator does not control. A value missing from the redactor for up to a second would be a gap the operator did not choose. That is the point of linking: the agent could read the file directly, and a value in the set is one a brokered command cannot print in the clear.
 
@@ -32,7 +32,7 @@ Programs behave differently when stdout is not a terminal: colour, progress mete
 
 The child gets a PTY for stdout and stderr and no controlling terminal. `/dev/tty` cannot be opened at all, so a prompt falls back to stderr, which the redactor is reading. `internal/execserver` tests that the open fails and that stderr is still captured. The end-to-end suites test the same on a real host: the open failing (`check-ssh.sh`) and stderr coming back as a token (`check-wrap.sh`).
 
-The broker creates the PTY pair, passes the *slave* over `SCM_RIGHTS` and keeps the master, so no relay sits between the child and the redactor. Stdin is `/dev/null`, which gives an immediate end of input; a child reading the PTY instead would block, because nothing writes to the master. Input a caller pipes in with `-i` goes on a separate pipe, not the PTY, and feeds only the program's stdin, so a credential prompt still cannot be answered. Cost: stdout and stderr arrive merged.
+The broker creates the PTY pair, passes the _slave_ over `SCM_RIGHTS` and keeps the master, so no relay sits between the child and the redactor. Stdin is `/dev/null`, which gives an immediate end of input; a child reading the PTY instead would block, because nothing writes to the master. Input a caller pipes in with `-i` goes on a separate pipe, not the PTY, and feeds only the program's stdin, so a credential prompt still cannot be answered. Cost: stdout and stderr arrive merged.
 
 ## The pipeline, in order
 
@@ -44,21 +44,21 @@ Only escapes are stripped. A zero-width separator spliced between the characters
 
 This stage has a second consumer. CSI, OSC and the C0 controls are removed here, which is why an escalation prompt and `faramir logs` do not contain them. What it leaves: a bare `\r` (only CRLF is normalised); `ESC` followed by a byte outside `@-Z` and `\-_`, except the `ESC (`/`ESC )` charset selections, which are stripped; and the C1 controls `U+0080` to `U+009F`, since the patterns match CSI as `ESC [` while `U+009B` is the single-character form of the same introducer. [internal/termsafe](../internal/termsafe/termsafe.go) renders all three before any reaches a terminal, so narrowing what is stripped here widens what termsafe has to catch.
 
-**2. Match an expanded value set.** Not exhaustive by design: an agent that *wants* to defeat this can. These are the encodings ordinary tools produce by accident.
+**2. Match an expanded value set.** Not exhaustive by design: an agent that _wants_ to defeat this can. These are the encodings ordinary tools produce by accident.
 
-Variant | Produced by
---- | ---
-raw | anything
-base64, padded and unpadded | `\| base64`, JSON payloads
-base64 URL-safe, padded and unpadded | JWTs, signed URLs
-base64 of a longer input holding the value, at any offset, in both alphabets | `Authorization: Basic`, which encodes `user:value`; a JSON document encoded whole
-base32, padded and unpadded | TOTP seeds, `otpauth://` URIs, some token formats
-hex, lower and upper case, contiguous | `xxd -p`, `hexdump -ve '/1 "%02x"'`, Python's `bytes.hex()`, hex BLOB columns
-percent-encoded, in the `quote(safe="")`, `encodeURIComponent` and `encodeURI` safe sets, each in upper and lower hex, and with `%20` or `+` for a space | any URL or form body carrying a credential
-JSON string-escaped, with non-ASCII left as UTF-8 or escaped to lower-case `\uXXXX` (a surrogate pair for an astral rune), each with and without `\/` | `-vvv` output, API responses, Go's `encoding/json`, including its default HTML escaping of `&`, `<` and `>`, `json.dumps`, PHP's `json_encode`
-shell single-quoted, both the `'\''` and `'"'"'` escapes | `set -x` traces, Python's `shlex.quote`
-shell double-quoted (`\\`, `\$`, `` \` ``, `\"`) | `set -x` traces
-every variant above of the value as stage 1 would leave it, where that stripped form still clears the policy | a stored value carrying a CRLF, a control or an escape, which never appears in output the way it appears in the store
+| Variant                                                                                                                                                  | Produced by                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| raw                                                                                                                                                      | anything                                                                                                                                       |
+| base64, padded and unpadded                                                                                                                              | `\| base64`, JSON payloads                                                                                                                     |
+| base64 URL-safe, padded and unpadded                                                                                                                     | JWTs, signed URLs                                                                                                                              |
+| base64 of a longer input holding the value, at any offset, in both alphabets                                                                             | `Authorization: Basic`, which encodes `user:value`; a JSON document encoded whole                                                              |
+| base32, padded and unpadded                                                                                                                              | TOTP seeds, `otpauth://` URIs, some token formats                                                                                              |
+| hex, lower and upper case, contiguous                                                                                                                    | `xxd -p`, `hexdump -ve '/1 "%02x"'`, Python's `bytes.hex()`, hex BLOB columns                                                                  |
+| percent-encoded, in the `quote(safe="")`, `encodeURIComponent` and `encodeURI` safe sets, each in upper and lower hex, and with `%20` or `+` for a space | any URL or form body carrying a credential                                                                                                     |
+| JSON string-escaped, with non-ASCII left as UTF-8 or escaped to lower-case `\uXXXX` (a surrogate pair for an astral rune), each with and without `\/`    | `-vvv` output, API responses, Go's `encoding/json`, including its default HTML escaping of `&`, `<` and `>`, `json.dumps`, PHP's `json_encode` |
+| shell single-quoted, both the `'\''` and `'"'"'` escapes                                                                                                 | `set -x` traces, Python's `shlex.quote`                                                                                                        |
+| shell double-quoted (`\\`, `\$`, `` \` ``, `\"`)                                                                                                         | `set -x` traces                                                                                                                                |
+| every variant above of the value as stage 1 would leave it, where that stripped form still clears the policy                                             | a stored value carrying a CRLF, a control or an escape, which never appears in output the way it appears in the store                          |
 
 Not covered, and never will be: backslash re-quoting, whether from `printf %q` or Python's `repr`, and any deliberate transform (`\| rev`, `\| tr a-z A-Z`, a hash). The child chooses its own output encoding.
 
@@ -78,13 +78,13 @@ Cost: a low-entropy value split across a line break can be redacted where its tw
 
 A value that **already** spans lines is the reverse case and needs the reverse treatment. Stage 3 rejoins a value one formatter broke apart; this is a value that arrived with newlines of its own, whose lines a tool then separates. The whole value matches only while its lines stay adjacent, and ordinary tools do not keep them adjacent:
 
-| What the tool does | Between the lines |
-| --- | --- |
-| `cat -n`, `nl` | a line number and a tab |
-| `grep -n` | a line number and a colon |
-| `sed 's/^/    /'` | the indent it adds |
-| `sed -n 2p` | nothing: one line is printed and the other never is |
-| unquoted `$VAR` | one space, since word splitting removed the newline |
+| What the tool does | Between the lines                                   |
+| ------------------ | --------------------------------------------------- |
+| `cat -n`, `nl`     | a line number and a tab                             |
+| `grep -n`          | a line number and a colon                           |
+| `sed 's/^/    /'`  | the indent it adds                                  |
+| `sed -n 2p`        | nothing: one line is printed and the other never is |
+| unquoted `$VAR`    | one space, since word splitting removed the newline |
 
 None of those is an attempt to defeat redaction, so they are matched. Two additions cover them. Each line of a multi-line value is registered as a rendering of its own, which every route above leaves intact whatever it puts between the lines. The whole value is also registered with its newlines rewritten to the separators a shell or a formatter substitutes. For most values this is redundant with the per-line needles; it is the only cover for a value whose lines are each too short to register.
 
@@ -92,13 +92,13 @@ Cost: a line under `[secret] min_length` is not registered on its own, so a mult
 
 **4. What stage 1 removed needs a second pass too.** Stage 1 strips a sequence whole. So a value written straight after an introducer with no terminator of its own becomes part of the sequence:
 
-| Written straight before the value | What the sequence takes of it |
-| --- | --- |
-| `ESC [`, with any parameters (CSI) | the first byte, if it is in `@-~`: every letter and most punctuation |
-| `ESC` alone | the first byte, if it is in `@-Z` or `\-_` |
-| `ESC (` or `ESC )` | the first byte, if it is `B`, `0`, `U` or `K` |
-| `ESC ]` (OSC) | all of it, when the next `BEL` or `ESC` after it is a `BEL` or an `ST` |
-| `ESC P`, `ESC X`, `ESC ^` or `ESC _` (DCS, SOS, PM, APC) | all of it, when the next `ESC` after it is an `ST` |
+| Written straight before the value                        | What the sequence takes of it                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `ESC [`, with any parameters (CSI)                       | the first byte, if it is in `@-~`: every letter and most punctuation   |
+| `ESC` alone                                              | the first byte, if it is in `@-Z` or `\-_`                             |
+| `ESC (` or `ESC )`                                       | the first byte, if it is `B`, `0`, `U` or `K`                          |
+| `ESC ]` (OSC)                                            | all of it, when the next `BEL` or `ESC` after it is a `BEL` or an `ST` |
+| `ESC P`, `ESC X`, `ESC ^` or `ESC _` (DCS, SOS, PM, APC) | all of it, when the next `ESC` after it is an `ST`                     |
 
 `ESC [` before `hunter2` is a sequence ending in `h`, and the stripped text stage 2 would see reads `unter2`, which matches nothing. An OSC opened before a value and closed after it leaves nothing of the value in the stripped text.
 
@@ -114,10 +114,10 @@ A streaming `faramir redact` sends a chunk when it has a chunk's worth or after 
 
 **The idle flush bounds when a chunk is sent, not when its bytes appear.** What comes back is everything outside the tail, and the tail is the longest rendering plus a margin: hex doubles a value's length and percent-encoding can triple it, so the window is two to three times the longest managed value. A stream trails by that many characters however slowly it produces them, and one that never produces that many shows nothing until it ends. **How far a stream lags is set by the longest value the host manages**, not by the flush interval:
 
-Longest managed value | A stream printing one 30-byte line a second | One 300-byte line a second
---- | --- | ---
-~46 B | starts after a few lines, then trails by about four | arrives as it is printed
-4 KiB | minutes behind | about half a minute behind
+| Longest managed value | A stream printing one 30-byte line a second         | One 300-byte line a second |
+| --------------------- | --------------------------------------------------- | -------------------------- |
+| ~46 B                 | starts after a few lines, then trails by about four | arrives as it is printed   |
+| 4 KiB                 | minutes behind                                      | about half a minute behind |
 
 This bound applies to `wrap.sh --stream`, the path a backgrounded command takes, and to the `redact` guarantee that a broker lost mid-stream truncates rather than empties: below the tail, nothing has been released yet. One long value sets this bound for every stream on the host. So a multi-line key, a PEM, or a `[[secret.link]]` read as `text` is worth keeping out of the managed set when the value can be held some other way.
 
@@ -129,10 +129,10 @@ There are two ceilings, neither a setting. A value at or over **16 KiB** is refu
 
 The second counts what a value registers, because that is what it costs. Every rendering of every value enters one automaton, at about 21 bytes of the broker's memory per byte registered:
 
-Value | Registers per byte of value | Memory per byte of value
---- | --- | ---
-a single-line token | about 13 bytes | about 0.25 KB
-a multi-line key or PEM, which registers each line and a copy per line separator | about 160 bytes | about 3.5 KB
+| Value                                                                            | Registers per byte of value | Memory per byte of value |
+| -------------------------------------------------------------------------------- | --------------------------- | ------------------------ |
+| a single-line token                                                              | about 13 bytes              | about 0.25 KB            |
+| a multi-line key or PEM, which registers each line and a copy per line separator | about 160 bytes             | about 3.5 KB             |
 
 A value registering more than **16 MiB** is refused at load. No value under 16 KiB is known to reach that: the shapes that register most stay under 4 MiB. A 16 KiB PEM costs about 35 MB.
 
@@ -150,13 +150,13 @@ Refusal closes the injection half only. A refused value is absent from the redac
 
 Stage 1 is the reason. It applies on both paths: `faramir run` and a `faramir redact` stream normalise identically.
 
-Byte | What arrives
---- | ---
-`\t`, `\n`, a bare `\r` | kept, CRLF normalised to `\n`
-every other C0 control except `ESC`, and `\x7f` | dropped
-an `ESC` beginning no recognised sequence | kept, and rendered by termsafe before it reaches a terminal
-a byte that is not valid UTF-8 | `U+FFFD`, which is three bytes
-an ANSI escape sequence | removed, the text around it kept
+| Byte                                            | What arrives                                                |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `\t`, `\n`, a bare `\r`                         | kept, CRLF normalised to `\n`                               |
+| every other C0 control except `ESC`, and `\x7f` | dropped                                                     |
+| an `ESC` beginning no recognised sequence       | kept, and rendered by termsafe before it reaches a terminal |
+| a byte that is not valid UTF-8                  | `U+FFFD`, which is three bytes                              |
+| an ANSI escape sequence                         | removed, the text around it kept                            |
 
 So a command whose output is not text does not come back as written: random bytes expand, and an archive piped through will not open. That is the cost of stage 1, and stage 1 is what catches a value spliced with colour codes.
 
@@ -174,7 +174,7 @@ No process the broker starts receives the key, can read it (`0400 faramir-keeper
 
 ## The audit log is redacted too
 
-Output is recorded *after* redaction, so the tokens the agent saw are what reaches disk. `argv` is redacted on the way in, because a caller can put a value there even though the broker never does. An unredacted log would be the only plaintext this system writes to disk: unbounded, and in `/var/log`, where backups and log shippers reach and the `0600` mode does not follow.
+Output is recorded _after_ redaction, so the tokens the agent saw are what reaches disk. `argv` is redacted on the way in, because a caller can put a value there even though the broker never does. An unredacted log would be the only plaintext this system writes to disk: unbounded, and in `/var/log`, where backups and log shippers reach and the `0600` mode does not follow.
 
 Cost: the log cannot say whether the value that arrived was current or stale. Compare the ref at the source. A value refused at load lands in the log in plaintext if it reaches output at all; `--check` names every such ref.
 
