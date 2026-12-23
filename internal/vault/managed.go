@@ -214,7 +214,7 @@ func DescribeManaged(path string, wanted []string, haveRule bool) ManagedFile {
 	file.Recipients = recipients
 	file.Drifted = haveRule && !sopsrule.Same(recipients, wanted)
 
-	refs, err := RefsIn(path)
+	refs, err := refsInFile(path)
 	if err != nil {
 		file.Problem = err.Error()
 		return file
@@ -223,11 +223,11 @@ func DescribeManaged(path string, wanted []string, haveRule bool) ManagedFile {
 	return file
 }
 
-// RefsIn is the refs a managed file names, taken from its structure rather than
+// refsInFile is the refs a managed file names, taken from its structure rather than
 // its values. sops encrypts values and leaves keys readable, so this answers
 // without the age key: [keeper.Flatten] is given the file as it sits on disk,
 // so each ref maps onto ciphertext and only the names are kept.
-func RefsIn(path string) ([]string, error) {
+func refsInFile(path string) ([]string, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

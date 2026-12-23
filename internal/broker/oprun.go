@@ -250,6 +250,56 @@ func (s *Server) recordExecError(a execAudit, captured audit.Output, code, detai
 	return response
 }
 
+// admit decides whether a request may run at all, before a slot is taken: it
+// names a directory, discloses nothing this host declares, and names a program.
+// It returns the program's resolved path, or the refusal, already recorded.
+func (s *Server) admit(secrets secretstore.Snapshot, logID string, peer *sockutil.Peer,
+	request *protocol.Request) (string, *protocol.Response) {
+	cmd := request.Cmd
+	// No fallback: a brokered command runs where its caller was, and nothing else
+	// knows where that is.
+	cwd := request.Cwd
+	if !request.HasCwd || cwd == "" {
+		return "", new(s.refuse(secrets, "bad_request", "no cwd: name the directory to run in",
+			logID, peer, cmd, ""))
+	}
+	// Fails early with a clear message; it enforces nothing. Permission is left
+	// to the executor, whose uid may hold traversal the broker does not. Absence
+	// is refused here, being knowable from any uid, though not from every mount
+	// namespace: see cwdMissing.
+	info, statErr := os.Stat(cwd)
+	switch {
+	case statErr == nil && !info.IsDir():
+		return "", new(s.refuse(secrets, "bad_request", "cwd is not a directory: "+cwd, logID, peer, cmd, cwd))
+	case os.IsPermission(statErr):
+		// The executor decides.
+	case statErr != nil:
+		return "", new(s.refuse(secrets, "bad_request", cwdMissing(cwd), logID, peer, cmd, cwd))
+	}
+
+	// Before the program is resolved and before a slot is taken: this is a
+	// refusal about what the command would disclose, not about whether it could
+	// have run. The agent's own tools are already refused what this host
+	// declares, and the broker is the one route left to the file.
+	if rule, refused := s.declared.refuses(cmd, cwd); refused {
+		return "", new(s.refuse(secrets, codeBlocked, declaredRefusal(rule), logID, peer, cmd, cwd))
+	}
+
+	argv0Path, err := resolveProgram(cmd[0], cwd, s.Config.Command)
+	if err != nil {
+		// Redacted like every other agent-visible string.
+		record := secrets.Redactor()
+		detail := record.RedactText(err.Error())
+		s.writeRecord(map[string]any{
+			"log_id": logID, "op": recordRun, "peer": peer,
+			"cmd": redactEach(record, cmd), "cwd": record.RedactText(cwd),
+			"error": detail,
+		})
+		return "", new(protocol.ErrorResponse(execFailureCode(err), detail, logID))
+	}
+	return argv0Path, nil
+}
+
 func (s *Server) opRun(request *protocol.Request, peer *sockutil.Peer,
 	abandoned <-chan struct{}) protocol.Response {
 	execCfg := s.Config.Command
@@ -264,46 +314,10 @@ func (s *Server) opRun(request *protocol.Request, peer *sockutil.Peer,
 
 	cmd, envRefs := request.Cmd, request.EnvRefs
 
-	// No fallback: a brokered command runs where its caller was, and nothing else
-	// knows where that is.
 	cwd := request.Cwd
-	if !request.HasCwd || cwd == "" {
-		return s.refuse(secrets, "bad_request", "no cwd: name the directory to run in",
-			logID, peer, cmd, "")
-	}
-	// Fails early with a clear message; it enforces nothing. Permission is left
-	// to the executor, whose uid may hold traversal the broker does not. Absence
-	// is refused here, being knowable from any uid, though not from every mount
-	// namespace: see cwdMissing.
-	info, statErr := os.Stat(cwd)
-	switch {
-	case statErr == nil && !info.IsDir():
-		return s.refuse(secrets, "bad_request", "cwd is not a directory: "+cwd, logID, peer, cmd, cwd)
-	case os.IsPermission(statErr):
-		// The executor decides.
-	case statErr != nil:
-		return s.refuse(secrets, "bad_request", cwdMissing(cwd), logID, peer, cmd, cwd)
-	}
-
-	// Before the program is resolved and before a slot is taken: this is a
-	// refusal about what the command would disclose, not about whether it could
-	// have run. The agent's own tools are already refused what this host
-	// declares, and the broker is the one route left to the file.
-	if rule, refused := s.declared.refuses(cmd, cwd); refused {
-		return s.refuse(secrets, codeBlocked, declaredRefusal(rule), logID, peer, cmd, cwd)
-	}
-
-	argv0Path, err := resolveProgram(cmd[0], cwd, execCfg)
-	if err != nil {
-		// Redacted like every other agent-visible string.
-		record := secrets.Redactor()
-		detail := record.RedactText(err.Error())
-		s.writeRecord(map[string]any{
-			"log_id": logID, "op": recordRun, "peer": peer,
-			"cmd": redactEach(record, cmd), "cwd": record.RedactText(cwd),
-			"error": detail,
-		})
-		return protocol.ErrorResponse(execFailureCode(err), detail, logID)
+	argv0Path, refused := s.admit(secrets, logID, peer, request)
+	if refused != nil {
+		return *refused
 	}
 
 	// The only place plaintext is touched outside the store, and it goes straight
@@ -448,14 +462,20 @@ func (s *Server) opRun(request *protocol.Request, peer *sockutil.Peer,
 	outcome.DurationSec, outcome.TimedOut = result.DurationSec, result.TimedOut
 	outcome.WaitedSec, outcome.StatusUnknown = judged.waited, result.StatusUnknown
 
-	record := s.execFields(audited)
+	return s.finishRun(audited, judged, result, collector.Output())
+}
+
+// finishRun writes the record of a command that ran and builds its response.
+func (s *Server) finishRun(a execAudit, judged execEscalation, result *execclient.Result,
+	captured audit.Output) protocol.Response {
+	record := s.execFields(a)
 	record["op"] = recordRun
 	record["exit_code"], record["duration_sec"] = result.ExitCode, result.DurationSec
 	record["timed_out"], record["redactions"] = result.TimedOut, result.Redactions
 	addRunConditions(record, result)
 	maps.Copy(record, judged.fields())
-	if err := s.Audit.Write(record, collector.Output()); err != nil {
-		return auditFailure(secrets.Redactor(), execResponse(logID, judged, result),
+	if err := s.Audit.Write(record, captured); err != nil {
+		return auditFailure(a.secrets.Redactor(), execResponse(a.logID, judged, result),
 			"command ran", err)
 	}
 
@@ -464,9 +484,9 @@ func (s *Server) opRun(request *protocol.Request, peer *sockutil.Peer,
 		total += r.Count
 	}
 	log.Printf("%s %s exit=%d dur=%.1fs redactions=%d",
-		logID, filepath.Base(argv0Path), result.ExitCode, result.DurationSec, total)
+		a.logID, filepath.Base(a.argv0Path), result.ExitCode, result.DurationSec, total)
 
-	return execResponse(logID, judged, result)
+	return execResponse(a.logID, judged, result)
 }
 
 // inject puts the requested values into the child's environment and returns

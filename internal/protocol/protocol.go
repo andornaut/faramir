@@ -159,21 +159,12 @@ func parseOp(payload map[string]any, req *Request) error {
 	return nil
 }
 
-// parseCmd takes the command a run must carry. Every other op may carry one
-// too, it being what the audit record names the request by, and there it is
-// read rather than required.
+// parseCmd takes the command a run must carry. No other op reads one.
 func parseCmd(payload map[string]any, req *Request) error {
-	rawCmd, hasCmd := payload["cmd"]
 	if req.Op != OpRun {
-		if list, isList := rawCmd.([]any); isList {
-			for _, a := range list {
-				if s, isStr := a.(string); isStr {
-					req.Cmd = append(req.Cmd, s)
-				}
-			}
-		}
 		return nil
 	}
+	rawCmd, hasCmd := payload["cmd"]
 	if _, isStr := rawCmd.(string); isStr {
 		// The broker never invokes a shell, so the hint names what does work.
 		return errors.New("'cmd' must be an array, not a string: send ['bash', '-lc', '…']")

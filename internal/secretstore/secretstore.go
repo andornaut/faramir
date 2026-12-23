@@ -158,28 +158,7 @@ func (s *Store) Reload() {
 		values[ref] = linkValues[ref]
 	}
 
-	// A value the redactor cannot cover is not loaded: serving it would put it in
-	// a child's environment with nothing to catch it on the way out. A ref no
-	// caller could spell goes the same way: a name that reaches `faramir refs`
-	// and then is refused by every path that injects it is one the agent is
-	// offered and cannot use. A [[secret.link]] ref is held to this at config
-	// load; a key out of a managed file arrives here instead.
-	redactable := map[string]string{}
-	refused := map[string]string{}
-	namesFix := map[string]bool{}
-	for ref, value := range values {
-		if !secretref.Valid(ref) {
-			refused[ref] = "is not valid in a faramir:// reference; " +
-				"letters, digits, and then any of . _ - /"
-			continue
-		}
-		if why := s.Policy.Check(value); !why.Refused() {
-			redactable[ref] = value
-		} else {
-			refused[ref] = why.Reason
-			namesFix[ref] = why.NamesFix
-		}
-	}
+	redactable, refused, namesFix := s.partition(values)
 
 	s.mu.Lock()
 	s.values = redactable
@@ -199,6 +178,42 @@ func (s *Store) Reload() {
 	s.checkedAt = time.Now()
 	s.mu.Unlock()
 
+	logLoad(errors, linkDetail, unresolved, refused, len(redactable), len(state))
+}
+
+// partition splits a loaded set into the values served and the refs refused,
+// each with its reason.
+//
+// A value the redactor cannot cover is not loaded: serving it would put it in
+// a child's environment with nothing to catch it on the way out. A ref no
+// caller could spell goes the same way: a name that reaches `faramir refs`
+// and then is refused by every path that injects it is one the agent is
+// offered and cannot use. A [[secret.link]] ref is held to this at config
+// load; a key out of a managed file arrives here instead.
+func (s *Store) partition(values map[string]string) (redactable, refused map[string]string,
+	namesFix map[string]bool) {
+	redactable = map[string]string{}
+	refused = map[string]string{}
+	namesFix = map[string]bool{}
+	for ref, value := range values {
+		if !secretref.Valid(ref) {
+			refused[ref] = "is not valid in a faramir:// reference; " +
+				"letters, digits, and then any of . _ - /"
+			continue
+		}
+		if why := s.Policy.Check(value); !why.Refused() {
+			redactable[ref] = value
+		} else {
+			refused[ref] = why.Reason
+			namesFix[ref] = why.NamesFix
+		}
+	}
+	return redactable, refused, namesFix
+}
+
+// logLoad reports one finished load to the daemon log.
+func logLoad(errors, linkDetail, unresolved []string, refused map[string]string,
+	served, files int) {
 	for _, err := range errors {
 		log.Printf("secret load: %s", err)
 	}
@@ -217,9 +232,9 @@ func (s *Store) Reload() {
 			entries = append(entries, ref+" ("+refused[ref]+")")
 		}
 		log.Printf("%d of %d secrets refused as not redactable: %s",
-			len(refused), len(redactable)+len(refused), strings.Join(entries, ", "))
+			len(refused), served+len(refused), strings.Join(entries, ", "))
 	}
-	log.Printf("loaded %d vault refs from %d file(s)", len(redactable), len(state))
+	log.Printf("loaded %d vault refs from %d file(s)", served, files)
 }
 
 // Refresh re-reads the whole set now, whatever the interval says. For a writer

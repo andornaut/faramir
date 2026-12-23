@@ -306,73 +306,18 @@ func (e *Executor) run(req *request, slaveFD int, conn net.Conn) map[string]any 
 
 	// No allowlist: what bounds a brokered command is the uid it runs as.
 
-	env := make([]string, 0, len(req.Env)+1)
-	hasHome := false
-	for k, v := range req.Env {
-		if k == "HOME" {
-			hasHome = true
-		}
-		env = append(env, k+"="+v)
-	}
-	// HOME belongs to this uid, not the broker's; ansible creates ~/.ansible/tmp
-	// unconditionally.
-	if !hasHome {
-		env = append(env, "HOME="+ownHome())
-	}
+	env := childEnv(req.Env)
 
 	timeoutSec := positive(req.TimeoutSec, e.config.Command.TimeoutSec)
 	graceSec := positive(req.KillGraceSec, config.KillGraceSec)
 
-	// Nothing writes to the master, so a child reading stdin would block until its
-	// timeout; /dev/null makes that an immediate EOF. stdout and stderr keep the
-	// PTY, which `test -t 1` depends on.
-	devnull, err := os.Open(os.DevNull)
+	childStdin, err := stdinFor(req.Stdin)
 	if err != nil {
 		return sockutil.ErrorResponse("exec_failed", err.Error())
 	}
-	defer func() { _ = devnull.Close() }()
+	defer func() { _ = childStdin.Close() }()
 
-	// What the caller piped in, if anything, on a pipe of its own: the bytes are
-	// already here and bounded, so they are written and the write end closed,
-	// which is the EOF /dev/null was standing in for. A pipe rather than the PTY,
-	// which is what keeps a credential prompt unanswerable: nothing here can
-	// open /dev/tty, and this feeds the program's stdin alone.
-	childStdin := devnull
-	if len(req.Stdin) > 0 {
-		reader, writer, pipeErr := os.Pipe()
-		if pipeErr != nil {
-			return sockutil.ErrorResponse("exec_failed", pipeErr.Error())
-		}
-		defer func() { _ = reader.Close() }()
-		go func() {
-			defer func() { _ = writer.Close() }()
-			// A child that exits without reading its input leaves this write to
-			// fail with EPIPE, which is the child's choice rather than a fault.
-			_, _ = writer.Write(req.Stdin)
-		}()
-		childStdin = reader
-	}
-
-	cmd := exec.CommandContext(context.Background(), req.Argv[0], req.Argv[1:]...)
-	cmd.Dir = cwd
-	cmd.Env = env
-	cmd.Stdin = childStdin
-	cmd.Stdout = slave
-	cmd.Stderr = slave
-	// Setsid and no controlling terminal. A child that has one can open /dev/tty,
-	// which is what every credential prompt reads so a pipe cannot answer it:
-	// ssh-add, sudo, gpg. Nothing writes to the master, so that read would block
-	// until the timeout; without a controlling terminal the open fails and the
-	// program falls back to stdin, which is /dev/null unless the caller piped
-	// something in. A prompt reading that gets the caller's first line and not a
-	// passphrase anybody typed, which is the caller's own doing and not a way for
-	// one to be asked for.
-	//
-	// What it gives up is the text of a prompt from a program that writes only to
-	// /dev/tty and has no fallback: that write fails, so it reaches neither the
-	// operator nor the record. A program with a fallback prints to stderr, which
-	// is on the PTY and is redacted and recorded like the rest.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd := childCommand(req.Argv, cwd, env, childStdin, slave)
 	// A handle on the process about to be forked, taken by the fork itself and so
 	// before the exec that can hide it: what an escalation raised inside this run
 	// is attributed by. -1 where the kernel has no CLONE_PIDFD, which own() reports
@@ -380,22 +325,10 @@ func (e *Executor) run(req *request, slaveFD int, conn net.Conn) map[string]any 
 	pidfd := -1
 	cmd.SysProcAttr.PidFD = &pidfd
 
-	// Confine the run to its own cgroup, the one reaper: a descendant that calls
-	// setsid, which a process-group kill would miss, is still reaped when the
-	// cgroup is torn down. A host with no delegated cgroup, or a run that cannot
-	// be given one, is refused rather than reaped by process group.
-	if e.cgroupBase == "" {
-		return sockutil.ErrorResponse("exec_failed", "command not run: this host has no "+
-			"delegated cgroup\n"+
-			"  needs cgroup v2, a unit with Delegate= and a kernel with cgroup.kill (>= 5.14)")
+	rcg, why := e.confine(cmd)
+	if why != "" {
+		return sockutil.ErrorResponse("exec_failed", why)
 	}
-	rcg, err := newRunCgroup(e.cgroupBase)
-	if err != nil {
-		return sockutil.ErrorResponse("exec_failed", fmt.Sprintf("command not run: "+
-			"no cgroup to confine it: %v", err))
-	}
-	cmd.SysProcAttr.UseCgroupFD = true
-	cmd.SysProcAttr.CgroupFD = rcg.fd
 	// Closed after the run on every path, a normal exit included: it kills
 	// whatever is still in the cgroup, waits for it to empty, and removes it.
 	// Dropped from `live` only after that, so a run whose teardown is still under
@@ -438,10 +371,7 @@ func (e *Executor) run(req *request, slaveFD int, conn net.Conn) map[string]any 
 	timedOut := e.await(rcg, cmd, conn, waitDone, timeoutSec, graceSec)
 	<-waitDone
 
-	exitCode := cmd.ProcessState.ExitCode()
-	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-		exitCode = 128 + int(status.Signal())
-	}
+	exitCode := exitCodeOf(cmd.ProcessState)
 	duration := time.Since(started).Seconds()
 	suffix := ""
 	if timedOut {
@@ -455,6 +385,108 @@ func (e *Executor) run(req *request, slaveFD int, conn net.Conn) map[string]any 
 		"exit_code": exitCode,
 		"timed_out": timedOut,
 	}
+}
+
+// confine gives the command a cgroup of its own to be forked into, or says why
+// it is not run. The cgroup is the one reaper: a descendant that calls setsid,
+// which a process-group kill would miss, is still reaped when the cgroup is
+// torn down. A host with no delegated cgroup, or a run that cannot be given
+// one, is refused rather than reaped by process group.
+func (e *Executor) confine(cmd *exec.Cmd) (*runCgroup, string) {
+	if e.cgroupBase == "" {
+		return nil, "command not run: this host has no " +
+			"delegated cgroup\n" +
+			"  needs cgroup v2, a unit with Delegate= and a kernel with cgroup.kill (>= 5.14)"
+	}
+	rcg, err := newRunCgroup(e.cgroupBase)
+	if err != nil {
+		return nil, fmt.Sprintf("command not run: "+
+			"no cgroup to confine it: %v", err)
+	}
+	cmd.SysProcAttr.UseCgroupFD = true
+	cmd.SysProcAttr.CgroupFD = rcg.fd
+	return rcg, ""
+}
+
+// childCommand is the command as it is forked, less its cgroup and pidfd.
+//
+// Setsid and no controlling terminal. A child that has one can open /dev/tty,
+// which is what every credential prompt reads so a pipe cannot answer it:
+// ssh-add, sudo, gpg. Nothing writes to the master, so that read would block
+// until the timeout; without a controlling terminal the open fails and the
+// program falls back to stdin, which is /dev/null unless the caller piped
+// something in. A prompt reading that gets the caller's first line and not a
+// passphrase anybody typed, which is the caller's own doing and not a way for
+// one to be asked for.
+//
+// What it gives up is the text of a prompt from a program that writes only to
+// /dev/tty and has no fallback: that write fails, so it reaches neither the
+// operator nor the record. A program with a fallback prints to stderr, which
+// is on the PTY and is redacted and recorded like the rest.
+func childCommand(argv []string, cwd string, env []string, stdin, slave *os.File) *exec.Cmd {
+	cmd := exec.CommandContext(context.Background(), argv[0], argv[1:]...)
+	cmd.Dir = cwd
+	cmd.Env = env
+	cmd.Stdin = stdin
+	cmd.Stdout = slave
+	cmd.Stderr = slave
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
+
+// childEnv is the child's whole environment: what the broker sent, and this
+// uid's HOME where it sent none.
+func childEnv(sent map[string]string) []string {
+	env := make([]string, 0, len(sent)+1)
+	hasHome := false
+	for k, v := range sent {
+		if k == "HOME" {
+			hasHome = true
+		}
+		env = append(env, k+"="+v)
+	}
+	// HOME belongs to this uid, not the broker's; ansible creates ~/.ansible/tmp
+	// unconditionally.
+	if !hasHome {
+		env = append(env, "HOME="+ownHome())
+	}
+	return env
+}
+
+// stdinFor is what the child reads: /dev/null, or a pipe already fed what the
+// caller piped in. The caller closes it.
+//
+// Nothing writes to the master, so a child reading stdin from the PTY would
+// block until its timeout; /dev/null makes that an immediate EOF. stdout and
+// stderr keep the PTY, which `test -t 1` depends on.
+//
+// A pipe rather than the PTY for the caller's bytes, which is what keeps a
+// credential prompt unanswerable: nothing here can open /dev/tty, and this
+// feeds the program's stdin alone.
+func stdinFor(sent []byte) (*os.File, error) {
+	if len(sent) == 0 {
+		return os.Open(os.DevNull)
+	}
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		defer func() { _ = writer.Close() }()
+		// A child that exits without reading its input leaves this write to
+		// fail with EPIPE, which is the child's choice rather than a fault.
+		_, _ = writer.Write(sent)
+	}()
+	return reader, nil
+}
+
+// exitCodeOf is the status reported for a reaped child: its own, or 128 plus
+// the signal that killed it, as a shell reports one.
+func exitCodeOf(state *os.ProcessState) int {
+	if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		return 128 + int(status.Signal())
+	}
+	return state.ExitCode()
 }
 
 // await waits for the child, watching the clock and the broker's connection.

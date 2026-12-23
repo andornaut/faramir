@@ -52,24 +52,6 @@ func TestDecodeUTF8LosesNothing(t *testing.T) {
 	}
 }
 
-func TestIsEIORecognisesAClosedTerminal(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{"nil is not EIO", nil, false},
-		{"the read error a closed PTY gives", errors.New("read /dev/ptmx: input/output error"), true},
-		{"any other error", errors.New("permission denied"), false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := isEIO(tc.err); got != tc.want {
-				t.Errorf("isEIO(%v) = %v, want %v", tc.err, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestRound3RoundsToMilliseconds(t *testing.T) {
 	for _, tc := range []struct {
 		in   float64
