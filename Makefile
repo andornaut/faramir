@@ -61,7 +61,7 @@ REPORT := awk ' \
 	  if (named < n) \
 	    printf "  %4d  (no reason recorded against the skip)\n", n - named }'
 
-.PHONY: all build check clean coverage e2e exec fmt fuzz install lint release release-check shellcheck test test-go uninstall
+.PHONY: all build check clean e2e exec fmt fuzz install lint release release-check shellcheck test test-go uninstall
 
 all: build
 
@@ -107,17 +107,6 @@ test-go:
 	  status=$${PIPESTATUS[0]}; \
 	  $(REPORT) $(BIN)/test.log; \
 	  exit $$status
-
-## coverage: the suite with the race detector, then the per-function report.
-## CGO_ENABLED=1 for this recipe only: -race needs cgo, and the export above
-## turns it off for every other one because the shipped binary is static. In
-## the container for the reason `make test` is; the profile is written to
-## $(BIN)/coverage.txt, the one directory a run's output is copied out to.
-coverage:
-	@tests/e2e/e2e.sh fetch
-	CGO_ENABLED=1 FARAMIR_TEST_OUT=$(BIN) tests/go/run.sh sh -c \
-	  'go test -race -count=1 -p=1 -parallel=4 -coverprofile=/out/coverage.txt -covermode=atomic ./... && \
-	   go tool cover -func=/out/coverage.txt'
 
 ## fuzz: run every fuzz target for FUZZTIME each, one package at a time.
 ##

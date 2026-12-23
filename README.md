@@ -375,7 +375,6 @@ Target | Does
 `make test` | Both sudo E2E arrangements, then the race-enabled Go suite
 `make test-go` | Dependency verification, module tidy check, build, race-enabled Go tests and `bin/coverage.txt`
 `make e2e` | The end-to-end suites alone, against a real install in a container
-`make coverage` | Race-enabled Go suite plus per-function report
 `make fuzz` | Every fuzz target, `FUZZTIME` each (default 30s). Time-boxed rather than exhaustive, so it is run by hand rather than by CI
 `make fmt` | Apply the import and format rules CI checks. Runs the host's `golangci-lint`, the one target that is not containerized; CI checks with the version pinned in `tests/container/Dockerfile`
 `make lint` | Containerized Go lint and formatting checks, ShellCheck, Markdown and release configuration checks
