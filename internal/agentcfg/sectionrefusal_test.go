@@ -15,7 +15,7 @@ import (
 // two sets of credentials instructions that contradict each other, and the
 // wrap cannot take this one, matching the shipped text exactly.
 //
-// The file is byte-for-byte what it was: every error sectionFile returns of its
+// The file is byte-for-byte what it was: every error SectionFile returns of its
 // own leaves it alone, which is what makes the message safe to act on.
 func TestARewordedSectionStopsTheWriteAndKeepsTheFile(t *testing.T) {
 	body := section(t)

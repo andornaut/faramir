@@ -150,8 +150,7 @@ func decodeToolCall(data []byte) (*payload, error) {
 
 // pathsIn is every string in a tool's input that could name a file, at any
 // depth: a tool taking one path and a tool taking a list of them are the same
-// question, and enumerating tool schemas is how one gets missed. The same walk
-// the plugins do, in Go.
+// question, and enumerating tool schemas is how one gets missed.
 func pathsIn(value any, depth int) []string {
 	if depth > 8 {
 		return nil
@@ -285,9 +284,9 @@ func runsPatchTool(tool, command string) bool {
 //
 // A space is not the only thing that ends it. A shell needs no separator before
 // a redirection, so `apply_patch<<'EOF'` and `apply_patch>out` name the same
-// program as `apply_patch `, and a tab separates as well as a space. Cutting on
-// a space alone left every one of those reading as a different program, which
-// for the patch tool meant its envelope was never examined.
+// program as `apply_patch `, and a tab separates as well as a space. Cut on a
+// space alone, every one of those reads as a different program, which for the
+// patch tool means its envelope is never examined.
 func firstWord(segment string) string {
 	segment = strings.TrimSpace(segment)
 	if i := strings.IndexAny(segment, " \t<>|&;"); i >= 0 {

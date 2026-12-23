@@ -73,6 +73,7 @@ var fallbackOwn = denyrules.GuardRules(denyrules.ActionRules())
 // Not the path rules, which are generated per install from the same set the
 // agents' own deny rules come from, and are already listed as the entries they
 // were generated from.
+//
 // Without the kind marker. The group is how a refusal picks its message, not
 // part of what the rule matches, and an operator reading the listing is being
 // shown the rule: left on, every row opens with `(?P<ownaction>` and sorts by

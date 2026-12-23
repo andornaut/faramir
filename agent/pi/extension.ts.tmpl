@@ -90,7 +90,7 @@ export default function faramir(pi) {
       }
     }
 
-    // Nothing to say: a backgrounded command, or one already under the
+    // Nothing to say: a call that runs no command, or one already under the
     // redactor. See docs/design.md.
     const text = (result.stdout || "").trim()
     if (!text) return

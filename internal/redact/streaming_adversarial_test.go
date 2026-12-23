@@ -39,8 +39,9 @@ func wrapEvery(s string, n int) string {
 
 // Overlap sufficiency: even the longest variant, wrapped after every single
 // character, must be caught when it dribbles in one rune at a time. The overlap
-// is 2*longest+16 and the worst wrapped form of the longest variant is under
-// 2*longest, so this pins that the variant set has not outgrown the window.
+// is longest+16 counted in non-newline runes, so the wrap adds nothing to what
+// has to be held, and this pins that the variant set has not outgrown the
+// window.
 func TestOverlapHoldsPathologicalWrap(t *testing.T) {
 	for _, tc := range []struct{ name, form string }{
 		{"raw/wrap1", wrapEvery(streamSecret, 1)},

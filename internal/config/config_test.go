@@ -36,9 +36,9 @@ func TestMinimalConfigLoads(t *testing.T) {
 	}
 }
 
-// The escalation server is off unless the config says otherwise, which is what makes the
-// whole arrangement additive: no secret_file, so no socket, no injection and
-// nothing for a brokered command to ask.
+// Escalation is off unless the config says otherwise, which is what makes the
+// whole arrangement additive: no exec_user, so no grant and nothing for a
+// brokered command to ask.
 func TestEscalationIsOffUnlessConfigured(t *testing.T) {
 	cfg, err := load(t, minimal)
 	if err != nil {
@@ -127,7 +127,7 @@ func TestUnknownKeysAreRefused(t *testing.T) {
 		{name: "allowed_uids, replaced by allowed_group",
 			text:  minimal + "\n[server]\nallowed_uids = [1000]\n",
 			wants: []string{"allowed_group"}},
-		// The executor's own cap is gone, the broker holding a [server]
+		// The executor's own cap is gone, the broker holding a [command]
 		// concurrency slot for the whole of each child and being the only client
 		// this socket admits.
 		{name: "a concurrency of the executor's own",
@@ -156,7 +156,7 @@ func TestUnknownKeysAreRefused(t *testing.T) {
 	}
 }
 
-// [secret] for [secret], or [command] for [command]: a section nobody reads is a
+// [secrets] for [secret], or [exec] for [command]: a section nobody reads is a
 // setting that looks applied and is not. Named, with the sections that exist.
 func TestUnknownSectionsAreRefused(t *testing.T) {
 	// Spelled with string concatenation so a future rename pass cannot quietly

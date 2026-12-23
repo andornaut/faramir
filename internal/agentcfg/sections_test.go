@@ -9,7 +9,7 @@ import (
 	"github.com/andornaut/faramir/internal/hostfs"
 )
 
-// The four placements, and what each one licenses. The markers are what makes
+// The placements, and what each one licenses. The markers are what makes
 // a block replaceable: what is between them is faramir's whatever it now says,
 // and everything outside them is somebody else's.
 func TestWhereTheSectionGoes(t *testing.T) {

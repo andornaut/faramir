@@ -215,19 +215,20 @@ func TestTheBrokerLeavesAloneWhatDoesNotReadTheSubject(t *testing.T) {
 	}
 }
 
-// The guard's one rule covers every shape the broker needs four for, and the
+// The guard's one rule covers every shape the broker needs three for, and the
 // ones no vocabulary reached. That is the whole argument for having no
 // vocabulary there: a path names itself, so there is nothing to enumerate and
 // nothing to be short of.
 func TestNamingCoversEveryShapeAVocabularyNeeded(t *testing.T) {
 	re := naming(t, Dir("/etc/faramir"))
 	for _, cmd := range []string{
-		// The four the broker's rules cover.
+		// The three the broker's rules cover, and a move, which Disclosing leaves
+		// out.
 		"cat /etc/faramir/age.key",
 		"while read l; do echo $l; done < /etc/faramir/age.key",
 		"mv /etc/faramir/age.key /tmp/x",
 		"p=/etc/faramir/age.key; cat $p",
-		// The two Disclosing leaves out, which the guard refuses.
+		// Two more Disclosing leaves out, which the guard refuses.
 		"rm -rf /etc/faramir",
 		"echo x > /etc/faramir/age.key",
 		// And the ones no vocabulary held: a tool nobody listed, a metadata

@@ -202,7 +202,7 @@ func SectionProblem(err error, path, command string) string {
 }
 
 // OutOfDate reports whether an error left the section saying something other
-// than what this version writes. Every error sectionFile returns of its own is
+// than what this version writes. Every error SectionFile returns of its own is
 // one of these, and each leaves the file exactly as it was.
 //
 // Fatal in both commands: these files carry the policy an agent is held to, and

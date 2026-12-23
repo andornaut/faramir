@@ -10,15 +10,16 @@ import (
 
 // faramirCall matches a sanctioned faramir invocation so its own arguments are
 // not scanned. RE2 has no lookbehind, so the leading separator is captured and
-// put back by the strip in decide; the match stops at the first separator, so
+// put back by stripFaramirCalls; the match stops at the first separator, so
 // the rest of a chain is still scanned. Subcommands are named rather than
 // matched by shape, the daemons being subcommands of this binary too.
 //
 // cli.Agent rather than cli.Operator: the exemption is for faramir's own flags
 // and refs, e.g. a ref in `run --env`, which would otherwise trip the read
 // rules. It stops at a redirect operator (the `<>` in the class), so a redirect
-// attached to the call is still scanned; and decide keeps `redact`'s child
-// command after a `--`, since redact does not guard what it runs.
+// attached to the call is still scanned; and stripFaramirCalls keeps
+// `redact`'s child command after a `--`, since redact does not guard what it
+// runs.
 var faramirCall = regexp.MustCompile(
 	`(^|[;&|\n])\s*faramir[ \t]+(` +
 		denyrules.SubcommandAlternation(cli.Agent) + `)\b[^;&|\n<>]*`)

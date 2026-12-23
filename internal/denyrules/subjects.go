@@ -114,10 +114,10 @@ func KindMarker(kind Kind) string {
 // rotation, and `--strict` is the per-entry answer where an entry would rather
 // have the refusal than the converge.
 //
-// Everything the agent types is still held to Naming. The
-// asymmetry is the point: nobody asked for what the agent types, and a value it
-// cannot read is one it can still destroy, an age key replaced being every
-// managed file unreadable retroactively.
+// Everything the agent types is still held to Naming. The asymmetry is the
+// point: nobody asked for what the agent types, and a value it cannot read is
+// one it can still destroy, an age key replaced being every managed file
+// unreadable retroactively.
 func Disclosing(subjects []string) []string {
 	r, ok := fragments(subjects)
 	if !ok {

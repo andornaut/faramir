@@ -13,7 +13,7 @@ import (
 	"github.com/andornaut/faramir/internal/layouttest"
 )
 
-// names is what resolveAgents settled on, for a test that cares which agents
+// names is what Resolve settled on, for a test that cares which agents
 // rather than which targets.
 func names(t *testing.T, values []string, scope Scope, dir string) []string {
 	t.Helper()
@@ -142,7 +142,7 @@ func TestOnlyDecidingHostsAutoApproveBash(t *testing.T) {
 // changed.
 //
 // The roster is pinned here as well, and this is the one place it is: tests
-// across this package loop over knownAgents() and agentTargets, and an empty
+// across this package loop over Known() and Targets, and an empty
 // roster would turn every one of them into a pass having checked nothing.
 func TestAgentAssetsExist(t *testing.T) {
 	if len(Targets) == 0 || len(Known()) != len(Targets) {
@@ -150,7 +150,7 @@ func TestAgentAssetsExist(t *testing.T) {
 			"either checks that many agents", len(Known()), len(Targets))
 	}
 	for name, target := range Targets {
-		// Tree or home. Five agents write nothing into a tree: what guards them is
+		// Tree or home. Several agents write nothing into a tree: what guards them is
 		// installed for the account, so an enrolment leaves them the prose alone.
 		if len(target.Files)+len(target.AccountFiles) == 0 {
 			t.Errorf("%s writes nothing", name)

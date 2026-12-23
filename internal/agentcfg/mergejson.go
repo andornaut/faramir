@@ -45,7 +45,7 @@ func MergeJSON(existing, ours []byte, wrote []string) ([]byte, error) {
 	//
 	// An encoder rather than MarshalIndent, for SetEscapeHTML(false). This is the
 	// last writer over these files, so it is what decides their spelling: with
-	// the default escaping a path holding <, > or & lands as < whatever the
+	// the default escaping a path holding <, > or & lands as \u003c whatever the
 	// asset that produced it rendered, and jsonString's own SetEscapeHTML(false)
 	// decides nothing. Two writers with two answers is one answer too many, and
 	// the one that wins is the one nobody chose. Both are off, so a re-render of

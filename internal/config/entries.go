@@ -34,22 +34,16 @@ type Link struct {
 	// Key selects one value out of a structured file, and is required for exactly
 	// the types that select.
 	Key string `json:"key,omitempty"`
-	// Strict refuses every command naming this file rather than the ones
-	// that would print it. See BlockedPath.Strict: one flag,
-	// one meaning, on whichever entry names the file.
+	// Strict refuses every command naming this file rather than the ones that
+	// would print it. See BlockedPath.Strict: one flag, one meaning, on whichever
+	// entry names the file.
 	Strict bool `json:"strict,omitempty"`
 }
 
 // BlockedPath is a file the agent's own tools are refused and faramir does not
 // read: a LUKS keyfile, an SSH identity, anything whose value it has no use
-// for. Named in full or by a pattern, which are Path and Name: exactly one of
-// them, an entry saying both being two rules written as one.
-//
-// The two forms are not interchangeable. A path refuses the file at that path
-// on this host. A name refuses every file whose name matches, wherever it
-// turns up, which is what reaches a path this host does not have: a container
-// mounts /srv/ha/config as /config, and the agent names the second, so a rule
-// carrying the first covers nothing it runs.
+// for. Or a command its shell may not run. Exactly one of Path and Command, an
+// entry saying both being two rules written as one.
 //
 // The weaker half of the pair, and deliberately so. A [[secret.link]] entry
 // regroups its file to the broker's group, so a brokered command is refused it
@@ -75,11 +69,10 @@ type BlockedPath struct {
 	// write one that matches more than it looks like.
 	Command string `json:"command,omitempty"`
 
-	// Strict refuses every command naming this path or matching this name,
-	// rather than the ones that would print it. Off by default,
-	// because the default has to be the one that leaves a host working: a
-	// declared file usually still has to be managed, and a LUKS keyfile that
-	// nothing may chmod is a key nothing may rotate either.
+	// Strict refuses every command naming this path, rather than the ones that
+	// would print it. Off by default, because the default has to be the one that
+	// leaves a host working: a declared file usually still has to be managed, and
+	// a LUKS keyfile that nothing may chmod is a key nothing may rotate either.
 	//
 	// It is for the directory the agent has no business in at all, ~/.private
 	// and its kind, where `ls` is as unwelcome as `cat` and the operator would

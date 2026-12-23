@@ -81,7 +81,7 @@ type strField struct {
 }
 
 // strFields fills string fields in the order given, stopping at the first
-// refusal so the key named is the same one the loop it replaces would name.
+// refusal, so the key a refusal names is the first one wrong in that order.
 func strFields(sec map[string]any, where string, fields []strField) error {
 	for _, f := range fields {
 		var err error

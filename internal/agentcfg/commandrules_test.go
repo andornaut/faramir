@@ -7,10 +7,6 @@ import (
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
-// The point of one protected set: a declared entry covers both entry points.
-// Before this, `block add` rendered a rule into every agent's file tools and
-// said nothing to the command guard, so `cat` on the very path an operator had
-// just refused was allowed, and nothing said so.
 // A glob in the directory that holds a declared file is refused, which naming
 // the file itself does not cover: the shell expands the pattern after the guard
 // has answered, so the rule has to be about the pattern.
@@ -51,6 +47,10 @@ func TestAGlobReachingADeclaredFileIsRefused(t *testing.T) {
 	}
 }
 
+// The point of one protected set: a declared entry covers both entry points. A
+// rule rendered into every agent's file tools and not into the command guard
+// leaves `cat` on the path an operator just refused allowed, with nothing
+// saying so.
 func TestADeclaredEntryReachesTheCommandRules(t *testing.T) {
 	layout := hostlayout.Layout{
 		ConfigDir:  "/etc/faramir",

@@ -221,9 +221,9 @@ func TestAPatchHeaderIsReadWithEitherLineEnding(t *testing.T) {
 }
 
 // The patch tool is invocable from a shell, and the documented spelling puts
-// the envelope in a quoted heredoc. A quoted heredoc body is data rather than
-// commands, so the deny list never sees the headers: every other heredoc write
-// names its file on the opening line, and this is the one that does not.
+// the envelope in a heredoc. The deny list reads the body as commands and so
+// sees each header as written; a header path in another spelling, relative or
+// under "~", is what only this check resolves.
 func TestAPatchRunAsAShellCommandIsCheckedByItsHeaders(t *testing.T) {
 	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
 	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")

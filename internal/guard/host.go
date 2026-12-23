@@ -12,10 +12,9 @@ import (
 // than sniffed: the wrong dialect fails open, a document the host does not
 // understand being a command it runs unredacted.
 type host struct {
-	// shellTools name the tools this host runs commands through; a command is
-	// read from no other. wrapTool is the one whose input is rewritten; Claude Code's
-	// second tool reads a running command's buffer, recognised so it can be
-	// skipped deliberately.
+	// shellTools name the tools this host runs commands through. wrapTool is
+	// the one whose input is rewritten; Claude Code's second tool reads a
+	// running command's buffer, recognised so it can be skipped deliberately.
 	shellTools     []string
 	wrapTool       string
 	backgroundTool string
@@ -262,7 +261,8 @@ func antigravityHost() *host {
 }
 
 // runCommandTool is the tool Antigravity runs shell commands through. Its
-// browser and file tools carry no command and are left alone.
+// browser and file tools carry no command and are asked only about the paths
+// they name.
 const runCommandTool = "run_command"
 
 // pluginHost is the dialect spoken to faramir's own plugin: "deny" with the

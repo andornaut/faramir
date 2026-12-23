@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// The guard reads untrusted JSON on stdin, one payload from whichever of the
-// seven agents registered it. Whatever arrives, three things have to hold for
-// every dialect, and each fails silently rather than loudly: a panic takes the
+// The guard reads untrusted JSON on stdin, one payload from whichever agent
+// registered it. Whatever arrives, three things have to hold for every
+// dialect, and each fails silently rather than loudly: a panic takes the
 // hook down and a hook that is down guards nothing; an unmarshalable reply is
 // one the agent cannot read and treats as no answer, which is a call let
 // through; and a command the deny list does not name has to come back wrapped

@@ -59,11 +59,10 @@
 # The merged files are deliberately absent: .claude/settings.json,
 # opencode.json, kilo.json and the Antigravity CLI's settings carry the
 # operator's own settings beside faramir's entries, which is why an install
-# merges into them instead of replacing them. Editing those is
-# ordinary work. What covers them instead is `faramir doctor`, which reports a
-# registration that went missing, and the rule in the credentials section
-# against removing faramir's own entries from a file you are otherwise free to
-# change.
+# merges into them instead of replacing them. Editing those is ordinary work.
+# What covers them instead is `faramir doctor`, which reports a registration
+# that went missing, and the rule in the credentials section against removing
+# faramir's own entries from a file you are otherwise free to change.
 {{marked "ownaction" (printf `%s%s(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|pi/plugins/faramir\b)` writeCommands argSpan)}}
 {{marked "ownaction" `>\s*\S*(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|pi/plugins/faramir\b)`}}
 
@@ -79,10 +78,6 @@
 # without touching a file.
 {{marked "ownaction" `\bpi-roam\b.*\bplugin\s+(off|remove)\b.*\bfaramir\b`}}
 
-# Reaching the broker's private state. Reading the audit log is covered above;
-# listing the directory is not. journalctl is absent: the daemons log ref names
-# and counts, never values.
-#
 # faramir under sudo, whichever subcommand: the daemons, the internal helpers,
 # the escalation channel and every provisioning command at once. Nothing an
 # agent may run needs root -- run, redact, status and `refs` all answer as

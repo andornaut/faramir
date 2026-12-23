@@ -90,7 +90,7 @@ func TestTheAgentCannotAnswerItsOwnEscalation(t *testing.T) {
 	}
 }
 
-// The agent may run four subcommands, and their arguments are the only ones the
+// The agent may run the subcommands in cli.Agent, and their arguments are the only ones the
 // deny rules do not scan. Naming them is only safe if every one is named: one
 // left out has its arguments scanned, and `run`'s arguments are somebody else's
 // command.

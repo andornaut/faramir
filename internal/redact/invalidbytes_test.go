@@ -74,8 +74,8 @@ func TestACarriageReturnHeldAtAChunkBoundaryIsStillNormalised(t *testing.T) {
 	}
 }
 
-// One value under two refs is carried once. Every rendering is an alternative
-// in one pattern, so a store naming the same value twice would put each
+// One value under two refs is carried once. Every rendering is a needle in one
+// automaton, so a store naming the same value twice would put each
 // rendering in twice; the second copy would also match nothing, the first
 // having already replaced it, which leaves a token nobody can account for.
 func TestOneValueUnderTwoRefsIsCompiledOnce(t *testing.T) {

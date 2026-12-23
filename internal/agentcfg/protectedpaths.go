@@ -21,6 +21,7 @@ import (
 // broker. What it refuses is reading or writing the material directly, which
 // is the operator's own -- ~/.ssh and ~/.config/sops are covered by no uid
 // boundary, the agent running as the operator.
+//
 // Nothing is compiled in, and that is the design rather than a list waiting to
 // be filled.
 //
@@ -77,7 +78,6 @@ func InstalledDirCovering(configFile, path string) (string, bool) {
 // Defaults are filled in for a Layout that carries only some of them: an empty
 // string would become a rule matching "" and then every path under it, which
 // fails closed and still breaks the agent.
-
 func Dirs(layout hostlayout.Layout) []string {
 	if layout.ConfigDir == "" {
 		layout.ConfigDir = hostlayout.DefaultConfigDir

@@ -249,9 +249,9 @@ func TestEmptyRedactorPassesTextThrough(t *testing.T) {
 	}
 }
 
-// The broker builds a redactor per request and two more per exec, each compiling
-// roughly ten patterns per secret, then runs every entry over every chunk. Both
-// costs scale with the size of the value set.
+// The broker compiles every rendering of every secret into one set and scans
+// each chunk of output against it. The build scales with the size of the value
+// set.
 //
 //	go test ./internal/redact/ -bench Redactor -benchmem
 func manySecrets(n int) []Secret {

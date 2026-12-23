@@ -25,10 +25,10 @@ import (
 // new ones beside them. That is a rule refusing something nothing declares, and
 // nothing removes it.
 //
-// Nor can the shape of a rule answer it. `secrets*` renders to
-// `Read(**/secrets*)`, and this install's own store renders to
-// `Read(<configdir>/secrets/**)`: both carry the word, one is stale and one
-// must never be touched. Only a record of what was written distinguishes them.
+// Nor can the shape of a rule answer it. A rule left behind by a removed entry
+// and a rule for this install's own store are spelled the same way: one is
+// stale and one must never be touched. Only a record of what was written
+// distinguishes them.
 //
 // Advisory, and allowed to be stale, like the enrolment record beside it. A
 // missing or unreadable file means this run knows of nothing it wrote, so it
@@ -119,13 +119,13 @@ func recordWrittenRules(configDir, path string, rules []string) error {
 	}
 	// Written beside the file and renamed over it, as the enrolment record is:
 	// a run interrupted partway through a truncating write leaves a record that
-	// does not parse, which readWrittenRules takes for having written nothing.
+	// does not parse, which stops the next write.
 	_, err = hostfs.FS{}.WriteFileExpecting(writtenRulesPath(configDir), append(body, '\n'), 0o600, before)
 	return err
 }
 
 // unchangedSince refuses a removal whose caller read a record that has since
-// been replaced. writeFileExpecting makes the same check for a write, under the
+// been replaced. WriteFileExpecting makes the same check for a write, under the
 // temporary name it holds; a removal has no such name to hold, so the window
 // between this and the unlink is open. It is narrower than the one it closes,
 // which spans the caller's whole read-modify-write.

@@ -121,8 +121,8 @@ func TestTheWrittenRecordRoundTripsPerFile(t *testing.T) {
 }
 
 // A record that is not there, or will not parse, reads as having written
-// nothing. Refusing to render over it would make this file matter more than it
-// is: it is a note about what to clean up, not a boundary.
+// nothing to a caller that only compares. A write is stopped by one that will
+// not parse: see TestAMalformedRecordStopsTheWriteAndIsKept.
 func TestAnUnreadableRecordReadsAsNothingWritten(t *testing.T) {
 	dir := t.TempDir()
 	if got := ReadWrittenRules(dir); len(got) != 0 {

@@ -46,7 +46,7 @@ func layoutWithPath(path string) hostlayout.Layout {
 // agent would read a file it cannot parse, and every rule in it -- including the
 // ones protecting everything else -- would be gone.
 func TestHostilePathsKeepTheAgentFilesParseable(t *testing.T) {
-	// One shape of data now: an account file renders against the same pluginData
+	// One shape of data now: an account file renders against the same PluginData
 	// a tree's does, the layout inside it, so that one which is a program can
 	// name the binary it execs.
 	perProject := []string{"agent/claude/settings.local.json.tmpl"}

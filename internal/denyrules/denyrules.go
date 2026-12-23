@@ -1,11 +1,11 @@
-// Package denyrules holds the command vocabulary the guard's path rules are
-// built from, and the shape those rules take.
+// Package denyrules holds the command vocabulary the path rules are built
+// from, the shape those rules take, and the catalogue of what a host refuses.
 //
-// Its own package because both sides need it and neither may import the other:
-// internal/install renders the shipped pattern file from the protected set it
-// already holds, and internal/guard builds the same rules at run time for a
-// config directory the file did not name. A copy in each would be two lists
-// that agree until one of them is edited.
+// Its own package because every tier reads it: internal/agentcfg renders the
+// shipped pattern file and each agent's rules from it, internal/guard builds
+// the same rules at run time for a config directory the file did not name, and
+// internal/broker compiles them for a brokered command. A copy in each would be
+// lists that agree until one of them is edited.
 package denyrules
 
 // The command alternations the path rules share. Readers carry interpreters and
@@ -18,6 +18,7 @@ package denyrules
 // of it, and `sops -d` on somebody else's file is that host's business. Keeping
 // them in the vocabulary refuses the first and leaves the second, where a rule
 // on the verb refused every use of the tool anywhere.
+//
 // The list is generous because it costs nothing to be: a rule fires only where
 // one of these appears together with a path this host protects, so a word here
 // refuses nothing an agent does anywhere else. What decided the additions is

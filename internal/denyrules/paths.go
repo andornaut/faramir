@@ -43,7 +43,7 @@ func NormalizePaths(command string) string {
 var pathWord = regexp.MustCompile(`[^\s"';&|()]*/[^\s"';&|()]*`)
 
 // binding is a path bound to a shell variable, by an assignment or by the list
-// of a for loop. The rules above read left to right, so a command has to appear
+// of a for loop. The read rules run left to right, so a command has to appear
 // before the path it reaches: `cat ~/.ssh/id_rsa` is refused and
 // `p=~/.ssh/id_rsa; cat $p` is not, the reader arriving after the only mention
 // of the file. Matching the binding refuses naming the path at all, whatever is
@@ -56,7 +56,7 @@ var pathWord = regexp.MustCompile(`[^\s"';&|()]*/[^\s"';&|()]*`)
 // An assignment's value is one word, ending at the first unquoted space, or a
 // quoted string, which holds spaces and ends at the closing quote. Both, or a
 // path quoted because it has a space in it would be named here and not seen,
-// while the read rules a few lines up cross the same space with ArgSpan.
+// while the read rules cross the same space with ArgSpan.
 // "Local Storage" is such a path, and the reason the bare form is not enough.
 //
 // What keeps the quoted form from reaching prose is pathStartBound rather than
@@ -243,8 +243,8 @@ func DirUnder(home, dir string) string {
 // What it does not reach: a wildcard higher up the path (`~/.s*/id_rsa`), a
 // character class standing in for a literal (`~/.ssh/id_[r]sa`), a second
 // wildcard in the trailing half (`id_*s*`), and any path a command builds at run
-// time. Those are the limits the rules already have, and
-// this is the list that catches an accident.
+// time. Those are the limits the rules already have, and this is the list that
+// catches an accident.
 func globUnder(home, path string) string {
 	// A prefix entry knows the start of the name and not the end of it, so the
 	// suffix half below has nothing to constrain: any pattern whose literal
@@ -295,6 +295,7 @@ func globUnder(home, path string) string {
 	// refuses the pattern that might.
 	//
 	// Longest first, which is how a reader checks them.
+	//
 	// quotePath rather than QuoteMeta, as the directory half uses: a name holding
 	// a space is written `Local\ Storage` as often as it is quoted, and a glob
 	// rule that took only the quoted spelling would leave the escaped one open on

@@ -17,6 +17,7 @@
 //   - The two ledgers a later run reads back: which rules were written into
 //     which file, and which trees were enrolled for which agents.
 //
-// It writes no agent files itself and reports no findings. Enrolling a tree is
-// internal/install's; saying whether one has drifted is its doctor's.
+// It decides nothing about when a file is written and reports no findings.
+// Enrolling a tree is internal/enrol's; saying whether one has drifted is
+// internal/doctor's.
 package agentcfg

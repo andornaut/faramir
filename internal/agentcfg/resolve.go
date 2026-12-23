@@ -13,9 +13,6 @@ import (
 	"github.com/andornaut/faramir/internal/hostfs"
 )
 
-// Which agents an enrolment configures: the names an operator gave, and what
-// `auto` finds on the host.
-
 // Auto is the --agent value that means "whichever ones are here", and the
 // default on both commands. A name alongside it is configured whether or not
 // it is here, so `--agent auto --agent pi` reads as "what is installed, plus
@@ -58,6 +55,7 @@ func Known() []string {
 // Naming an agent configures it whether or not it is here and auto only adds
 // what it finds, so the result is the union of the two. Returned in a fixed
 // order, so a report reads the same twice.
+//
 // home is the agent account's home, consulted for an agent that keeps nothing
 // of its own beside a project; empty where the caller has none to give, which
 // leaves such an agent undetected rather than guessed at.
@@ -109,10 +107,10 @@ func detect(scope Scope, dir string) []string {
 }
 
 // detectForEnrolment is the question auto puts: which agents should this run
-// configure here. It is Detect plus the home fallback, which is a
-// different question from what a tree carries. [enrolled] asks that other one
-// and keeps Detect, an agent's enrolment record being what a tree still
-// shows rather than what the host has installed.
+// configure here. It is detect plus the home fallback, which is a different
+// question from what a tree carries. StillEnrolled asks that other one, an
+// agent's enrolment record being what a tree still shows rather than what the
+// host has installed.
 func detectForEnrolment(scope Scope, dir, home string) []string {
 	out := detect(scope, dir)
 	if scope != ScopeTree || home == "" {

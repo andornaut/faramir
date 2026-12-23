@@ -207,8 +207,8 @@ func RuleEntries(data []byte) (map[string]bool, error) {
 }
 
 // DenyEntries is the rules that refuse: strings inside an array under a "deny"
-// key, and keys whose own value is "deny". ruleEntries above stays the wide
-// set for staleRules, which asks about presence rather than direction;
+// key, and keys whose own value is "deny". RuleEntries above stays the wide
+// set for StaleRules, which asks about presence rather than direction;
 // coverage asked with the wide set read an operator's own allow entry as a
 // refusal of the path it grants.
 func DenyEntries(data []byte) (map[string]bool, error) {
@@ -373,7 +373,7 @@ func OneSectionPerFile(files []SectionTarget) []SectionTarget {
 }
 
 // SectionTarget is one file the section goes into, with what heads it where
-// this creates it. See sectionFile.
+// this creates it. See SectionFile.
 type SectionTarget struct {
 	Path string
 	Head string

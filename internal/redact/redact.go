@@ -5,8 +5,9 @@
 // value the printing program mangled on the way out: colour codes spliced in,
 // base64 line wrapping, URL escaping, shell quoting.
 //
-// Everything index-sensitive works on []rune, a byte-offset slice being able to
-// cut a multi-byte character in half.
+// The stream holds its buffer as []rune, a byte-offset cut being able to split
+// a multi-byte character. The matcher works in byte spans, which are mapped
+// back onto it.
 //
 // Four stages, a file each, and each exists for a case the stage itself does
 // not make obvious:

@@ -136,6 +136,7 @@ type File struct {
 	// so group-readable is what the rest of the tree is, and group-writable is
 	// what these must never be, .claude/settings.local.json naming the PreToolUse
 	// hook.
+	//
 	// It keeps the group from writing through the file and not from replacing it,
 	// unlink being a permission on the directory. See sharetree.Options.Keep.
 	Mode os.FileMode
@@ -173,9 +174,7 @@ type File struct {
 // not change with which half of the family `--agent` named.
 const antigravityFamily = "antigravity"
 
-// agySettingsFile is the CLI's own deny-rules file, named here as well as in
-// its target because the coverage check has to know which file cannot express
-// four of the five name-pattern kinds.
+// agySettingsFile is the CLI's own deny-rules file.
 const agySettingsFile = ".gemini/antigravity-cli/settings.json"
 
 // The files an Antigravity enrolment writes into a tree. Named once: a path
@@ -186,9 +185,9 @@ const (
 	piExtensionAsset = "agent/pi/extension.ts.tmpl"
 	// The folder Pi Roam loads faramir's plugin from, under a home.
 	piRoamPlugin = ".config/pi/plugins/faramir"
-	// The plugin the two plugin hosts load, written into a tree by an enrolment
-	// and into a home by `init`. One asset: the two copies differ only in what
-	// the guard is asked, which is rendered.
+	// The plugin the two plugin hosts load, written into a home by `init`. One
+	// asset: the two copies differ only in what the guard is asked, which is
+	// rendered.
 	pluginAsset = "agent/plugin.js.tmpl"
 	// Antigravity's own MCP registration. faramir writes none: the broker is
 	// reached through the binary, which is installed for the account and needs no
@@ -213,10 +212,9 @@ const (
 //
 // Said on every run rather than only on the one that wrote the files, and left
 // out once Codex trusts every hook the run wrote, at both scopes: see
-// codextrust.NoteStands.
-// Trust is reported afterwards as well, `doctor` failing on a hook Codex will not run;
-// how Codex was started is not something a later run can know, and is said here
-// alone.
+// codextrust.NoteStands. Trust is reported afterwards as well, `doctor` failing
+// on a hook Codex will not run; how Codex was started is not something a later
+// run can know, and is said here alone.
 const codexNote = "Codex skips untrusted hooks: open `/hooks` in Codex in each affected " +
 	"project to review and trust this hook. Run Codex without its own sandbox " +
 	"(`codex --dangerously-bypass-approvals-and-sandbox`)"
@@ -237,10 +235,9 @@ var Targets = map[string]*Target{
 		// the one thing that suppresses a permission prompt: the hook that
 		// rewrites a command has to approve it, and that approval covers every
 		// command the deny list does not name. An operator accepts that per
-		// tree, by enrolling it. The
-		// tree instructions file below is the other thing a tree gets. Everything
-		// else Claude Code gets is account-wide, including a deny-only copy of
-		// this hook.
+		// tree, by enrolling it. The tree instructions file below is the other
+		// thing a tree gets. Everything else Claude Code gets is account-wide,
+		// including a deny-only copy of this hook.
 		Files: []File{
 			{Path: ".claude/settings.local.json", Asset: "agent/claude/settings.local.json.tmpl", Mode: 0o640, Merge: true, Local: true},
 		},
