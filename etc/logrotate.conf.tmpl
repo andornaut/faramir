@@ -8,7 +8,7 @@
 #
 # 0600 on create, matching what the broker opens with; logrotate would otherwise
 # apply the daemon's umask.
-{{.LogDir}}/audit.log {
+{{.AuditLogPath}} {
     su {{.BrokerUser}} {{.BrokerGroup}}
     create 0600 {{.BrokerUser}} {{.BrokerGroup}}
     weekly
