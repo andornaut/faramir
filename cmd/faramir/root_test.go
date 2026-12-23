@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"io"
+	"os"
 	"strings"
 	"testing"
 	"unicode"
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andornaut/faramir/internal/cli"
+	"github.com/andornaut/faramir/internal/testio"
 )
 
 // A subcommand the dispatcher accepts but neither cli.Operator nor cli.Internal
@@ -262,5 +264,50 @@ func TestNoTwoCommandsShareADescription(t *testing.T) {
 	walk(root)
 	if len(seen) < 20 {
 		t.Fatalf("only %d description(s) collected; the root was not assembled", len(seen))
+	}
+}
+
+// A topic help cannot find is a wrong invocation, as the same word is after
+// `faramir`: cobra's own answer is the nearest command's help and exit 0.
+func TestHelpRefusesACommandThatIsNotThere(t *testing.T) {
+	for _, args := range [][]string{{"help", "bogus"}, {"help", "block", "bogus"}} {
+		said, code := testio.CaptureStderr(t, func() int { return run(args) })
+		if code != 2 {
+			t.Errorf("faramir %s = %d, want 2", strings.Join(args, " "), code)
+		}
+		if !strings.Contains(said, `unknown command "bogus"`) {
+			t.Errorf("faramir %s wrote %q, want it to name the word", strings.Join(args, " "), said)
+		}
+	}
+	_, code := testio.CaptureStdout(t, func() int { return run([]string{"help", "block", "ls"}) })
+	if code != 0 {
+		t.Errorf("faramir help block ls = %d, want 0", code)
+	}
+}
+
+// The help says which operator commands need no root, and the guard leaves the
+// same ones open to the agent.
+func TestTheOperatorGroupTitleNamesTheReadOnlyCommands(t *testing.T) {
+	const want = "Operator commands (need root, except doctor, block ls, link ls and reader ls):"
+	if title := operatorGroupTitle(); title != want {
+		t.Errorf("title = %q, want %q", title, want)
+	}
+}
+
+// Both root refusals open the way every other failure does: the command, a
+// colon, the reason.
+func TestARootRefusalIsLabelledLikeAnyOtherFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root is not refused")
+	}
+	said, _ := testio.CaptureStderr(t, func() int {
+		requireRootToAnswer("sudo ls")
+		requireRoot("logs")
+		return 0
+	})
+	for _, label := range []string{"sudo ls", "logs"} {
+		if want := "faramir " + label + ": must run as root"; !strings.Contains(said, want) {
+			t.Errorf("wrote %q, want it to contain %q", said, want)
+		}
 	}
 }

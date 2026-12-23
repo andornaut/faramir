@@ -166,3 +166,16 @@ func TestTheAncestryReachesPastTheProcessesBetween(t *testing.T) {
 		seen[pid] = true
 	}
 }
+
+// A refusal is one line saying why. The helper runs outside the root command,
+// so cobra's "Error:" line and usage block are its own to silence.
+func TestAPamRefusalPrintsNoUsage(t *testing.T) {
+	t.Setenv("PAM_TYPE", "session")
+	said, code := testio.CaptureStderr(t, func() int { return runPamEscalateCommand(nil) })
+	if code == 0 {
+		t.Fatal("authenticated a sudo outside the auth stage")
+	}
+	if strings.Contains(said, "Usage:") || strings.Contains(said, "Error:") {
+		t.Errorf("wrote %q, want the reason alone", said)
+	}
+}

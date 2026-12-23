@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/guard"
+	"github.com/andornaut/faramir/internal/sopstest"
 	"github.com/andornaut/faramir/internal/testio"
 )
 
@@ -447,5 +448,20 @@ func TestAKindWithNoSectionWrittenOutStillGetsOne(t *testing.T) {
 	// And a listing carrying only the kinds it knows names no empty section.
 	if got := builtInKinds(rows[:2]); !slices.Equal(got, []string{kindPath, kindCommand}) {
 		t.Errorf("kinds = %v, want only the two present", got)
+	}
+}
+
+// The readers go through the writer every other listing uses, so the document
+// is indented like theirs and a failed write is not a success.
+func TestReaderLsPrintsItsJSONLikeTheOtherListings(t *testing.T) {
+	dir := t.TempDir()
+	atConfigDir(t, dir)
+	sopstest.WriteRule(t, filepath.Join(dir, ".sops.yaml"), recipientOne)
+	out, code := testio.CaptureStdout(t, func() int { return runReaderList(readerFlags{json: true}) })
+	if code != 0 {
+		t.Fatalf("exit %d, want 0: %s", code, out)
+	}
+	if want := "[\n  \"" + recipientOne + "\"\n]\n"; out != want {
+		t.Errorf("printed %q, want %q", out, want)
 	}
 }
