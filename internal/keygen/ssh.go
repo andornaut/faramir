@@ -28,21 +28,19 @@ func SSH(path, comment string) (public string, created bool, err error) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		_ = handle.Close()
-		_ = os.Remove(path)
-		return "", false, err
+		return "", false, discard(path, err)
 	}
 	block, err := ssh.MarshalPrivateKey(priv, comment)
 	if err != nil {
 		_ = handle.Close()
-		_ = os.Remove(path)
-		return "", false, err
+		return "", false, discard(path, err)
 	}
-	if _, err := handle.Write(pem.EncodeToMemory(block)); err != nil {
+	if _, err := write(handle, pem.EncodeToMemory(block)); err != nil {
 		_ = handle.Close()
-		return "", false, err
+		return "", false, discard(path, err)
 	}
 	if err := settle(handle); err != nil {
-		return "", false, err
+		return "", false, discard(path, err)
 	}
 	signer, err := ssh.NewPublicKey(pub)
 	if err != nil {
@@ -54,7 +52,8 @@ func SSH(path, comment string) (public string, created bool, err error) {
 	// 0644: the public half is copied into authorized_keys on every managed
 	// host.
 	if err := os.WriteFile(path+".pub", []byte(line), 0o644); err != nil { //nolint:gosec
-		return "", false, err
+		// A private key with no public half fails every later call.
+		return "", false, discard(path, err)
 	}
 	return line[:len(line)-1], true, nil
 }

@@ -44,17 +44,14 @@ func Age(path string) (recipient string, created bool, err error) {
 	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		_ = handle.Close()
-		_ = os.Remove(path)
-		return "", false, err
+		return "", false, discard(path, err)
 	}
-	if _, err := handle.WriteString(formatAge(id, id.Recipient().String())); err != nil {
+	if _, err := write(handle, []byte(formatAge(id, id.Recipient().String()))); err != nil {
 		_ = handle.Close()
-		return "", false, err
+		return "", false, discard(path, err)
 	}
-	// Reported rather than swallowed: the key would be short, and O_EXCL means
-	// the next attempt refuses to overwrite it.
 	if err := settle(handle); err != nil {
-		return "", false, err
+		return "", false, discard(path, err)
 	}
 	return id.Recipient().String(), true, nil
 }
@@ -199,6 +196,19 @@ func AgeRecipient(path string) (string, error) {
 		return "", fmt.Errorf("no age identity or recipient in %s", path)
 	}
 	return found, nil
+}
+
+// write is a variable so a test can fail it.
+var write = (*os.File).Write
+
+// discard removes the key file this call created with O_EXCL and returns
+// cause. A short key left behind would make every later call refuse to
+// replace it.
+func discard(path string, cause error) error {
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("%w; the partial key %s was not removed, remove it by hand: %w", cause, path, err)
+	}
+	return cause
 }
 
 // settle syncs the identity and its directory entry before reporting success.
