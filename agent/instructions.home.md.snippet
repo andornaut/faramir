@@ -41,4 +41,11 @@ asked for that command.
   - `escalation_in_progress`, reported as `faramir run: escalation_in_progress:
     <reason>` with the command not run: another brokered `sudo` command is
     pending or running. Run it again once that one finishes.
+  - `broker_stopped`: the broker stopped before an answer. Run it again, and
+    tell the operator if that fails too.
+  - `unnamed_question`: the broker could not file the question. Run it again.
+  - `unowned_run`: no running brokered command made the request. Run it again
+    only in the `faramir run` form above.
+  - `no_grant`: this host grants no escalation. Do not run it again; tell the
+    operator.
 {{- end}}
