@@ -39,6 +39,22 @@ func TestEverySubcommandIsNamedForTheGuard(t *testing.T) {
 	}
 }
 
+// Help lists every internal command in one group, so none is reachable and
+// undocumented.
+func TestEveryInternalCommandIsListedInItsGroup(t *testing.T) {
+	root := newRootCmd()
+	for _, name := range cli.Internal {
+		c, _, err := root.Find([]string{name})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if c.Hidden || c.GroupID != groupInternal {
+			t.Errorf("%s: hidden = %v, group = %q; want it listed under %q",
+				name, c.Hidden, c.GroupID, groupInternal)
+		}
+	}
+}
+
 // The listing is one column of descriptions, and `help` and `completion` are
 // cobra's: it writes "Help about any command", so a lowercase description
 // beside that one reads as a command of a different kind rather than as one

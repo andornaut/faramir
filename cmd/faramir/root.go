@@ -121,7 +121,7 @@ func newRootCmd() *cobra.Command {
 	root.AddGroup(
 		&cobra.Group{ID: groupAgent, Title: "Commands:"},
 		&cobra.Group{ID: groupOperator, Title: operatorGroupTitle()},
-		&cobra.Group{ID: groupInternal, Title: "Internal commands (run by systemd, PAM, doctor and the coding agent):"},
+		&cobra.Group{ID: groupInternal, Title: "Internal commands (run by systemd, PAM, faramir itself and the coding agent):"},
 	)
 
 	root.SetVersionTemplate("faramir {{.Version}}\n")

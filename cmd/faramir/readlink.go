@@ -26,10 +26,10 @@ import (
 func newReadLinkCmd() *cobra.Command {
 	var path, kind, key string
 	c := &cobra.Command{
-		Use:    "read-link --path FILE --type TYPE [--key KEY]",
-		Short:  "Report whether this account can read a linked secret",
-		Hidden: true,
-		Args:   noArgs,
+		Use:     "read-link --path FILE --type TYPE [--key KEY]",
+		Short:   "Report whether this account can read a linked secret",
+		GroupID: groupInternal,
+		Args:    noArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if path == "" || kind == "" {
 				return usagef("--path and --type are required")
