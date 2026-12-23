@@ -18,14 +18,14 @@ import (
 )
 
 // A caller parsing stdout gets a value whether or not anything is waiting, and
-// reads which of the two it was off the status rather than off the array.
+// reads which of the two it was off the array: the status is 0 for both.
 func TestListEscalationsAsJSONIsAnArrayEitherWay(t *testing.T) {
 	t.Run("nothing waiting", func(t *testing.T) {
 		out, code := testio.CaptureStdout(t, func() int {
 			return listEscalations(socktest.AnsweringBroker(t, map[string]any{"questions": nil}), true, termui.Palette{})
 		})
-		if code != 1 {
-			t.Errorf("code = %d, want 1 with nothing waiting", code)
+		if code != 0 {
+			t.Errorf("code = %d, want 0 with nothing waiting", code)
 		}
 		var questions []escalation.Question
 		if err := json.Unmarshal([]byte(out), &questions); err != nil {
@@ -67,8 +67,8 @@ func TestListEscalationsAsJSONIsAnArrayEitherWay(t *testing.T) {
 		}
 	})
 
-	// A broker that refused exits 1, as nothing waiting does, so the listing is
-	// the only thing telling the two apart and a refusal must print none.
+	// A broker that refused exits 1 and prints no listing: an empty array there
+	// would report a host as quiet when the question was not answered.
 	t.Run("refused", func(t *testing.T) {
 		out, code := testio.CaptureStdout(t, func() int {
 			return listEscalations(socktest.AnsweringBroker(t, map[string]any{
@@ -82,4 +82,20 @@ func TestListEscalationsAsJSONIsAnArrayEitherWay(t *testing.T) {
 			t.Errorf("stdout carries a listing for a refused request: %q", out)
 		}
 	})
+}
+
+// The text listing answers a quiet host with status 0 and nothing on stdout, so
+// a script reads quiet from the output and failure from the status.
+func TestListEscalationsExitsZeroWithNothingWaiting(t *testing.T) {
+	var out string
+	_, code := testio.CaptureStderr(t, func() int {
+		stdout, code := testio.CaptureStdout(t, func() int {
+			return listEscalations(socktest.AnsweringBroker(t, map[string]any{"questions": nil}), false, termui.Palette{})
+		})
+		out = stdout
+		return code
+	})
+	if code != 0 || out != "" {
+		t.Errorf("code = %d, stdout = %q; want 0 and nothing", code, out)
+	}
 }

@@ -83,8 +83,9 @@ func newSudoListCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   useLs,
 		Short: "List pending escalations",
-		Long: "Exits 0 for pending requests, 1 for none, and 69 when the\n" +
-			"broker cannot be reached.",
+		Long: "Exits 0 whether or not a request is pending, 1 when the broker\n" +
+			"refuses, and 69 when it cannot be reached. With nothing pending,\n" +
+			"stdout is empty, or an empty array under --json.",
 		Args: noArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			paint := paletteOf(when)
@@ -182,7 +183,7 @@ func newRejectCmd() *cobra.Command {
 // named. It prints what it refused first, so the scrollback says which command
 // was turned down.
 func rejectWaiting(socketPath string, asJSON bool, paint termui.Palette) int {
-	questions, code, _ := waiting("sudo reject", socketPath, "rejected")
+	questions, code := waiting("sudo reject", socketPath, "rejected")
 	if len(questions) == 0 {
 		return code
 	}
@@ -194,56 +195,54 @@ func rejectWaiting(socketPath string, asJSON bool, paint termui.Palette) int {
 	return answer("sudo reject", socketPath, questions[0].ID, false, asJSON)
 }
 
-// waiting is the questions outstanding and the status to exit with: 0, or 1 for
-// nothing waiting. failed is a request that did not succeed, with the status it
-// exits with: 69 for a broker that could not be reached, 1 for one that
-// refused. One question, never a queue, so the caller indexes rather than
-// loops.
-func waiting(prog, socketPath, verb string) (questions []escalation.Question, code int, failed bool) {
+// pending is the questions outstanding. failed is a request that did not
+// succeed, already reported, with the status it exits with: 69 for a broker that
+// could not be reached, 1 for one that refused. One question, never a queue, so
+// a caller answering indexes rather than loops.
+func pending(prog, socketPath string) (questions []escalation.Question, code int, failed bool) {
 	questions, _, err := brokerclient.Escalations(socketPath, 0, "", "")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "faramir %s: %v\n", prog, err)
 		return nil, brokerclient.FailureCode(err), true
 	}
-	if len(questions) == 0 {
-		fmt.Fprintf(os.Stderr, "no pending escalation to be %s\n", verb)
-		return nil, 1, false
-	}
 	return questions, 0, false
 }
 
+// waiting is pending for a command that answers a question, where nothing
+// waiting is a failure: said on stderr, with status 1.
+func waiting(prog, socketPath, verb string) (questions []escalation.Question, code int) {
+	questions, code, failed := pending(prog, socketPath)
+	if !failed && len(questions) == 0 {
+		fmt.Fprintf(os.Stderr, "no pending escalation to be %s\n", verb)
+		return nil, 1
+	}
+	return questions, code
+}
+
 // listEscalations reports what is waiting and returns, for a look rather than a
-// vigil. Non-zero on nothing waiting, so a script can tell the two apart.
+// vigil. Nothing waiting is an answer and exits 0, so a non-zero status always
+// means the question was not answered. A caller tells quiet from busy by the
+// output: no question on stdout, or an empty array under --json. A request that
+// failed prints no listing at all: an empty array there would say the host is
+// quiet.
 func listEscalations(socketPath string, asJSON bool, paint termui.Palette) int {
-	questions, code, failed := waiting("sudo ls", socketPath, "approved")
+	questions, code, failed := pending("sudo ls", socketPath)
+	if failed {
+		return code
+	}
 	if asJSON {
-		return listAsJSON(questions, code, failed)
+		if questions == nil {
+			questions = []escalation.Question{}
+		}
+		return printJSON("sudo ls", questions)
 	}
 	if len(questions) == 0 {
-		return code
+		fmt.Fprintln(os.Stderr, "no pending escalation")
 	}
 	for _, question := range questions {
 		sudoprompt.PrintQuestion(question, paint)
 	}
 	return 0
-}
-
-// listAsJSON is the listing for a caller parsing stdout, carrying the same
-// status as the text form. Nothing waiting is an empty array rather than an
-// empty stdout, the status saying which it is. A request that failed, whether
-// the broker could not be reached or refused it, prints nothing at all: an
-// empty array there would say the host is quiet.
-func listAsJSON(questions []escalation.Question, code int, failed bool) int {
-	if failed {
-		return code
-	}
-	if questions == nil {
-		questions = []escalation.Question{}
-	}
-	if rc := printJSON("sudo ls", questions); rc != 0 {
-		return rc
-	}
-	return code
 }
 
 // watchEscalations is the shape an operator leaves running: it blocks until a

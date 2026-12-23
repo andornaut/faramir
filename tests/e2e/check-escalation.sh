@@ -269,6 +269,15 @@ out=$(/usr/local/bin/faramir sudo approve "$ID" 2>&1); code=$?
 wait $RUN 2>/dev/null
 quiesce
 
+# A quiet host is an answer, not a failure: the listing is what says nothing
+# is waiting, and a non-zero status is left for a request that did not succeed.
+out=$(/usr/local/bin/faramir sudo ls 2>/dev/null); code=$?
+[ $code -eq 0 ] && [ -z "$out" ] && ok "listing a quiet host exits 0 and prints no question" \
+  || bad "listing a quiet host exited $code and printed: ${out:0:110}"
+out=$(/usr/local/bin/faramir sudo ls --json 2>/dev/null); code=$?
+[ $code -eq 0 ] && [ "$out" = "[]" ] && ok "and --json prints an empty array" \
+  || bad "listing a quiet host as JSON exited $code and printed: ${out:0:110}"
+
 out=$(/usr/local/bin/faramir sudo reject 2>&1); code=$?
 [ $code -ne 0 ] && ok "a bare deny with nothing waiting is an error" || bad "deny with no question: exit $code"
 
