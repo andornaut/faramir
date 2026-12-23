@@ -249,13 +249,15 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 // rather than answered late: a hook that outlasts its host's timeout may be
 // taken as allowing the call.
 func TestACommandThatCannotBeReadToItsEndIsRefused(t *testing.T) {
+	// The timeout the hook templates under agent/ give the guard.
+	const hookTimeout = 10 * time.Second
 	for name, command := range map[string]string{
 		"nested substitutions": strings.Repeat("echo $(", 4000) + "true" + strings.Repeat(")", 4000),
 		"a chain of runners":   strings.Repeat("sudo -n ", 4000) + "true",
 	} {
 		start := time.Now()
 		match, refused := matchCommand(command)
-		if elapsed := time.Since(start); elapsed > 2*time.Second {
+		if elapsed := time.Since(start); elapsed > hookTimeout {
 			t.Errorf("%s: took %v", name, elapsed)
 		}
 		if !refused || match.pattern != unchecked {
@@ -268,7 +270,7 @@ func TestACommandThatCannotBeReadToItsEndIsRefused(t *testing.T) {
 	if _, refused := matchCommand(flags); refused {
 		t.Error("4000 flag pairs were refused")
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := time.Since(start); elapsed > hookTimeout {
 		t.Errorf("4000 flag pairs took %v", elapsed)
 	}
 }
