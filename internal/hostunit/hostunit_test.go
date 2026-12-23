@@ -1,11 +1,11 @@
 package hostunit
 
 import (
-	"time"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/andornaut/faramir/internal/hostlayout"
 )

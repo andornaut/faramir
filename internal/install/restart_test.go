@@ -32,9 +32,11 @@ func restartHost(t *testing.T, written, started time.Time) (*runner, map[string]
 		ConfigFile: filepath.Join(dir, "conf", "config.toml"),
 		SSHKey:     filepath.Join(dir, "conf", "id_ed25519"),
 	}
-	files := []string{filepath.Join(layout.BinDir, "faramir"), layout.ConfigFile, layout.SSHKey}
+	units := slices.Concat(hostunit.Sockets, hostunit.Services)
+	files := make([]string, 0, 3+len(units))
+	files = append(files, filepath.Join(layout.BinDir, "faramir"), layout.ConfigFile, layout.SSHKey)
 	states, starts := map[string]string{}, map[string]time.Time{}
-	for _, unit := range slices.Concat(hostunit.Sockets, hostunit.Services) {
+	for _, unit := range units {
 		files = append(files, hostunit.Path(unit))
 		states[unit], starts[unit] = hostunit.Active, started
 	}
