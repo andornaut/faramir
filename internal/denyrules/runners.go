@@ -77,6 +77,9 @@ var runners = map[string]runner{
 	"flock":    {argFlags: "wE", operands: 1, scriptFlags: "c"},
 	"parallel": {argFlags: "jS"},
 	"trap":     {},
+	// `faramir redact -- COMMAND` runs the command itself. The command of
+	// `faramir run` goes to the broker, which checks it there.
+	"faramir": {subcommands: []string{"redact"}},
 }
 
 var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)

@@ -103,6 +103,7 @@ Input | Result
 --- | ---
 The bare name, quoted or not, or any path to the binary, with or without `sudo` and its flags | Refused
 Any command run as a faramir service account through `sudo -u`, `su` or `runuser` | Refused
+Any `faramir` subcommand run as another account through `su` or `runuser`, as under `sudo` | Refused
 After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized runner, by name or by path | Refused
 In `$( )`, backticks, `( )`, `{ }` or an `if`, `for` or `while` body | Refused
 In a script given to a shell with `-c`, to `eval`, to `trap`, to `find -exec` or to a runner that takes one string, such as `su -c`, `env -S`, `watch`, `tmux send-keys` or screen's `stuff`, at any depth of quoting | Refused

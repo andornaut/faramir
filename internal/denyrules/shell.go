@@ -21,6 +21,9 @@ type Commands struct {
 	// inner text once per level, which is quadratic without a bound.
 	budget   int
 	exceeded bool
+	// switched counts the su and runuser calls being read into. A call inside
+	// one runs as another account, as a call behind sudo does.
+	switched int
 }
 
 // The derived text allowed per input: a fixed part, and a part that grows with
@@ -132,6 +135,12 @@ func (c *Commands) add(argv []string, depth int) {
 		cleaned := strings.Join(cleanedArgs, " ")
 		c.calls = append(c.calls, commandCall{original: cleaned, masked: maskArgumentSpaces(cleanedArgs, cleaned)})
 	}
+	if c.switched > 0 && c.spend(len(line)) {
+		// Held a second time in sudo's spelling, so the rules written for a
+		// command under sudo answer for one under su. The two prefixes are the
+		// same length, which keeps the matched text aligned with what is shown.
+		c.calls = append(c.calls, commandCall{original: shownSwitch + line, masked: asSudo + masked})
+	}
 	c.handOn(argv, depth)
 }
 
@@ -172,6 +181,10 @@ func (c *Commands) handOn(argv []string, depth int) {
 	case name == "find":
 		c.findExec(argv[1:], depth)
 	default:
+		if switchesUser(name) {
+			c.switched++
+			defer func() { c.switched-- }()
+		}
 		commands, scripts := runnerHandsOn(argv)
 		for _, script := range scripts {
 			c.parse(script, depth+1)
@@ -185,6 +198,17 @@ func (c *Commands) handOn(argv []string, depth int) {
 			c.add(argv[i:], depth)
 		}
 	}
+}
+
+// A call su or runuser runs, as it is shown in a refusal and as the rules read
+// it.
+const (
+	shownSwitch = "su -c "
+	asSudo      = "sudo  "
+)
+
+func switchesUser(name string) bool {
+	return name == "su" || name == "runuser"
 }
 
 // typed is a command string as the runner delivers it. screen's `stuff` types
@@ -325,6 +349,11 @@ func (w *walk) statement(stmt *syntax.Stmt) {
 	argv := w.argv(stmt.Cmd)
 	fed := w.fed[stmt]
 	shell := readsScript(argv)
+	if shell && switchesUser(filepath.Base(argv[0])) {
+		// The heredoc su reads runs as the other account too.
+		w.switched++
+		defer func() { w.switched-- }()
+	}
 	for _, redirect := range stmt.Redirs {
 		switch {
 		case redirect.Hdoc != nil:

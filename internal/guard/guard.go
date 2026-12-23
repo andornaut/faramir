@@ -40,7 +40,8 @@ func decide(command string) (string, bool) {
 func matchCommand(command string) (commandMatch, bool) {
 	// A backslash before a newline joins two lines, so the word after it is
 	// not at the start of a command.
-	stripped := stripFaramirCalls(strings.ReplaceAll(command, "\\\n", ""))
+	joined := strings.ReplaceAll(command, "\\\n", "")
+	stripped := stripFaramirCalls(joined)
 	parts := denyrules.Segments(stripped)
 	segments := make([]segmentSpellings, len(parts))
 	for i, part := range parts {
@@ -54,7 +55,11 @@ func matchCommand(command string) (commandMatch, bool) {
 		var match commandMatch
 		if declared, operator := commandRule(p.source), operatorRule(p.source); declared || operator {
 			if commands == nil {
-				commands = denyrules.ShellCommands(stripped)
+				// The whole line, faramir's own calls included, as the broker
+				// reads an argv: a rule matched from the start of a command
+				// does not read a call's arguments, and a call under su is
+				// refused for being faramir.
+				commands = denyrules.ShellCommands(joined)
 				if commands.Exceeded() {
 					return commandMatch{pattern: unchecked}, true
 				}
