@@ -156,9 +156,9 @@ grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi, pi-ro
 install -d -o op -g op /home/op/.claude
 out=$(agentStep)
 rm -rf /home/op/.claude
-grep -q 'no coding agent found' <<<"$out" \
-  && bad "a home carrying .claude was still read as carrying no agent: $out" \
-  || ok "and the same home with .claude in it is not: the marker is what auto reads"
+[ -n "$out" ] && ! grep -q 'no coding agent found' <<<"$out" \
+  && ok "and the same home with .claude in it is not: the marker is what auto reads" \
+  || bad "a home carrying .claude was still read as carrying no agent: [$out]"
 absent /home/op/.claude
 
 # Naming an agent configures it whether or not the home shows any sign of it,
@@ -166,9 +166,9 @@ absent /home/op/.claude
 # carries no detail when it has rules to write, so what says the name was taken
 # is that the nothing-to-write message is gone.
 out=$(agentStep --agent pi)
-grep -q 'no coding agent found' <<<"$out" \
-  && bad "naming pi in a bare home still reported nothing to write for: $out" \
-  || ok "and naming an agent writes for it whether or not the home shows a sign of it"
+[ -n "$out" ] && ! grep -q 'no coding agent found' <<<"$out" \
+  && ok "and naming an agent writes for it whether or not the home shows a sign of it" \
+  || bad "naming pi in a bare home still reported nothing to write for: [$out]"
 
 # A dry run answers and writes nothing, which is what makes the three checks
 # above safe to run against the account every later suite depends on.

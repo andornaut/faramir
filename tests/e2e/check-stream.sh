@@ -81,7 +81,8 @@ sys.stdout.write('.'*200 + '\n')" > /tmp/two.in
 out=$(redact < /tmp/two.in)
 grep -qF "$SECRET" <<<"$out" && bad "the first value leaked" || ok "two values on two boundaries: first redacted"
 grep -qF "$SECOND" <<<"$out" && bad "the second value leaked" || ok "second redacted"
-[ "$(grep -c "$TOKEN2" <<<"$out")" -ge 1 ] && ok "and both tokens are present" || bad "missing the second token"
+grep -qF "$TOKEN" <<<"$out" && grep -qF "$TOKEN2" <<<"$out" && ok "and both tokens are present" \
+  || bad "a token is missing: $(tail -c 120 <<<"$out")"
 
 head_ "3. the long renderings across a join"
 # The overlap is sized from the LONGEST rendering, not the value: hex is twice
@@ -156,8 +157,14 @@ fi
 python3 -c "
 import os,sys
 sys.stdout.write('.'*($CHUNK*2) + os.environ['SECRET'])" > /tmp/tail.in
-redact < /tmp/tail.in | grep -qF "$SECRET" && bad "the final flush missed the value" \
-  || ok "a value as the last bytes of a multi-chunk stream is redacted"
+out=$(redact < /tmp/tail.in)
+if grep -qF "$SECRET" <<<"$out"; then
+  bad "the final flush missed the value"
+elif grep -qF "$TOKEN" <<<"$out"; then
+  ok "a value as the last bytes of a multi-chunk stream is redacted"
+else
+  bad "the final flush printed no token, so the tail was lost: $(tail -c 120 <<<"$out")"
+fi
 
 head_ "5. the other shape: faramir redact -- command"
 # redactStream's second caller, which streams a child rather than a file.
