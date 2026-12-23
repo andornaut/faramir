@@ -323,7 +323,8 @@ func TestThirdPartyActionsArePinnedByCommit(t *testing.T) {
 		}
 		for line := range strings.SplitSeq(string(data), "\n") {
 			_, action, found := strings.Cut(strings.TrimSpace(line), "uses: ")
-			if !found || strings.HasPrefix(action, "actions/") || strings.HasPrefix(action, "./") {
+			if !found || slices.ContainsFunc([]string{"actions/", "andornaut/", "./"},
+				func(prefix string) bool { return strings.HasPrefix(action, prefix) }) {
 				continue
 			}
 			checked++

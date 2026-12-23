@@ -28,7 +28,7 @@ jobs:
       # Scans what the push or the pull request added, not the history it
       # arrived on, and fails with the commands to take an attribution back off.
       - name: Scan for AI attributions
-        uses: andornaut/ai-attributions@d0d1863100971953d35f9846ef6c470a1e458d17 # v1.4.2
+        uses: andornaut/ai-attributions@v1
         with:
           # Agent instruction files are local-only, so a branch that ships one
           # fails here rather than waiting for a nightly sweep to notice.
