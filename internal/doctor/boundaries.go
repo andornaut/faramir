@@ -1,11 +1,13 @@
 package doctor
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/andornaut/faramir/internal/asaccount"
 	"github.com/andornaut/faramir/internal/config"
@@ -22,14 +24,25 @@ import (
 // Asked as the uid the claim is about, root bypassing file modes, which is what
 // makes root a requirement here.
 
+// operatorProbeLimit bounds a probe run directly, as asaccount bounds one run
+// through runuser. A variable so a test can shorten it.
+var operatorProbeLimit = 2 * time.Minute
+
 // asOperator runs a command as the account the broker's socket admits, root not
 // being in that group. Directly when this already is them, runuser needing
 // root.
 func asOperator(opts Options, args ...string) (string, error) {
 	if os.Geteuid() != 0 || opts.AgentUser == "" {
-		return runcmd.Output(args[0], args[1:]...)
+		return runcmd.OutputWithin(operatorProbeLimit, args[0], args[1:]...)
 	}
 	return asaccount.Output(opts.AgentUser, args...)
+}
+
+// probeTimedOut reports whether a probe was stopped at its deadline, which is
+// a question that went unanswered and not an answer.
+func probeTimedOut(err error) bool {
+	failed, ok := errors.AsType[*runcmd.Error](err)
+	return ok && strings.HasPrefix(failed.Err.Error(), "timed out after ")
 }
 
 // diagnoseBoundaries runs every check that needs a uid other than this one.

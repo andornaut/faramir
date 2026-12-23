@@ -106,6 +106,9 @@ func reportSSHProbe(report *Report, cfg *config.Config, serves brokerServes, out
 	case sshProbeEmpty:
 		report.addf("ssh agent", StatusFailed, "the agent holds no key; place %s, "+
 			"then run `sudo systemctl restart faramir-broker`", cfg.Ssh.Key)
+	case sshProbeTimedOut:
+		report.unaskedf("ssh agent", 1, "the probe did not finish; not checked\n%s",
+			childCause(err))
 	case sshProbeUnreachable:
 		// Bounded: out is a brokered command's whole output, and a finding is a
 		// line an operator reads, not the record.
@@ -121,6 +124,7 @@ const (
 	sshProbeHasKey sshProbeResult = iota
 	sshProbeRefused
 	sshProbeEmpty
+	sshProbeTimedOut
 	sshProbeUnreachable
 )
 
@@ -136,6 +140,8 @@ func classifySSHProbe(out string, err error) sshProbeResult {
 		return sshProbeRefused
 	case strings.Contains(out, "no identities"):
 		return sshProbeEmpty
+	case probeTimedOut(err):
+		return sshProbeTimedOut
 	}
 	return sshProbeUnreachable
 }

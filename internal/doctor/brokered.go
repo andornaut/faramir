@@ -55,6 +55,11 @@ func diagnoseBrokered(report *Report, opts Options, cfg *config.Config, serves b
 			report.unaskedf("brokered command", 1, "not asked: %s", why)
 			return
 		}
+		if probeTimedOut(err) {
+			report.unaskedf("brokered command", 1, "the probe did not finish; not checked\n%s",
+				childCause(err))
+			return
+		}
 		report.addf("brokered command", StatusFailed, "%s could not run one\n%s",
 			opts.AgentUser, childCause(err))
 		return
@@ -169,6 +174,10 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 	probe, err := asOperator(opts, faramir, "run", "--quiet",
 		"--env", "FARAMIR_DOCTOR_PROBE=faramir://doctor/probe", "--",
 		"printenv", "FARAMIR_DOCTOR_PROBE")
+	if probeTimedOut(err) {
+		report.unaskedf(name, 1, "the probe did not finish; not checked\n%s", childCause(err))
+		return
+	}
 	if err != nil {
 		report.addf(name, StatusFailed, "probe command failed\n%s", childCause(err))
 		return

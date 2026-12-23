@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/protocol"
@@ -185,5 +186,30 @@ func TestARefusalFromABrokerHoldingValuesIsAFailure(t *testing.T) {
 	}
 	if unestablished.NotAsked != 1 {
 		t.Errorf("NotAsked = %d, want the unanswered check counted", unestablished.NotAsked)
+	}
+}
+
+// A probe that never returns is stopped at its deadline and reported as a
+// question that went unanswered, not as an agent that holds no key.
+func TestAProbeThatNeverReturnsIsUnaskedNotAFailure(t *testing.T) {
+	limit := operatorProbeLimit
+	operatorProbeLimit = 200 * time.Millisecond
+	t.Cleanup(func() { operatorProbeLimit = limit })
+
+	started := time.Now()
+	out, err := asOperator(Options{}, "sleep", "5")
+	if elapsed := time.Since(started); elapsed > 3*time.Second {
+		t.Fatalf("the probe ran for %s, past its %s limit", elapsed, operatorProbeLimit)
+	}
+
+	var report Report
+	reportSSHProbe(&report, &config.Config{}, servesValues, out, err)
+	finding := findingFor(t, report, "ssh agent")
+	if finding.Status != StatusWarn || report.NotAsked != 1 {
+		t.Errorf("status = %v, not asked = %d, want one unasked warning: %s",
+			finding.Status, report.NotAsked, finding.Detail)
+	}
+	if !strings.Contains(finding.Detail, "timed out") {
+		t.Errorf("the finding does not say the probe timed out: %s", finding.Detail)
 	}
 }
