@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/andornaut/faramir/internal/config"
+	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
 // AgeKeyPath is the key a run decrypts with: the install's own, beside its
@@ -15,7 +16,7 @@ import (
 // the host's own key out of the rule and reseal the store without it, which no
 // re-run undoes.
 func AgeKeyPath(cfg *config.Config) string {
-	return filepath.Join(filepath.Dir(cfg.Path), "age.key")
+	return hostlayout.AgeKeyIn(filepath.Dir(cfg.Path))
 }
 
 // ResealTargets returns all managed files when no names are supplied. Otherwise

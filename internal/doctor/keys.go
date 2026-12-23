@@ -8,6 +8,7 @@ import (
 	"github.com/andornaut/faramir/internal/asaccount"
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostfs"
+	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
 // diagnoseAgeKey: the key decrypts every managed file retroactively, so an
@@ -23,7 +24,7 @@ func wrongMode(report *Report, name, path, want string) bool {
 }
 
 func diagnoseAgeKey(report *Report, opts Options, cfg *config.Config) {
-	path := filepath.Join(opts.configDir(), "age.key")
+	path := hostlayout.AgeKeyIn(opts.configDir())
 	if cfg != nil && cfg.Keeper.AgeKeyFile != "" {
 		path = cfg.Keeper.AgeKeyFile
 	}

@@ -192,7 +192,7 @@ func diagnoseSudoArrangement(report *Report, opts Options, cfg *config.Config) {
 	// Read by a pam_env line in faramir's own service, on every host: sudoers has
 	// an env_file that does the same job and sudo-rs has no such setting, so the
 	// one mechanism that works on both is the one this asks about.
-	sudoEnv := filepath.Join(filepath.Dir(cfg.Sudo.Helper), "sudo-env")
+	sudoEnv := hostlayout.Layout{LibexecDir: filepath.Dir(cfg.Sudo.Helper)}.SudoEnvFile()
 	names := pamFile + " reads it with pam_env"
 	if !strings.Contains(string(body), "pam_env.so") {
 		report.addf("sudo grant", StatusFailed, "%s has no pam_env line for %s; "+

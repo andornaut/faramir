@@ -47,6 +47,10 @@ var ReservedEnv = map[string]bool{
 // connection for.
 const OpRun = "run"
 
+// CodeNoSecrets is the error code for an op the broker will not serve while a
+// managed file went unread.
+const CodeNoSecrets = "no_secrets"
+
 // Ops is every op this socket accepts. Exported because each can reach the
 // audit log, and `faramir logs` renders the op in a fixed-width column held to
 // the widest name here.

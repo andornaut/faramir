@@ -234,7 +234,7 @@ func diagnoseConfigReadable(report *Report, opts Options) {
 // rather than defeating one.
 func diagnoseInstalledFiles(report *Report, opts Options) {
 	enforcers := []string{
-		filepath.Join(hostlayout.DefaultBinDir, "faramir"),
+		hostlayout.DefaultBinary,
 		// The directory too, its own rule below applying to the binary's home as
 		// much as to libexec: write there is permission to replace the hook.
 		hostlayout.DefaultBinDir,

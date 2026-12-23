@@ -358,9 +358,18 @@ func derivedWarnings(report *Report, derived, declared, skipped []config.Blocked
 // on its own. A directory under a tree is left alone, that being the ordinary
 // entry: `--path ~/proj/.env` is what this is for.
 func refuseEnrolledTrees(configDir string, paths []string) error {
-	trees := agentcfg.ReadEnrolled(configDir)
-	if len(trees) == 0 {
+	if !slices.ContainsFunc(paths, func(path string) bool { return path != "" }) {
 		return nil
+	}
+	trees, err := agentcfg.ReadEnrolledWhy(configDir)
+	switch {
+	// Only a dry run gets here unprivileged, and the record is root's.
+	case errors.Is(err, os.ErrPermission) && os.Geteuid() != 0:
+		return nil
+	case err != nil:
+		return fmt.Errorf("enrolment record unreadable, so no path can be checked "+
+			"against the enrolled trees: %w\n  repair or remove %s",
+			err, agentcfg.EnrolledPath(configDir))
 	}
 	for _, path := range paths {
 		if path == "" {

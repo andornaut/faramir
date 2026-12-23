@@ -395,3 +395,19 @@ func TestAddRefusedWillNotBlockAnEnrolledTree(t *testing.T) {
 		t.Errorf("the paths of a mixed set are %v, want the one path", got)
 	}
 }
+
+// A record that does not parse is not a host with no enrolled trees.
+func TestAnUnreadableEnrolmentRecordRefusesAPathEntry(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(agentcfg.EnrolledPath(dir), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := refuseEnrolledTrees(dir, []string{"/srv/project"})
+	if err == nil || !strings.Contains(err.Error(), "enrolment record unreadable") {
+		t.Errorf("error = %v, want the unreadable record named", err)
+	}
+	// A command entry names no path, so the record is not asked.
+	if err := refuseEnrolledTrees(dir, []string{""}); err != nil {
+		t.Errorf("an entry naming no path was refused: %v", err)
+	}
+}

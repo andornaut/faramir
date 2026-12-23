@@ -23,8 +23,10 @@ import (
 // Default paths. Only ConfigDir is meant to be moved; the rest are here so the
 // templates have one source for them.
 const (
-	DefaultConfigDir  = config.DefaultConfigDir
-	DefaultBinDir     = "/usr/local/bin"
+	DefaultConfigDir = config.DefaultConfigDir
+	DefaultBinDir    = "/usr/local/bin"
+	// DefaultBinary is the installed faramir.
+	DefaultBinary     = DefaultBinDir + "/faramir"
 	DefaultLibexecDir = config.DefaultLibexecDir
 	DefaultDocDir     = "/usr/local/share/doc/faramir"
 	DefaultRunDir     = config.DefaultRunDir
@@ -321,6 +323,9 @@ func (l Layout) SudoersFile() string { return SudoersFile }
 // directory, so the ciphertext cannot end up on a different disk from the key
 // that opens it.
 func (l Layout) SecretsDir() string { return filepath.Join(l.ConfigDir, "secrets") }
+
+// AgeKeyIn is the keeper's key in a config directory.
+func AgeKeyIn(configDir string) string { return filepath.Join(configDir, "age.key") }
 
 // SopsConfigPath is where the creation rule lives: the config directory, beside
 // the other files that decide how the secrets are treated, rather than inside

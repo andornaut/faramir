@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andornaut/faramir/internal/config"
+	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/steps"
 	"github.com/andornaut/faramir/internal/version"
 )
@@ -100,5 +101,5 @@ func (e *storeEdit) done(label string, code int) int {
 // sopsRulePath is the creation rule every store command reads: beside the
 // config, above the secrets directory.
 func sopsRulePath(cfg *config.Config) string {
-	return filepath.Join(filepath.Dir(cfg.Path), ".sops.yaml")
+	return hostlayout.Layout{ConfigDir: filepath.Dir(cfg.Path)}.SopsConfigPath()
 }

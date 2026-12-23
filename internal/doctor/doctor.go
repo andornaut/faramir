@@ -84,10 +84,6 @@ const (
 	servesValues
 )
 
-// refusedCode is the error code the broker returns for an op it will not serve
-// while a managed file went unread.
-const refusedCode = "no_secrets"
-
 // checkConfig names the check the config file gets. The same word the install
 // names its own config step with, so an operator reading a report and a run
 // sees one subject; the two are separate lists, and neither is derived from the
@@ -303,7 +299,7 @@ func diagnoseBroker(report *Report, configFile, brokerUser string) brokerServes 
 	// minute budget inside, and a broker past this is hung rather than slow.
 	out, checkErr := runcmd.OutputWithin(10*time.Minute, "runuser", "-u", brokerUser, "--",
 		"env", "FARAMIR_CONFIG="+configFile,
-		filepath.Join(hostlayout.DefaultBinDir, "faramir"), "broker", "--check")
+		hostlayout.DefaultBinary, "broker", "--check")
 	var check brokercheck.CheckReport
 	if err := json.Unmarshal([]byte(out), &check); err != nil {
 		if checkErr != nil {

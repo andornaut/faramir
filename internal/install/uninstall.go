@@ -174,7 +174,7 @@ func uninstall(ops uninstallOps, configFile string) (UninstallReport, error) {
 func keptState(configFile string, accounts serviceAccounts) []string {
 	configDir := filepath.Dir(configFile)
 	kept := []string{
-		filepath.Join(configDir, "age.key") + " (the only key to the managed files)",
+		hostlayout.AgeKeyIn(configDir) + " (the only key to the managed files)",
 		filepath.Join(configDir, "secrets") + "/",
 		configFile,
 		hostlayout.DefaultLogDir + "/ (the audit log)",
@@ -189,7 +189,7 @@ func keptState(configFile string, accounts serviceAccounts) []string {
 		sshKey = filepath.Join(configDir, "id_ed25519")
 	}
 	keep(sshKey, " and "+sshKey+".pub (the broker's SSH key, still authorized wherever its public half was added)")
-	keep(filepath.Join(configDir, ".sops.yaml"), " (who the managed files are encrypted to)")
+	keep(hostlayout.Layout{ConfigDir: configDir}.SopsConfigPath(), " (who the managed files are encrypted to)")
 	keep(agentcfg.EnrolledPath(configDir), " (the enrolment record)")
 	for _, account := range []string{accounts.broker, accounts.keeper, accounts.exec} {
 		if home, err := homeDir(account); err == nil {

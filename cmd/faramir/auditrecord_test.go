@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/audit"
+	"github.com/andornaut/faramir/internal/auditview"
 	"github.com/andornaut/faramir/internal/config"
 )
 
@@ -28,7 +29,7 @@ func TestALostAuditRecordIsReportedOnStderr(t *testing.T) {
 	defer func() { _ = r.Close() }()
 	previous := os.Stderr
 	os.Stderr = w
-	writeAudit("vault add", sink, map[string]any{"op": opAdd, "log_id": audit.NewLogID()})
+	writeAudit("vault add", sink, map[string]any{"op": auditview.OpAdd, "log_id": audit.NewLogID()})
 	os.Stderr = previous
 	_ = w.Close()
 	out, err := io.ReadAll(r)

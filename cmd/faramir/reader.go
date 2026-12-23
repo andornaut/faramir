@@ -12,15 +12,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andornaut/faramir/internal/audit"
+	"github.com/andornaut/faramir/internal/auditview"
 	"github.com/andornaut/faramir/internal/keygen"
 	"github.com/andornaut/faramir/internal/termui"
 	"github.com/andornaut/faramir/internal/vault"
 )
-
-// opReader is the audit record a rule change writes, one per command: the
-// per-file records are the reseal's own, and what this adds is who the store is
-// now readable by and who asked for that.
-const opReader = "reader"
 
 // Register each reader subcommand by its full name in cli.Operator so the guard
 // can distinguish read-only listing from writes.
@@ -238,7 +234,7 @@ func changeReader(label string, edit *storeEdit, store *storeContext,
 	// One record for the rule, before the per-file records the reseal writes, so
 	// the log reads in the order it happened. Public keys only.
 	writeAudit(label, audit.NewLog(store.cfg.Audit), map[string]any{
-		"op": opReader, "log_id": audit.NewLogID(), "file": store.rulePath,
+		"op": auditview.OpReader, "log_id": audit.NewLogID(), "file": store.rulePath,
 		"change": addedOrRemoved(adding), "recipient": recipient, "to": wanted,
 		"uid": os.Getuid(), "sudo": os.Getenv("SUDO_USER"),
 	})

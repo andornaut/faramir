@@ -67,7 +67,7 @@ func (p *project) preflight() error {
 	if err := p.refuseUnreachable(); err != nil {
 		return err
 	}
-	p.warnMissingBinary(filepath.Join(hostlayout.DefaultBinDir, "faramir"))
+	p.warnMissingBinary(hostlayout.DefaultBinary)
 	if err := p.refuseUnwritableFiles(); err != nil {
 		return err
 	}

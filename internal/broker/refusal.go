@@ -27,7 +27,7 @@ func (s *Server) refuseUnreadable(op, outcome, logID string, peer *sockutil.Peer
 	// Recorded like a served call: a refusal is what the operator is looking for
 	// when they ask why nothing ran.
 	s.writeRecord(map[string]any{
-		"log_id": logID, "op": op, "refused": "no_secrets", "reason": reason,
+		"log_id": logID, "op": op, "refused": protocol.CodeNoSecrets, "reason": reason,
 		// Who was refused, as every other record carries it. Without it this is
 		// the one refusal in the log that says what happened and not to whom, and
 		// a store that cannot be read produces a run of them.
@@ -43,7 +43,7 @@ func (s *Server) refuseUnreadable(op, outcome, logID string, peer *sockutil.Peer
 	if !strings.Contains(reason, "[[secret.link]]") {
 		message += ". Run `sudo faramir doctor`"
 	}
-	out := protocol.ErrorResponse("no_secrets", message, logID)
+	out := protocol.ErrorResponse(protocol.CodeNoSecrets, message, logID)
 	return &out
 }
 

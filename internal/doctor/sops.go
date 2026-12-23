@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/andornaut/faramir/internal/hostfs"
+	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/keeper"
 	"github.com/andornaut/faramir/internal/keygen"
 	"github.com/andornaut/faramir/internal/sopsrule"
@@ -62,7 +63,7 @@ func diagnoseSopsRecipients(report *Report, opts Options, path string) {
 	}
 	// The key is 0400 and the keeper's, so this answers only under sudo, and is
 	// reported as unchecked rather than as a pass.
-	keyPath := filepath.Join(opts.configDir(), "age.key")
+	keyPath := hostlayout.AgeKeyIn(opts.configDir())
 	keeper, err := keygen.AgeRecipient(keyPath)
 	if err != nil {
 		// A key that is not there is not a privilege problem, and telling root to

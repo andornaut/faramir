@@ -141,7 +141,7 @@ func (r *runner) refuseRepoint() error {
 	// than the directory, since this is the only reading the operator gets.
 	managed, _ := filepath.Glob(filepath.Join(installed, "secrets", "*.sops.yml"))
 	r.warnf("the daemons now load %s; no longer redacted: %s and %d managed file(s) in %s",
-		r.layout.ConfigDir, filepath.Join(installed, "age.key"), len(managed),
+		r.layout.ConfigDir, hostlayout.AgeKeyIn(installed), len(managed),
 		filepath.Join(installed, "secrets"))
 	return nil
 }

@@ -27,9 +27,18 @@ const OpWidth = 12
 // this reader is pointed at a file, not linked to the daemon.
 const OpRunStarted = "run_started"
 
-// OpEdit and OpReseal are what the edit and reseal commands record.
+// What the store commands record, one op per command.
 const (
-	OpEdit   = "edit"
+	// OpAdd is distinct from an edit: when a file entered the store is what an
+	// operator asks the log afterwards.
+	OpAdd  = "add"
+	OpEdit = "edit"
+	// OpReader is a rule change: who the store is now readable by and who asked.
+	// The per-file records are the reseal's own.
+	OpReader = "reader"
+	// OpRemove names the refs that went with the file, the log being what is
+	// left of it.
+	OpRemove = "remove"
 	OpReseal = "reseal"
 )
 

@@ -43,7 +43,7 @@ func diagnoseBrokered(report *Report, opts Options, cfg *config.Config, serves b
 		report.unaskedf("brokered command", 1, "not asked: the broker did not answer")
 		return
 	}
-	faramir := filepath.Join(hostlayout.DefaultBinDir, "faramir")
+	faramir := hostlayout.DefaultBinary
 	brokered := func(args ...string) (string, error) {
 		return asaccount.Output(opts.AgentUser, append([]string{faramir, "run", "--quiet", "--"}, args...)...)
 	}
@@ -165,7 +165,7 @@ func diagnoseRedaction(report *Report, opts Options, cfg *config.Config) {
 		report.unaskedf(name, 1, "not exercised: the broker did not load the probe\n%s", why)
 		return
 	}
-	faramir := filepath.Join(hostlayout.DefaultBinDir, "faramir")
+	faramir := hostlayout.DefaultBinary
 	probe, err := asOperator(opts, faramir, "run", "--quiet",
 		"--env", "FARAMIR_DOCTOR_PROBE=faramir://doctor/probe", "--",
 		"printenv", "FARAMIR_DOCTOR_PROBE")

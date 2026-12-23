@@ -209,7 +209,7 @@ func (o *Options) layout() (hostlayout.Layout, error) {
 	// permission to unlink the file rather than to read it. Following the config
 	// puts the key inside an encrypted home when the secrets directory is already
 	// there.
-	layout.AgeKeyPath = filepath.Join(layout.ConfigDir, "age.key")
+	layout.AgeKeyPath = hostlayout.AgeKeyIn(layout.ConfigDir)
 	if layout.SSHKey == "" {
 		layout.SSHKey = filepath.Join(layout.ConfigDir, "id_ed25519")
 	}

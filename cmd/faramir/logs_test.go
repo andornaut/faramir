@@ -45,7 +45,7 @@ func TestLogsRefusesAnUnknownColour(t *testing.T) {
 // an op as wide as its column shifts every column after it. logs.go names the
 // ops it renders rather than importing them, and this is where the two meet.
 func TestEveryOpFitsTheColumn(t *testing.T) {
-	ops := append([]string{auditview.OpRunStarted, opAdd, auditview.OpEdit, opRemove, auditview.OpReseal, opReader},
+	ops := append([]string{auditview.OpRunStarted, auditview.OpAdd, auditview.OpEdit, auditview.OpRemove, auditview.OpReseal, auditview.OpReader},
 		protocol.Ops...)
 	for _, op := range ops {
 		t.Run(op, func(t *testing.T) {

@@ -114,7 +114,7 @@ func parseInstalledConfig() error {
 	// far side of it. The same variable the units give the daemons.
 	out, err := command("runuser", "-u", brokerUser, "--",
 		"env", "FARAMIR_CONFIG="+configFile,
-		filepath.Join(hostlayout.DefaultBinDir, "faramir"), "broker", "--parse-only")
+		hostlayout.DefaultBinary, "broker", "--parse-only")
 	if err != nil {
 		// What the broker printed on stdout is part of the cause too.
 		if detail := causeLines(out); len(detail) > 0 {

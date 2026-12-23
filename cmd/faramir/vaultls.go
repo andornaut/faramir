@@ -19,16 +19,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andornaut/faramir/internal/audit"
+	"github.com/andornaut/faramir/internal/auditview"
 	"github.com/andornaut/faramir/internal/brokerclient"
 	"github.com/andornaut/faramir/internal/keeper"
 	"github.com/andornaut/faramir/internal/termui"
 	"github.com/andornaut/faramir/internal/vault"
 )
-
-// opRemove is the audit record taking a file out of the store writes. It names
-// the refs that went with it: the file is gone and the log is what is left of
-// it.
-const opRemove = "remove"
 
 var errRemovalDeclined = errors.New("not removed")
 
@@ -200,7 +196,7 @@ func runVaultRemove(f vaultRemoveFlags, name string) int {
 	// Written whether or not the removal worked, and naming the refs: the file is
 	// gone and this record is what is left of what was in it.
 	record := map[string]any{
-		"op": opRemove, "log_id": audit.NewLogID(), "file": target, "refs": refs,
+		"op": auditview.OpRemove, "log_id": audit.NewLogID(), "file": target, "refs": refs,
 		"uid": os.Getuid(), "sudo": os.Getenv("SUDO_USER"),
 	}
 	if err != nil {

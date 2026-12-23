@@ -17,13 +17,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/andornaut/faramir/internal/audit"
+	"github.com/andornaut/faramir/internal/auditview"
 	"github.com/andornaut/faramir/internal/brokerclient"
 	"github.com/andornaut/faramir/internal/vault"
 )
-
-// opAdd is the audit record a creation writes. Distinct from an edit: when a
-// file entered the store is what an operator asks the log afterwards.
-const opAdd = "add"
 
 type addFlags struct {
 	editor string
@@ -93,7 +90,7 @@ func runAdd(f addFlags, name string) int {
 
 	err = vault.Add(keyPath, rulePath, editorPath, f.from, target)
 	record := map[string]any{
-		"op": opAdd, "log_id": audit.NewLogID(), "file": target,
+		"op": auditview.OpAdd, "log_id": audit.NewLogID(), "file": target,
 		"uid": os.Getuid(), "sudo": os.Getenv("SUDO_USER"),
 	}
 	if editorPath != "" {

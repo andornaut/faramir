@@ -3,11 +3,11 @@ package doctor
 import (
 	"os"
 	"os/user"
-	"path/filepath"
 	"strings"
 
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/hostlayout"
+	"github.com/andornaut/faramir/internal/protocol"
 	"github.com/andornaut/faramir/internal/termsafe"
 )
 
@@ -67,7 +67,7 @@ func diagnoseSSHAgent(report *Report, opts Options, cfg *config.Config, serves b
 	// cannot see, a host-created directory under /tmp among them, gets
 	// `bad_request: cwd does not exist for this daemon` and this check reports a
 	// working agent as failed. Root is a directory every account can enter.
-	out, err := asOperator(opts, filepath.Join(hostlayout.DefaultBinDir, "faramir"),
+	out, err := asOperator(opts, hostlayout.DefaultBinary,
 		"run", "-C", "/", "--quiet", "--", "ssh-add", "-l")
 	reportSSHProbe(report, cfg, serves, out, err)
 }
@@ -132,7 +132,7 @@ func classifySSHProbe(out string, err error) sshProbeResult {
 	switch {
 	case strings.Contains(out, "SHA256"):
 		return sshProbeHasKey
-	case err != nil && strings.Contains(err.Error(), refusedCode):
+	case err != nil && strings.Contains(err.Error(), protocol.CodeNoSecrets):
 		return sshProbeRefused
 	case strings.Contains(out, "no identities"):
 		return sshProbeEmpty

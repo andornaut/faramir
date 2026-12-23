@@ -12,6 +12,7 @@ import (
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/hostunit"
 	"github.com/andornaut/faramir/internal/keygen"
+	"github.com/andornaut/faramir/internal/protocol"
 	"github.com/andornaut/faramir/internal/sopstest"
 	"github.com/andornaut/faramir/internal/version"
 )
@@ -465,7 +466,7 @@ func TestTheSSHProbeTellsARefusalFromAnAnswer(t *testing.T) {
 		},
 		{
 			name: "the broker refused the probe",
-			err:  errors.New("faramir: " + refusedCode + ": the broker does not hold every managed value"),
+			err:  errors.New("faramir: " + protocol.CodeNoSecrets + ": the broker does not hold every managed value"),
 			want: sshProbeRefused,
 		},
 		{
@@ -597,7 +598,7 @@ func TestTheBrokeredCommandIsSkippedWhenItCannotBeSent(t *testing.T) {
 func TestARefusalFromABrokerHoldingValuesIsAFailure(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Ssh.Key = "/etc/faramir/id_ed25519"
-	refusal := errors.New("faramir: " + refusedCode + ": the broker does not hold every managed value")
+	refusal := errors.New("faramir: " + protocol.CodeNoSecrets + ": the broker does not hold every managed value")
 
 	var contradicted Report
 	reportSSHProbe(&contradicted, cfg, servesValues, "", refusal)

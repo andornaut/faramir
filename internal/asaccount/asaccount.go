@@ -75,7 +75,7 @@ func CanTraverse(account, path string) bool {
 func SelfPath() string {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
-		return filepath.Join(hostlayout.DefaultBinDir, "faramir")
+		return hostlayout.DefaultBinary
 	}
 	return exe
 }
