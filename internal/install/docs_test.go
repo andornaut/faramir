@@ -2,6 +2,7 @@ package install
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,6 +44,29 @@ func TestTheDocsInstallNestedUnderDocs(t *testing.T) {
 	}
 	if shipped == 0 {
 		t.Fatal("no docs are embedded, so this asserts nothing")
+	}
+}
+
+// The embed names what ships under docs, so a directory added there is left out
+// until it is named too. Every one is embedded except the work items.
+func TestEveryDocsDirectoryShipsExceptTheWorkItems(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join("..", "..", "docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		checked++
+		_, err := fs.Stat(faramir.Assets, "docs/"+entry.Name())
+		if shipped := err == nil; shipped == (entry.Name() == "work") {
+			t.Errorf("docs/%s: embedded = %v, want only docs/work left out", entry.Name(), shipped)
+		}
+	}
+	if checked < 2 {
+		t.Fatalf("found %d directories under docs, so this asserts nothing", checked)
 	}
 }
 

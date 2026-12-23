@@ -6,7 +6,8 @@ package faramir
 import "embed"
 
 // Assets contains the embedded install files. Unit and config templates share
-// rendering inputs so service accounts and groups agree.
+// rendering inputs so service accounts and groups agree. The docs are named
+// one level down so that docs/work, the project's work items, stays out.
 //
-//go:embed etc systemd agent docs README.md LICENSE
+//go:embed etc systemd agent docs/*.md docs/design README.md LICENSE
 var Assets embed.FS
