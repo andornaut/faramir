@@ -39,10 +39,9 @@ func TestLogsRefusesAnUnknownColour(t *testing.T) {
 	}
 }
 
-// opWidth is a number somebody has to keep true, and the case above proves only
-// that one name fits: pad appends a space to anything already at the width, so
-// an op as wide as its column shifts every column after it. logs.go names the
-// ops it renders rather than importing them, and this is where the two meet.
+// auditview.OpWidth is a number somebody has to keep true: pad appends a space
+// to anything already at the width, so an op as wide as its column shifts every
+// column after it.
 func TestEveryOpFitsTheColumn(t *testing.T) {
 	ops := append([]string{auditview.OpRunStarted, auditview.OpAdd, auditview.OpEdit, auditview.OpRemove, auditview.OpReseal, auditview.OpReader},
 		protocol.Ops...)

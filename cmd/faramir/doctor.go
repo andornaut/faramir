@@ -44,7 +44,6 @@ func newDoctorCmd() *cobra.Command {
 }
 
 func runDoctor(f doctorFlags) int {
-
 	paint := paletteOf(f.when)
 	// Before the round trip below, which changes what it would report: opening
 	// the broker socket activates the service, and that starts the keeper and

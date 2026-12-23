@@ -180,14 +180,14 @@ func newRootCmd() *cobra.Command {
 	// the help command exists, because cobra reads it at creation.
 	root.SetHelpCommandGroupID(groupAgent)
 	root.SetCompletionCommandGroupID(groupAgent)
-	// cobra's help command is kept, for its completion of command names, and
-	// only its wording is replaced.
+	// cobra's help command is kept, for its completion of command names. Its
+	// wording is replaced, and a topic that names no command is refused.
 	root.InitDefaultHelpCmd()
 	for _, c := range root.Commands() {
 		if c.Name() == "help" {
 			c.Short = "Show help for a command"
 			c.Long = "Shows the help for a command. Without a command, shows this listing."
-			// cobra shows the nearest command it did find, and exits 0.
+			// Left alone, cobra shows the nearest command it did find and exits 0.
 			c.Args = func(c *cobra.Command, args []string) error {
 				found, rest, err := c.Root().Find(args)
 				if err == nil && len(rest) > 0 {
