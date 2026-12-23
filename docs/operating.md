@@ -102,9 +102,10 @@ The guard and the broker refuse an operator command where it would run, and not 
 Input | Result
 --- | ---
 The bare name, quoted or not, or any path to the binary, with or without `sudo` and its flags | Refused
+Any command run as a faramir service account through `sudo -u`, `su` or `runuser` | Refused
 After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized runner, by name or by path | Refused
 In `$( )`, backticks, `( )`, `{ }` or an `if`, `for` or `while` body | Refused
-In a script given to a shell with `-c`, to `eval`, to `trap`, to `find -exec` or to a runner that takes one string, such as `su -c`, `watch` or `tmux send-keys`, at any depth of quoting | Refused
+In a script given to a shell with `-c`, to `eval`, to `trap`, to `find -exec` or to a runner that takes one string, such as `su -c`, `env -S`, `watch`, `tmux send-keys` or screen's `stuff`, at any depth of quoting | Refused
 In a heredoc or here-string a shell reads, directly or through a pipe, the shell of `sudo -s` and `su` included | Refused
 In a substitution whose output a shell runs: `bash -c "$(...)"`, `bash < <(...)` | Refused
 A command too long or too deeply nested to read to its end | Refused, with a message saying so

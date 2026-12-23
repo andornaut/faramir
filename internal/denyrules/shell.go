@@ -154,15 +154,28 @@ func (c *Commands) handOn(argv []string, depth int) {
 	case name == "find":
 		c.findExec(argv[1:], depth)
 	default:
-		for _, i := range runnerCommands(argv) {
-			// Several runners take the command as one string: `su -c`, `watch`,
-			// `tmux send-keys`.
+		commands, scripts := runnerHandsOn(argv)
+		for _, script := range scripts {
+			c.parse(script, depth+1)
+		}
+		for _, i := range commands {
+			// Several runners take the command as one string: `watch`, `tmux
+			// send-keys`.
 			if hasSpace(argv[i]) {
-				c.parse(argv[i], depth+1)
+				c.parse(typed(name, argv[i]), depth+1)
 			}
 			c.add(argv[i:], depth)
 		}
 	}
+}
+
+// typed is a command string as the runner delivers it. screen's `stuff` types
+// its text into a window and reads `\n` as the Enter that runs it.
+func typed(runner, text string) string {
+	if runner != "screen" {
+		return text
+	}
+	return strings.NewReplacer(`\n`, "\n", `\r`, "\n").Replace(text)
 }
 
 func hasSpace(word string) bool {

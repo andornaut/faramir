@@ -68,6 +68,10 @@ const CommandStart = CommandPosition + CommandPathPrefix
 // flags and any further prefix.
 const SudoStart = CommandStart + sudoFlags + `\s+` + commandPrefixes + CommandPathPrefix
 
+// SwitchUser is the start of the account su or runuser switches to, past
+// their flags.
+const SwitchUser = CommandStart + `(?:su|runuser)(?:\s+-\S*(?:\s+\S+)?)*\s+`
+
 // SudoUser is the start of the account a sudo runs its command as. Only
 // sudo's own flags are read: `sudo journalctl -u NAME` is a flag of journalctl.
 const SudoUser = CommandStart + sudoFlags + `\s+(?:-[A-Za-z]*u\s*|--user(?:=|\s+))`

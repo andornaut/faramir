@@ -17,12 +17,19 @@ type runner struct {
 	// without "=".
 	longArgs []string
 	// operands is how many words that are not flags may precede the command:
-	// the duration of timeout, the subcommand of tmux.
+	// the duration of timeout.
 	operands int
+	// scriptFlags are the short flags whose next word is a command string.
+	scriptFlags string
+	// subcommands, where set, are the only first words after which the runner
+	// runs anything. Any other subcommand takes text.
+	subcommands []string
 }
 
-// A flag left out of argFlags is one whose next word is the command or a
-// string of it, such as the -c of su, script and flock.
+// scriptLongFlags are the long flags whose value is a command string, with "="
+// or as the next word.
+var scriptLongFlags = []string{"command", "session-command", "split-string"}
+
 var runners = map[string]runner{
 	"sudo": {argFlags: "CDghpRrTtUu", longArgs: []string{
 		"close-from", "chdir", "group", "host", "prompt", "chroot", "role",
@@ -41,13 +48,13 @@ var runners = map[string]runner{
 	"setsid":      {},
 	"chronic":     {},
 	"timeout":     {argFlags: "ks", operands: 1},
-	"env":         {argFlags: "uC"},
+	"env":         {argFlags: "uC", scriptFlags: "S"},
 	"watch":       {argFlags: "n"},
-	"script":      {argFlags: "IOBTmEo", operands: 1},
+	"script":      {argFlags: "IOBTmEo", operands: 1, scriptFlags: "c"},
 	"tmux":        {argFlags: "tscnFxyeLSf", operands: 1},
 	"screen":      {argFlags: "SXceLpstT"},
-	"su":          {argFlags: "gGsw", operands: 1},
-	"runuser":     {argFlags: "ugGsw", operands: 1},
+	"su":          {argFlags: "gGsw", operands: 1, scriptFlags: "c"},
+	"runuser":     {argFlags: "ugGsw", operands: 1, scriptFlags: "c"},
 	"pkexec":      {longArgs: []string{"user"}},
 	"systemd-run": {argFlags: "pMHuE", longArgs: []string{"unit", "uid", "gid", "property", "setenv", "working-directory", "slice", "description"}},
 	"setpriv": {longArgs: []string{
@@ -56,7 +63,7 @@ var runners = map[string]runner{
 		"selinux-label", "apparmor-profile",
 	}},
 	"strace":   {argFlags: "eopsaPuEIbXSU"},
-	"flock":    {argFlags: "wE", operands: 1},
+	"flock":    {argFlags: "wE", operands: 1, scriptFlags: "c"},
 	"parallel": {argFlags: "jS"},
 	"trap":     {},
 }
@@ -67,35 +74,64 @@ var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 // first word that is neither a flag, a flag's argument nor an assignment, and
 // one more for each operand the runner takes.
 func runnerCommands(argv []string) []int {
+	commands, _ := runnerHandsOn(argv)
+	return commands
+}
+
+// runnerHandsOn is runnerCommands and the command strings the runner's flags
+// carry.
+func runnerHandsOn(argv []string) (commands []int, scripts []string) {
 	r, ok := runners[filepath.Base(argv[0])]
 	if !ok {
-		return nil
+		return nil, nil
 	}
-	var out []int
+	skip := r.operands
+	if r.subcommands != nil {
+		skip = 1
+	}
 	for i := 1; i < len(argv); i++ {
 		switch word := argv[i]; {
 		case word == "--":
-			if i+1 < len(argv) {
-				out = append(out, i+1)
+			if i+1 < len(argv) && r.subcommands == nil {
+				commands = append(commands, i+1)
 			}
-			return out
+			return commands, scripts
 		case strings.HasPrefix(word, "--"):
-			if slices.Contains(r.longArgs, word[2:]) {
+			name, value, attached := strings.Cut(word[2:], "=")
+			switch {
+			case slices.Contains(scriptLongFlags, name) && attached:
+				scripts = append(scripts, value)
+			case slices.Contains(scriptLongFlags, name) && i+1 < len(argv):
+				i++
+				scripts = append(scripts, argv[i])
+			case slices.Contains(r.longArgs, name) && !attached:
 				i++
 			}
-		case strings.HasPrefix(word, "-"):
-			if len(word) > 1 && strings.IndexByte(r.argFlags, word[len(word)-1]) >= 0 {
+		case strings.HasPrefix(word, "-") && len(word) > 1:
+			last := word[len(word)-1]
+			switch {
+			case strings.IndexByte(r.scriptFlags, last) >= 0 && i+1 < len(argv):
+				i++
+				scripts = append(scripts, argv[i])
+			case strings.IndexByte(r.argFlags, last) >= 0:
 				i++
 			}
-		case assignment.MatchString(word):
+		case word == "-" || assignment.MatchString(word):
 		default:
-			out = append(out, i)
-			if len(out) > r.operands {
-				return out
+			if r.subcommands != nil && len(commands) == 0 && skip == 1 {
+				if !slices.Contains(r.subcommands, word) {
+					return nil, scripts
+				}
+				skip = 0
+				continue
+			}
+			commands = append(commands, i)
+			if len(commands) > skip {
+				return commands, scripts
 			}
 		}
 	}
-	return out
+	return commands, scripts
 }
 
 // readsScript reports whether a call starts a shell that reads its standard

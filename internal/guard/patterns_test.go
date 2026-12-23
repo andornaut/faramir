@@ -159,6 +159,7 @@ func TestARefusalExplainsWhyItWasRefused(t *testing.T) {
 		// escalation channel among them: an agent has no root to run one with, and
 		// a refusal saying so is more use than one about disclosure.
 		{"sudo faramir keeper", adviceOperator},
+		{"su - faramir-exec", adviceOperator},
 		{"sudo faramir sudo approve abc123", adviceOperator},
 		{"sudo faramir sudo ls", adviceOperator},
 		{"sudo faramir sudo watch", adviceOperator},
@@ -211,9 +212,9 @@ func TestEveryPatternIsClassifiedOnPurpose(t *testing.T) {
 		// Six: the binary's two, the plugin files' two, systemctl, and Pi Roam's
 		// plugin switch.
 		{"faramir's own", adviceOwn, 6},
-		// Three: a faramir subcommand under sudo, the same set unprivileged, and
-		// running as one of the service accounts.
-		{"the operator's", adviceOperator, 3},
+		// Four: a faramir subcommand under sudo, the same set unprivileged, and
+		// running as one of the service accounts through sudo or through su.
+		{"the operator's", adviceOperator, 4},
 		// The subject rule, which says which kind it is. The fallback's is the
 		// install's own directories and nothing else: it holds no declared path,
 		// having no config to read one from.

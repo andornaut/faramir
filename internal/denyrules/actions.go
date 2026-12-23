@@ -159,6 +159,10 @@ var fallbackOperator = []action{
 		Pattern: SudoUser + `faramir`,
 		Refuses: "a sudo -u naming faramir or one of its service accounts",
 	},
+	{
+		Pattern: SwitchUser + `faramir`,
+		Refuses: "a su or runuser naming faramir or one of its service accounts",
+	},
 }
 
 // fallbackOwnUnits is managing one of faramir's units. Blocked for what it

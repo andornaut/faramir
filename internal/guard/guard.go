@@ -38,7 +38,9 @@ func decide(command string) (string, bool) {
 }
 
 func matchCommand(command string) (commandMatch, bool) {
-	stripped := stripFaramirCalls(command)
+	// A backslash before a newline joins two lines, so the word after it is
+	// not at the start of a command.
+	stripped := stripFaramirCalls(strings.ReplaceAll(command, "\\\n", ""))
 	parts := denyrules.Segments(stripped)
 	segments := make([]segmentSpellings, len(parts))
 	for i, part := range parts {

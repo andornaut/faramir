@@ -51,6 +51,7 @@ var renderFuncs = template.FuncMap{
 	"commandStart": func() string { return denyrules.CommandStart },
 	"sudoStart":    func() string { return denyrules.SudoStart },
 	"sudoUser":     func() string { return denyrules.SudoUser },
+	"switchUser":   func() string { return denyrules.SwitchUser },
 	"nameEnd":      func() string { return denyrules.NameEnd },
 	"installDirs":  Dirs,
 	// The installed binary, for an account file that has to name it. A tree's

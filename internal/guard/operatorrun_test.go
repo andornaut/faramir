@@ -90,6 +90,18 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"builtin command faramir init", true},
 		{"trap 'faramir init' EXIT", true},
 		{"env -S 'faramir init'", true},
+		{"su --command='faramir init'", true},
+		{"su --command 'faramir init'", true},
+		{"env -S 'A=1 faramir init'", true},
+		{"env --split-string='faramir init'", true},
+		{`screen -S work -X stuff 'faramir init\n'`, true},
+		{"sudo \\\n faramir status", true},
+		// su and runuser to a service account, as sudo -u is.
+		{"sudo su - faramir-exec", true},
+		{"su faramir-keeper", true},
+		{"su -l faramir-broker -c id", true},
+		{"runuser -u faramir-exec -- id", true},
+		{"runuser -l faramir-exec", true},
 		// A path to a runner or a shell, and a quoted name.
 		{"/usr/bin/env bash -c 'faramir init'", true},
 		{"/usr/bin/env faramir init", true},
