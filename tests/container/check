@@ -26,8 +26,9 @@ case "${1:?check category required}" in
   shellcheck) shell_checks;;
   fmt)
     golangci-lint fmt
+    prettier --write --log-level warn .
     # The source archive dates every file at the epoch, so a later one was rewritten.
-    find . -name '*.go' -type f -newermt 1970-01-02 -print0 |
+    find . -type f -newermt 1970-01-02 -print0 |
       tar --null --no-recursion --files-from=- -cf /out/fmt.tar
     ;;
   test-go)

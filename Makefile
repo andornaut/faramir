@@ -134,8 +134,8 @@ fuzz:
 	  cp -r $(BIN)/fuzz/. .; \
 	  exit $$status
 
-## fmt: apply the import grouping and gofmt rules CI checks, with the pinned
-## golangci-lint in the check image, to tracked files only
+## fmt: apply the import grouping, gofmt and Prettier rules CI checks, with the
+## pinned golangci-lint and Prettier in the check image, to tracked files only
 fmt:
 	@tests/container/run fmt
 

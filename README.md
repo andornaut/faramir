@@ -368,22 +368,22 @@ See the [documentation index](docs/README.md) for installation, operation, and d
 
 ## Developing
 
-| Target                           | Does                                                                                                                          |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `make`, `make check`             | All lint, test and build gates, in that order                                                                                 |
-| `make build`                     | A static binary into `bin/`                                                                                                   |
-| `make test`                      | Both sudo E2E arrangements, then the race-enabled Go suite                                                                    |
-| `make test-go`                   | Dependency verification, module tidy check, build, race-enabled Go tests and `bin/coverage.txt`                               |
-| `make e2e`                       | The end-to-end suites alone, against a real install in a container                                                            |
-| `make fuzz`                      | Every fuzz target, `FUZZTIME` each (default 30s). Time-boxed rather than exhaustive, so it is run by hand rather than by CI   |
-| `make fmt`                       | Apply the import and format rules CI checks to tracked files, with the `golangci-lint` pinned in `tests/container/Dockerfile` |
-| `make lint`                      | Containerized Go lint and formatting checks, ShellCheck, Prettier, Markdown and release configuration checks                  |
-| `make shellcheck`                | The shell scripts alone, as CI checks them                                                                                    |
-| `make exec COMMAND='...'`        | A command against an isolated writable copy of tracked source                                                                 |
-| `make release-check`             | Snapshot release archives from clean source, without publishing or credentials, into a fresh directory under `dist/`          |
-| `make release`                   | The authorized exact-tag CI publisher, using an isolated GoReleaser container                                                 |
-| `make install`, `make uninstall` | Copy the binary to `/usr/local/bin` and remove it. Both use sudo                                                              |
-| `make clean`                     | Remove `bin/` and `dist/`, which hold every build, test log, coverage profile and fuzz crasher the targets write              |
+| Target                           | Does                                                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `make`, `make check`             | All lint, test and build gates, in that order                                                                               |
+| `make build`                     | A static binary into `bin/`                                                                                                 |
+| `make test`                      | Both sudo E2E arrangements, then the race-enabled Go suite                                                                  |
+| `make test-go`                   | Dependency verification, module tidy check, build, race-enabled Go tests and `bin/coverage.txt`                             |
+| `make e2e`                       | The end-to-end suites alone, against a real install in a container                                                          |
+| `make fuzz`                      | Every fuzz target, `FUZZTIME` each (default 30s). Time-boxed rather than exhaustive, so it is run by hand rather than by CI |
+| `make fmt`                       | Apply the Go import and format rules and the Prettier formatting CI checks to tracked files, in the check container         |
+| `make lint`                      | Containerized Go lint and formatting checks, ShellCheck, Prettier, Markdown and release configuration checks                |
+| `make shellcheck`                | The shell scripts alone, as CI checks them                                                                                  |
+| `make exec COMMAND='...'`        | A command against an isolated writable copy of tracked source                                                               |
+| `make release-check`             | Snapshot release archives from clean source, without publishing or credentials, into a fresh directory under `dist/`        |
+| `make release`                   | The authorized exact-tag CI publisher, using an isolated GoReleaser container                                               |
+| `make install`, `make uninstall` | Copy the binary to `/usr/local/bin` and remove it. Both use sudo                                                            |
+| `make clean`                     | Remove `bin/` and `dist/`, which hold every build, test log, coverage profile and fuzz crasher the targets write            |
 
 CI calls the project dispatchers directly: Go checks use `tests/go/run.sh`, lint uses `tests/container/run lint`, builds use `tests/artifacts.sh build`, and tagged releases use `tests/container/run release`. The dispatchers run native tools inside the same project images used by Make.
 
