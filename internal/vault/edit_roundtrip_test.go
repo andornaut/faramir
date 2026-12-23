@@ -130,6 +130,30 @@ func TestAFailedEditorLeavesTheStoreAlone(t *testing.T) {
 	}
 }
 
+// An edit that loses to another write of the same file is gone with the
+// plaintext, and the message says so: "nothing was written" alone reads as the
+// edit still being there to save.
+func TestAnEditLostToAnotherWriteSaysItWasDiscarded(t *testing.T) {
+	useSops(t)
+	store, keyPath := encryptedFixture(t)
+
+	editor := editorScript(t, `sed -i 's/the-original-value-long-enough/a-replacement-value-long-enough/' "$1"
+printf '# written by something else\n' >> '`+store+`'`)
+	changed, err := Edit(keyPath, "", editor, store)
+	if err == nil || changed {
+		t.Fatalf("an edit of a file something else wrote was saved (changed = %v)", changed)
+	}
+	msg := err.Error()
+	if !strings.HasPrefix(msg, "store not saved, edit discarded: ") {
+		t.Errorf("message does not lead with the file and the lost edit:\n%s", msg)
+	}
+	for _, want := range []string{store, "changed while this was working on it", "Run this again"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message does not say %q:\n%s", want, msg)
+		}
+	}
+}
+
 // An edit sops refuses to encrypt reports the file, that the edit is gone, and
 // sops's own reason on indented lines, and neither sops's generic header nor
 // its exit status.

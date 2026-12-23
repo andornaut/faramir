@@ -123,8 +123,11 @@ func Edit(keyPath, rulePath, editorPath, target string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%s not saved, edit discarded: %w", name, err)
 	}
+	// Under this prefix whatever the cause. A file that changed underneath says
+	// only that nothing was written, which is the whole of it for a caller with
+	// no editor and leaves out what this one lost.
 	if err := writeBack(before, target, reencrypted); err != nil {
-		return false, notWritten(err, "%s not saved, edit discarded", name)
+		return false, fmt.Errorf("%s not saved, edit discarded: %w", name, err)
 	}
 	return true, nil
 }
