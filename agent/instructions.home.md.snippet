@@ -38,6 +38,7 @@ asked for that command.
   - `rejected`: do not run the command again.
   - `expired`, `run_ended`, `other_command`, `not_quiescent`: running it again
     asks again.
-  - `escalation_in_progress`: another brokered `sudo` command is pending or
-    running. Run it again once that one finishes.
+  - `escalation_in_progress`, reported as `faramir run: escalation_in_progress:
+    <reason>` with the command not run: another brokered `sudo` command is
+    pending or running. Run it again once that one finishes.
 {{- end}}
