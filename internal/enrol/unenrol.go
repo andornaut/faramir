@@ -94,14 +94,11 @@ func unenrolTree(opts UnenrolOptions) (UnenrolReport, error) {
 	if err != nil {
 		return report, err
 	}
-	edits, seen, err := prepareUnenrolEdits(uid, dir, dir, files)
+	edits, err := prepareUnenrolEdits(uid, dir, dir, files)
 	if err != nil {
 		return report, err
 	}
 	defer closeUnenrolEdits(edits)
-	if err := checkUnenrolLegacy(&report, seen, uid, dir); err != nil {
-		return report, err
-	}
 	report.Warnf("filesystem sharing is kept: brokered commands can still reach %s\n"+
 		"  restart agent sessions running there", dir)
 	fs := hostfs.FS{DryRun: opts.DryRun}
@@ -279,7 +276,7 @@ func treeUnenrolFiles() ([]unenrolFile, error) {
 // prepareUnenrolEdits reads and strips each file under dir before anything is
 // written. within bounds where a followed link may land, empty in a home as
 // for `init`'s own writes there.
-func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []unenrolEdit, _ map[string]bool, err error) {
+func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []unenrolEdit, err error) {
 	var edits []unenrolEdit
 	defer func() {
 		if err != nil {
@@ -291,7 +288,7 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 		rel, path := file.rel, filepath.Join(dir, file.rel)
 		spot, err := (hostfs.FS{}).EditedFile(path, uid, within)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", rel, err)
+			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		if spot.Info() == nil {
 			spot.Close()
@@ -299,62 +296,24 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 		}
 		if seen[spot.Path()] {
 			spot.Close()
-			return nil, nil, fmt.Errorf("%s aliases another project configuration file", rel)
+			return nil, fmt.Errorf("%s aliases another project configuration file", rel)
 		}
 		seen[spot.Path()] = true
 		before, err := spot.Read()
 		if err != nil {
 			spot.Close()
-			return nil, nil, err
+			return nil, err
 		}
 		after, err := file.without(before)
 		if err != nil {
 			spot.Close()
-			return nil, nil, fmt.Errorf("%s: %w", rel, err)
+			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		edits = append(edits, unenrolEdit{
 			spot: spot, before: before, after: after, path: path, owned: file.owned,
 		})
 	}
-	return edits, seen, nil
-}
-
-// legacyInstructionFiles are the per-agent instruction files a tree carried
-// before every agent shared one, relative to the tree. Removed with the
-// migration below.
-var legacyInstructionFiles = []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"}
-
-// CLEANUP (added 2026-10-31): the legacy instruction-file migration. Remove
-// once every enrolled tree has been re-enrolled once on a release that carries
-// the migration.
-func checkUnenrolLegacy(report *UnenrolReport, seen map[string]bool, uid int, dir string) error {
-	// Legacy instruction files are retained. An alias of the shared file is
-	// covered by that one edit; an independent managed block needs attention.
-	for _, rel := range legacyInstructionFiles {
-		path := filepath.Join(dir, rel)
-		spot, err := (hostfs.FS{}).EditedFile(path, uid, dir)
-		if err != nil {
-			return fmt.Errorf("%s: %w", rel, err)
-		}
-		if spot.Info() == nil || seen[spot.Path()] {
-			spot.Close()
-			continue
-		}
-		body, err := spot.Read()
-		spot.Close()
-		if err != nil {
-			return err
-		}
-		after, sectionErr := agentcfg.WithoutProjectSection(body)
-		marked := bytes.Contains(body, []byte(agentcfg.SectionBegin)) || bytes.Contains(body, []byte(agentcfg.SectionEnd))
-		if sectionErr != nil && marked {
-			return fmt.Errorf("%s: %w", rel, sectionErr)
-		}
-		if sectionErr != nil || !bytes.Equal(body, after) {
-			report.Warnf("legacy project instructions at %s still hold faramir credentials text\n  remove it by hand", path)
-		}
-	}
-	return nil
+	return edits, nil
 }
 
 func applyUnenrolEdits(fs hostfs.FS, report *UnenrolReport, label string, edits []unenrolEdit) error {

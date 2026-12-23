@@ -27,7 +27,7 @@ func UnenrolHome(uid int, home string) (UnenrolReport, error) {
 	if err := removeOwnedHomeFiles(&report, uid, home, owned); err != nil {
 		failures = append(failures, err)
 	}
-	edits, _, err := prepareUnenrolEdits(uid, home, "", edited)
+	edits, err := prepareUnenrolEdits(uid, home, "", edited)
 	if err == nil {
 		err = applyUnenrolEdits(hostfs.FS{}, &report, "agent configuration", edits)
 		closeUnenrolEdits(edits)

@@ -73,7 +73,7 @@ In an enrolled tree, all harnesses share `AGENTS.md`. One managed section combin
 
 Claude Code reads routing from `.claude/settings.local.json`, Codex from `.codex/hooks.json`, and Mistral Vibe from `.vibe/hooks.toml`. These files contain machine-specific paths and belong in Git's ignores. Enrolment reports any that is visible to Git.
 
-No alternate project instruction files, import wrappers or symlinks are generated. Legacy files are reported and preserved for [operator migration](coding-agents.md#migrating-legacy-project-instructions).
+No alternate project instruction files, import wrappers or symlinks are generated. Other instruction files in a tree are left as they are.
 
 The section says what the deny rules cannot: why they refuse, and what to do instead.
 

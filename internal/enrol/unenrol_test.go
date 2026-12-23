@@ -109,7 +109,7 @@ func TestUnenrolRefusesNonRootBeforeMutation(t *testing.T) {
 }
 
 func TestUnenrolTreeDryRunAndPreflightFailuresWriteNothing(t *testing.T) {
-	for _, failure := range []string{"dry run", "bad JSON", "bad markers", "bad record", "escaping symlink", "legacy markers"} {
+	for _, failure := range []string{"dry run", "bad JSON", "bad markers", "bad record", "escaping symlink"} {
 		t.Run(failure, func(t *testing.T) {
 			opts := unenrolFixture(t, true)
 			switch failure {
@@ -122,12 +122,10 @@ func TestUnenrolTreeDryRunAndPreflightFailuresWriteNothing(t *testing.T) {
 			case "bad record":
 				writeUnenrolFile(t, opts.ConfigDir, "enrolled.json", "{")
 			case "escaping symlink":
-				if err := os.Symlink(t.TempDir(), filepath.Join(opts.Dir, ".agents")); err != nil {
+				if err := os.Symlink(t.TempDir(), filepath.Join(opts.Dir, ".vibe")); err != nil {
 					t.Fatal(err)
 				}
-				writeUnenrolFile(t, opts.Dir, ".agents/rules/faramir.md", "legacy")
-			case "legacy markers":
-				writeUnenrolFile(t, opts.Dir, "CLAUDE.md", agentcfg.SectionEnd)
+				writeUnenrolFile(t, opts.Dir, ".vibe/hooks.toml", "")
 			}
 			before := readUnenrolFile(t, opts.Dir, ".claude/settings.local.json")
 			record := readUnenrolFile(t, opts.ConfigDir, "enrolled.json")
@@ -176,19 +174,19 @@ func TestUnenrolTreeChecksConcurrentRecordChangesWithAndWithoutRecord(t *testing
 	}
 }
 
-func TestUnenrolTreeUnrecordedCleanupReportsLegacyText(t *testing.T) {
+func TestUnenrolTreeUnrecordedCleanupLeavesOtherInstructionFiles(t *testing.T) {
 	opts := unenrolFixture(t, false)
-	legacy := agentcfg.SectionBegin + "\nold text\n" + agentcfg.SectionEnd
-	writeUnenrolFile(t, opts.Dir, "CLAUDE.md", legacy)
+	other := agentcfg.SectionBegin + "\nold text\n" + agentcfg.SectionEnd
+	writeUnenrolFile(t, opts.Dir, "CLAUDE.md", other)
 	report, err := unenrolTree(opts)
 	if err != nil || !report.Changed {
 		t.Fatalf("unrecorded cleanup failed: %+v, %v", report, err)
 	}
-	if !strings.Contains(strings.Join(report.Warnings, "\n"), "legacy project instructions") {
-		t.Fatal("legacy managed text was not reported")
+	if body := readUnenrolFile(t, opts.Dir, "CLAUDE.md"); string(body) != other {
+		t.Fatal("an instruction file this command does not manage was changed")
 	}
-	if body := readUnenrolFile(t, opts.Dir, "CLAUDE.md"); string(body) != legacy {
-		t.Fatal("legacy instructions changed")
+	if warnings := strings.Join(report.Warnings, "\n"); strings.Contains(warnings, "CLAUDE.md") {
+		t.Fatalf("a file this command does not manage was reported: %s", warnings)
 	}
 	if _, err := os.Stat(agentcfg.EnrolledPath(opts.ConfigDir)); !os.IsNotExist(err) {
 		t.Fatal("unrecorded cleanup created a record")
@@ -224,14 +222,8 @@ func TestUnenrolTreeCleansSharedInstructionAliasOnce(t *testing.T) {
 	if err := os.Symlink(agentcfg.ProjectInstructions, filepath.Join(opts.Dir, "CLAUDE.md")); err != nil {
 		t.Fatal(err)
 	}
-	report, err := unenrolTree(opts)
-	if err != nil {
+	if _, err := unenrolTree(opts); err != nil {
 		t.Fatal(err)
-	}
-	for _, warning := range report.Warnings {
-		if strings.Contains(warning, "legacy project instructions") {
-			t.Fatal("shared physical section reported as remaining legacy text")
-		}
 	}
 	if body := readUnenrolFile(t, opts.Dir, "CLAUDE.md"); bytes.Contains(body, []byte(agentcfg.SectionBegin)) {
 		t.Fatal("alias retains managed block")

@@ -73,7 +73,7 @@ There are two kinds, and the kind decides what a run may do to the file.
 - In an enrolled tree, Claude Code's file is `.claude/settings.local.json`, not `.claude/settings.json`. Everything written there names a path on this machine, and `settings.json` is the file Claude Code shares with your team. The account-wide rules go to `~/.claude/settings.json`.
 - Codex's tree hook is `.codex/hooks.json`. Its account-wide hook has the same name under the home.
 - Neither tree file is git-ignored by default. The enrolment says so when nothing ignores it.
-- The shared project instructions get one block between `<!-- BEGIN faramir: credentials -->` and `<!-- END faramir: credentials -->`, combining all enabled harnesses. Legacy project instruction files are preserved and reported for [operator migration](coding-agents.md#migrating-legacy-project-instructions).
+- The shared project instructions get one block between `<!-- BEGIN faramir: credentials -->` and `<!-- END faramir: credentials -->`, combining all enabled harnesses. Other project instruction files are left as they are.
 - An existing file keeps its owner. A rule file, hook or plugin is set to `0640` in a tree, and in a home an existing one's mode is only narrowed to it; an instructions file keeps its mode. An existing file keeps its group too, except in a tree, where the client group must be able to read the file the hook is written into. Only a file a run creates takes an owner from the run, and only one created in a rules directory gets the frontmatter that agent needs to load it.
 
 A run stops rather than write a file it should not, and leaves it as it was:

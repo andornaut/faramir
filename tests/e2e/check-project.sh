@@ -742,23 +742,21 @@ grep -qF "$D/AGENTS.md: outdated credentials section" <<<"$out" \
   && ok "  with the refusal naming the file it did not write" \
   || bad "  the refusal does not name the file it left: ${out:0:140}"
 
-# Legacy user text is preserved; the shared credentials section is canonical.
+# Other instruction files are left alone; the shared credentials section is canonical.
 D=$(tree /home/op/p-instr-claude)
 printf '# Notes\n' > "$D/CLAUDE.md"; chown $OP:$OP "$D/CLAUDE.md"
-out=$(enrol "$D" --agent claude 2>&1)
+enrol "$D" --agent claude >/dev/null 2>&1
 grep -q '^# Credentials' "$D/AGENTS.md" && ok "claude receives canonical project credentials" \
   || bad "the canonical credentials section is missing"
-[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "legacy user text is unchanged" \
-  || bad "legacy user text was changed"
-grep -q 'legacy project instructions' <<<"$out" && ok "operator migration is reported" \
-  || bad "legacy instructions were not reported"
+[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "another instruction file is unchanged" \
+  || bad "another instruction file was changed"
 
 # Multiple harnesses share one managed section.
 D=$(tree /home/op/p-instr-codex)
 printf '# Notes\n' > "$D/CLAUDE.md"; chown $OP:$OP "$D/CLAUDE.md"
 enrol "$D" --agent claude --agent codex >/dev/null 2>&1
-[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "multi-agent enrolment preserves legacy text" \
-  || bad "multi-agent enrolment changed legacy text"
+[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "multi-agent enrolment leaves another instruction file unchanged" \
+  || bad "multi-agent enrolment changed another instruction file"
 grep -q '^# Credentials' "$D/AGENTS.md" \
   && ok "all harnesses receive canonical project credentials" \
   || bad "the canonical credentials section is missing"
@@ -767,7 +765,7 @@ for harness in claude codex; do
     || bad "shared section omits $harness"
 done
 
-# A legacy symlink is preserved for operator cleanup.
+# A link to the canonical file is followed, not replaced.
 D=$(tree /home/op/p-instr-linked)
 printf '# Notes\n' > "$D/AGENTS.md"
 runuser -u $OP -- ln -s AGENTS.md "$D/CLAUDE.md"

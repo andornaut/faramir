@@ -76,7 +76,7 @@ func TestAnEnrolmentWritesOneSharedProjectFile(t *testing.T) {
 	}
 }
 
-// Legacy symlinks are reported for operator migration, never overwritten.
+// A link to the canonical file is followed, never replaced.
 func TestALinkedClaudeFileIsOneFileWrittenOnce(t *testing.T) {
 	tree := t.TempDir()
 	agents := filepath.Join(tree, "AGENTS.md")

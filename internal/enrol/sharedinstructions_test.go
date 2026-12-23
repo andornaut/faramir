@@ -121,15 +121,15 @@ func TestUnreadableEnrolmentRecordDoesNotReplaceSharedInstructions(t *testing.T)
 	}
 }
 
-func TestLegacyInstructionMigrationPreservesUserTextAndManagedSections(t *testing.T) {
-	for _, legacy := range []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"} {
-		t.Run(legacy, func(t *testing.T) {
+func TestEnrolmentLeavesOtherInstructionFilesUnchanged(t *testing.T) {
+	for _, other := range []string{"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".claude/CLAUDE.md", ".agents/rules/faramir.md"} {
+		t.Run(other, func(t *testing.T) {
 			tree := t.TempDir()
-			path := filepath.Join(tree, legacy)
+			path := filepath.Join(tree, other)
 			if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 				t.Fatal(err)
 			}
-			before := "@AGENTS.md\n\nUser instructions\n" + agentcfg.SectionBegin + "\nLegacy credentials\n" + agentcfg.SectionEnd + "\n"
+			before := "@AGENTS.md\n\nUser instructions\n" + agentcfg.SectionBegin + "\nEarlier credentials\n" + agentcfg.SectionEnd + "\n"
 			if err := os.WriteFile(path, []byte(before), 0o640); err != nil {
 				t.Fatal(err)
 			}
@@ -142,14 +142,14 @@ func TestLegacyInstructionMigrationPreservesUserTextAndManagedSections(t *testin
 			}
 			after, err := os.ReadFile(path)
 			if err != nil || string(after) != before {
-				t.Fatal("legacy user text or managed protections were changed")
+				t.Fatal("user text or an earlier managed section was changed")
 			}
 			canonical, err := os.ReadFile(filepath.Join(tree, "AGENTS.md"))
 			if err != nil || !strings.Contains(string(canonical), "Never route around a refusal") {
 				t.Fatal("canonical managed protections were not written")
 			}
-			if !strings.Contains(strings.Join(run.report.Warnings, "\n"), path) {
-				t.Fatal("operator migration was not reported")
+			if warnings := strings.Join(run.report.Warnings, "\n"); strings.Contains(warnings, path) {
+				t.Fatalf("a file this command does not manage was reported: %s", warnings)
 			}
 		})
 	}
@@ -171,7 +171,7 @@ func TestBuiltInHarnessesUseOnlyCanonicalProjectInstructions(t *testing.T) {
 	}
 }
 
-func TestMigrationWarnsAboutAncestorOverridesButPreservesGlobalInstructions(t *testing.T) {
+func TestAnAliasedCanonicalFileGetsOneSectionAndGlobalInstructionsAreKept(t *testing.T) {
 	home := t.TempDir()
 	homeAlias := filepath.Join(t.TempDir(), "home")
 	if err := os.Symlink(home, homeAlias); err != nil {
@@ -181,22 +181,19 @@ func TestMigrationWarnsAboutAncestorOverridesButPreservesGlobalInstructions(t *t
 		t.Fatal(err)
 	}
 	global := filepath.Join(home, ".claude", "CLAUDE.md")
-	ancestor := filepath.Join(home, "CLAUDE.local.md")
-	for _, path := range []string{global, ancestor} {
-		if err := os.WriteFile(path, []byte("User policy\n"), 0o640); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(global, []byte("User policy\n"), 0o640); err != nil {
+		t.Fatal(err)
 	}
 	tree := filepath.Join(home, "project")
 	if err := os.Mkdir(tree, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	// The canonical name may be an existing alias of a legacy instruction file.
-	legacy := filepath.Join(tree, "CLAUDE.md")
-	if err := os.WriteFile(legacy, []byte("Project text\n"), 0o640); err != nil {
+	// The canonical name may be an existing alias of another instruction file.
+	aliased := filepath.Join(tree, "CLAUDE.md")
+	if err := os.WriteFile(aliased, []byte("Project text\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(legacy, filepath.Join(tree, "AGENTS.md")); err != nil {
+	if err := os.Symlink(aliased, filepath.Join(tree, "AGENTS.md")); err != nil {
 		t.Fatal(err)
 	}
 	run := &project{
@@ -206,19 +203,10 @@ func TestMigrationWarnsAboutAncestorOverridesButPreservesGlobalInstructions(t *t
 	if err := run.instructions(); err != nil {
 		t.Fatal(err)
 	}
-	warnings := strings.Join(run.report.Warnings, "\n")
-	for _, want := range []string{ancestor, legacy, "regular file"} {
-		if !strings.Contains(warnings, want) {
-			t.Errorf("migration warning omits %q", want)
-		}
-	}
-	if strings.Contains(warnings, global) {
-		t.Fatal("native global instructions were reported as a project override")
-	}
 	if body, err := os.ReadFile(global); err != nil || string(body) != "User policy\n" {
 		t.Fatal("global instructions were changed")
 	}
-	if body, err := os.ReadFile(legacy); err != nil || !strings.Contains(string(body), "Project text") || strings.Count(string(body), agentcfg.SectionBegin) != 1 {
+	if body, err := os.ReadFile(aliased); err != nil || !strings.Contains(string(body), "Project text") || strings.Count(string(body), agentcfg.SectionBegin) != 1 {
 		t.Fatal("aliased project content was lost or received competing sections")
 	}
 }

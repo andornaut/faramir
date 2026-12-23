@@ -274,9 +274,9 @@ filesystem changes outside that check are not atomic with the record write.
 
 Unrelated hooks, settings and user text remain. Project permission rules remain:
 an identical rule may have existed before enrolment. Global hooks, deny rules
-and instructions remain. Legacy project instruction files remain, with a warning
-if they still carry managed credentials text. Malformed managed markers or
-project hook JSON require repair before cleanup proceeds.
+and instructions remain. Other project instruction files are left as they are.
+Malformed managed markers or project hook JSON require repair before cleanup
+proceeds.
 
 Filesystem ownership, groups, modes, setgid/sticky bits and traversal grants
 remain because enrolment stores no previous permissions. Unenrolment does not

@@ -215,7 +215,6 @@ func (p *project) instructions() error {
 	case len(stale) > 0:
 		return errors.New(strings.Join(stale, "\n"))
 	}
-	p.warnLegacyInstructions()
 	return nil
 }
 
@@ -252,37 +251,6 @@ func (p *project) enabledTargets() []*agentcfg.Target {
 		out = append(out, byName[name])
 	}
 	return out
-}
-
-// Legacy directory entries are retained for operator migration. Only an alias
-// of the canonical file can receive its shared section through the same target.
-//
-// CLEANUP (added 2026-10-31): the legacy instruction-file migration. Remove
-// once every enrolled tree has been re-enrolled once on a release that carries
-// the migration.
-func (p *project) warnLegacyInstructions() {
-	home := p.agentHome
-	if home != "" {
-		if resolved, err := filepath.EvalSymlinks(home); err == nil {
-			home = resolved
-		}
-	}
-	for dir := p.opts.Dir; ; dir = filepath.Dir(dir) {
-		for _, rel := range legacyInstructionFiles {
-			// The native user-level Claude file is not a project override.
-			if (dir == home || dir == p.agentHome) && rel == agentcfg.Targets["claude"].HomeInstructions {
-				continue
-			}
-			path := filepath.Join(dir, rel)
-			if _, err := os.Lstat(path); err == nil {
-				p.warnf("legacy project instructions at %s remain\n"+
-					"  make AGENTS.md a regular file holding all of their text, then remove %s", path, path)
-			}
-		}
-		if parent := filepath.Dir(dir); parent == dir {
-			break
-		}
-	}
 }
 
 // writeSections writes the section into each file, and reports what it wrote,
