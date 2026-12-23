@@ -198,11 +198,10 @@ func (r *runner) steps() []steps.Named {
 		// service and the sudoers entry in place would refuse every escalation
 		// until the next activation.
 		{Name: "sudo grant", Run: r.stepSudoGrant},
-		// Before the units are written: it grants the traversal that lets a service
-		// uid reach a config under the agent account's home.
+		// Before the units are written: it checks the traversal that lets a service
+		// uid reach a config under the agent account's home, and alters nothing.
 		{Name: "reachable", Run: r.stepReachable},
-		// After the step above, this granting traversal down to a file in the same
-		// home: the two must not race to regroup the directories they share.
+		// The same question about each linked file. It alters nothing either.
 		{Name: steps.LabelLinkedFiles, Run: r.stepLinkAccess},
 		{Name: "units", Run: r.stepUnits},
 		{Name: "systemd", Run: r.stepSystemd},
