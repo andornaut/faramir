@@ -158,6 +158,9 @@ func TestAccountDirectivesUseTheLayout(t *testing.T) {
 			"Environment":         "FARAMIR_CONFIG=/opt/conf/config.toml",
 			"ExecStart":           hostlayout.DefaultBinDir + "/faramir broker",
 			"SyslogIdentifier":    "faramir-broker",
+			// No brokered command runs here, so nothing needs writable and
+			// executable memory.
+			"MemoryDenyWriteExecute": "true",
 		}},
 		{"faramir-keeper.service", map[string]string{
 			"User": "kp", "Group": "kpgrp", "StateDirectory": "kp",

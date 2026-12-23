@@ -119,7 +119,10 @@ RestrictNamespaces=true
 RestrictRealtime=true
 RestrictSUIDSGID=true
 LockPersonality=true
-MemoryDenyWriteExecute=false
+# Nothing this unit runs maps memory writable and executable: the broker,
+# ssh-agent and ssh-add do not. A notify_command that is a JIT runtime would be
+# refused; brokered commands are in faramir-exec.service, which leaves it off.
+MemoryDenyWriteExecute=true
 ProtectClock=true
 ProtectControlGroups=true
 ProtectHostname=true
@@ -154,8 +157,6 @@ UMask=0077
 #       Would map every other uid to nobody: the peer credentials that admit a
 #       caller and prove an approver is root, the owner of a request's cwd, and
 #       the executor's group the ssh-agent socket is handed to.
-#   MemoryDenyWriteExecute=
-#       Children are arbitrary operator-chosen programs.
 #   RootDirectory=/RootImage=
 #       Containers were considered and rejected; see the README.
 
