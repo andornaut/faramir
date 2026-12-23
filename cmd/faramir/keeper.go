@@ -47,6 +47,7 @@ func runKeeper(f keeperFlags) int {
 	// See runBroker.
 	log.SetFlags(0)
 	log.SetPrefix("faramir-keeper: ")
+	undumpable("faramir-keeper")
 
 	if f.showVersion {
 		fmt.Println("faramir " + version.Version)

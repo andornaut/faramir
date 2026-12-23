@@ -1,6 +1,6 @@
 package main
 
-// PR_SET_DUMPABLE=0 on the two daemons that hold something.
+// PR_SET_DUMPABLE=0 on the three daemons.
 //
 // The executor daemon runs as the uid every brokered command runs as, is in no
 // run's cgroup, and receives each run's whole environment over its socket, so
@@ -10,12 +10,15 @@ package main
 // --allow-sudo the executor unit carries no seccomp filter either, a filter
 // forcing NoNewPrivileges= on and making sudo inert.
 //
-// The broker holds every decrypted value and the SSH agent. Nothing runs as
-// its uid but itself, so this is defence in depth there.
+// The broker holds every decrypted value and the SSH agent, and the keeper
+// reads the age key and every value it decrypts. Nothing runs as either uid
+// but the daemon and, for the keeper, the sops it execs, so this is defence in
+// depth there. An exec resets the flag, so sops runs as it did.
 //
 // Dumpable=0 refuses same-uid ptrace whatever ptrace_scope says, and reparents
-// /proc/self to root:root so the same uid cannot read the process's environ or
-// memory. The cost is core dumps from either daemon, which handle plaintext.
+// the files under /proc/self to root:root so the same uid cannot read the
+// process's environ or memory. The cost is core dumps from any of them, which
+// handle plaintext.
 // Not a substitute for `faramir doctor` failing a host with ptrace_scope=0:
 // that setting is about every other process.
 

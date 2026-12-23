@@ -243,6 +243,21 @@ if [ -n "$BROKERPID" ] && [ "$BROKERPID" != 0 ]; then
 else
   ok "the broker is idle, which is its resting state; the unit properties are still read"
 fi
+# Each daemon marks itself undumpable, which hands the files under its /proc
+# entry to root, though not the directory itself: a process of the daemon's own
+# account can then read neither its environ nor its memory. A listing wakes the
+# broker, and the broker's load wakes the keeper.
+runuser -u "$OP" -- /usr/local/bin/faramir refs >/dev/null 2>&1
+for role in broker keeper exec; do
+  pid=$(systemctl show "faramir-$role.service" -p MainPID --value)
+  if [ -z "$pid" ] || [ "$pid" = 0 ]; then
+    ok "the $role is idle, so there is no process to read"
+    continue
+  fi
+  owner=$(stat -c %U "/proc/$pid/environ" 2>/dev/null)
+  [ "$owner" = root ] && ok "the $role is undumpable: its environ is root's" \
+    || bad "the $role's environ belongs to ${owner:-nobody}, so its own account can read its memory"
+done
 
 # A config.d is not read, so the pass names the config and the creation rule and
 # not a drop-in nothing looked at.
