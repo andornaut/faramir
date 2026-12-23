@@ -102,16 +102,20 @@ func TestTimeoutIsEnforcedByTheExecutor(t *testing.T) {
 	_, sock, dir := newExecutor(t)
 	sh := shPath(t)
 
+	client, master := startChild(t, sock, []string{sh, "-c", "sleep 60"}, dir, 1)
+	defer func() { _ = master.Close() }()
 	started := time.Now()
-	result, _, err := runChild(t, sock, []string{sh, "-c", "sleep 60"}, dir)
+	result, err := client.Result(40*time.Second, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !result.TimedOut {
 		t.Error("timed_out was not reported")
 	}
-	if elapsed := time.Since(started); elapsed > 30*time.Second {
-		t.Errorf("took %v; the timeout did not fire", elapsed)
+	// Under the executor's configured default, so the request's own second is
+	// what fired.
+	if elapsed := time.Since(started); elapsed > 10*time.Second {
+		t.Errorf("took %v; the request's timeout did not fire", elapsed)
 	}
 }
 

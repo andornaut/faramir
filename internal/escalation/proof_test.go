@@ -46,7 +46,7 @@ func TestAnAncestryTheExecutorDoesNotOwnIsRefused(t *testing.T) {
 // Stop releases everything waiting rather than leaving sudo to sit until its
 // own timeout after the broker has gone.
 func TestStopReleasesWhatIsWaiting(t *testing.T) {
-	s := New(baseConfig())
+	s := started(t, baseConfig())
 	token := mustRegister(s, run())
 
 	done := make(chan string, 1)
@@ -58,13 +58,8 @@ func TestStopReleasesWhatIsWaiting(t *testing.T) {
 		}
 		done <- reason
 	}()
-	// Let the question reach the queue before pulling it out from under.
-	for range 100 {
-		if len(s.Questions()) > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	// The question has to be waiting, or Stop has nothing to release.
+	waitForQuestion(t, s)
 	s.Stop()
 
 	select {

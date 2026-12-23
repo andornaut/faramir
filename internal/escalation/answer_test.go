@@ -53,11 +53,12 @@ func TestPollHoldsOnTheQuestionShownUntilItIsSettled(t *testing.T) {
 	if got, _ := s.Poll(50*time.Millisecond, "", id); len(got) != 1 {
 		t.Fatalf("Poll showing %s = %v after its wait, want the question still open", id, got)
 	}
+	// Before the timer starts, so the lower bound below cannot be undercut.
+	start := time.Now()
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		_ = s.Answer(id, false, "the other watcher")
 	}()
-	start := time.Now()
 	got, _ := s.Poll(5*time.Second, "", id)
 	if len(got) != 0 {
 		t.Errorf("Poll showing %s = %v once it was answered, want nothing", id, got)
