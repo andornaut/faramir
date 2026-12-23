@@ -9,8 +9,8 @@ import (
 	"github.com/andornaut/faramir/internal/config"
 )
 
-// One rule for globs and literal paths alike: an entry naming nothing is an
-// error.
+// One rule for globs and literal paths alike: an entry naming nothing is
+// reported as unresolved, not as an error.
 func TestResolveExpandsPatternsAndLiterals(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"a.sops.yml", "b.sops.yml", "notes.txt"} {
@@ -36,8 +36,8 @@ func TestResolveExpandsPatternsAndLiterals(t *testing.T) {
 		{"a pattern and a literal inside it", []string{glob, literal},
 			[]string{filepath.Join(dir, "a.sops.yml"), filepath.Join(dir, "b.sops.yml")}, 0, 0},
 		// Named nothing rather than failed: a store not written yet is what every
-		// first install looks like. What makes it safe is that the value set is
-		// then empty, and exec and redact are refused while it is.
+		// first install looks like. Nothing was read, so there is no value for
+		// output to carry that the redactor lacks.
 		{"a literal that is not there", []string{missing}, []string{}, 0, 1},
 		{"a pattern that matches nothing",
 			[]string{filepath.Join(dir, "*.sops.yaml")}, []string{}, 0, 1},
@@ -66,8 +66,8 @@ func TestResolveExpandsPatternsAndLiterals(t *testing.T) {
 }
 
 // Reported apart from the errors, an entry naming nothing being what a first
-// install looks like. The broker starts on it and refuses exec and redact
-// while the value set is empty, and `--check` and `doctor` fail on it.
+// install looks like. The broker starts and serves on it, `--check` reports
+// it and `doctor` warns.
 func TestAPatternThatNamesNothingIsReportedAsUnresolved(t *testing.T) {
 	pattern := filepath.Join(t.TempDir(), "*.sops.yml")
 	k := &Keeper{
@@ -117,8 +117,8 @@ func TestAFileAddedToTheStoreIsPickedUp(t *testing.T) {
 
 // The store is one directory spelled once per extension a managed file may
 // carry, so two of the three matching nothing is the ordinary case rather than
-// a store two thirds missing. Reporting it would fail --check and doctor on
-// every host that keeps only *.sops.yml, which is every host.
+// a store two thirds missing. Reporting it would warn on every host that keeps
+// only *.sops.yml, which is every host.
 func TestUnmatchedExtensionsAreNotAMissingStore(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "a.sops.yml"), []byte("x\n"), 0o600); err != nil {

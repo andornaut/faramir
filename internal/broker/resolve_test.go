@@ -19,7 +19,7 @@ func cfgWithPath(path string) config.CommandConfig {
 }
 
 // fixture holds an executable script, a plain file and a symlink to the script:
-// every shape Program tells apart.
+// every shape resolveProgram tells apart.
 func fixture(t *testing.T) (dir, script string) {
 	t.Helper()
 	dir = t.TempDir()

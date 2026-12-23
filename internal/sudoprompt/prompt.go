@@ -388,14 +388,14 @@ func PrintQuestion(question escalation.Question, paint termui.Palette) {
 	// a second or more, joined by a comma: the ending this same watcher prints
 	// reads "exited 0 in 1.0s (40.0s waiting to be approved, 41.0s total)", and
 	// two durations about one question are separated the same way wherever they
-	// are printed. Past tense
-	// for the same reason: this line is printed once and never rewritten, so the
-	// number is what the wait was at the moment it was printed rather than a
-	// figure counting up on the screen. Which is not the same as saying nobody
-	// was watching: a watcher running the whole time still shows a second here
-	// when its own start, the password it was run under, or the poll round trip
-	// took that long. The number is the command's wait, not a report on whoever
-	// is answering, so it is read at the sizes that mean something.
+	// are printed. Past tense for the same reason: this line is printed once and
+	// never rewritten, so the number is what the wait was at the moment it was
+	// printed rather than a figure counting up on the screen. Which is not the
+	// same as saying nobody was watching: a watcher running the whole time still
+	// shows a second here when its own start, the password it was run under, or
+	// the poll round trip took that long. The number is the command's wait, not a
+	// report on whoever is answering, so it is read at the sizes that mean
+	// something.
 	waited := ""
 	if question.WaitingSec > 0 {
 		waited = fmt.Sprintf(", waited %ds", question.WaitingSec)

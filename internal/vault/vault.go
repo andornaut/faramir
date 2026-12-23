@@ -66,7 +66,7 @@ func Edit(keyPath, rulePath, editorPath, target string) (bool, error) {
 
 	// The recipients the file already had, named explicitly: an edit preserves
 	// who could read the file, and applying a changed .sops.yaml is what `faramir
-	// recipient reseal` is for. Read before the editor runs, or a file whose
+	// reader reseal` is for. Read before the editor runs, or a file whose
 	// metadata this cannot parse would be reported after the operator's edit had
 	// already been made and discarded.
 	recipients, err := sopsrule.SealedTo(target)

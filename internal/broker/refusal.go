@@ -48,10 +48,10 @@ func (s *Server) refuseUnreadable(op, outcome, logID string, peer *sockutil.Peer
 }
 
 // refuse answers a request that will not run, and records it under the log_id
-// the caller is given: `faramir run` prints that id, so one naming
-// no record sends somebody to look up nothing. Not for the refusals decided
-// before a request is parsed -- too_large, a forbidden peer, malformed JSON --
-// which carry no id.
+// the caller is given: `faramir run` prints that id, so one naming no record
+// sends somebody to look up nothing. Not for the refusals decided before a
+// request is parsed -- too_large, a forbidden peer, malformed JSON -- which
+// carry no id.
 func (s *Server) refuse(secrets secretstore.Snapshot, code, message, logID string, peer *sockutil.Peer,
 	cmd []string, cwd string) protocol.Response {
 	record := secrets.Redactor()

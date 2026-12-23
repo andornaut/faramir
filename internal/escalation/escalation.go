@@ -11,7 +11,7 @@
 //     has to be threaded through PAM, and asks the broker over its socket. The
 //     executor answers which of its runs owns one of those processes, being the
 //     only party that knows what it forked.
-//   - The broker files a question, a human answers it through `faramir
+//   - The broker files a question, a human answers it through `faramir sudo
 //     approve`, and the answer releases every request from that one command.
 //
 // Optional: with no [sudo] exec_user nothing is granted and no question can be
@@ -40,18 +40,9 @@ const (
 	notifyTimeout = 10 * time.Second
 )
 
-// A pid is enough, and a start time is not available to the party that would
-// have to record one. The executor runs as the uid every brokered command runs
-// as; a command that execs a setuid binary -- `sudo` itself, which is the whole
-// point here -- gets a root-owned /proc entry, and ProtectProc=invisible then
-// hides it from that uid. So the executor cannot read the start time of the child
-// it just forked.
-//
-// It does not need one. A pid is unique among live processes, and the kernel does
-// not reuse it until the process is reaped: the executor holds each child unreaped
-// for exactly as long as it owns the run, so no other process can be wearing that
-// number while an escalation is attributed to it.
-
+// Server holds the runs in flight and the one question outstanding. Which run a
+// sudo belongs to is the executor's to answer, from the pidfd of what it forked;
+// see internal/execserver/owner.go.
 type Server struct {
 	config config.SudoConfig
 
@@ -86,8 +77,8 @@ type Server struct {
 	// and a second command is refused rather than filed behind it. A field
 	// rather than a map keyed by runID, so "at most one" is what the type says.
 	waiting *escalation
-	// changed is closed and replaced whenever waiting does, so `faramir sudo ls
-	// --watch` can block on the next change rather than poll for it.
+	// changed is closed and replaced whenever waiting does, so `faramir sudo
+	// watch` can block on the next change rather than poll for it.
 	changed chan struct{}
 	// finished is how the last approved run ended, for the terminal that approved
 	// it. One, for the same reason waiting is one: an approved run holds every
@@ -187,8 +178,8 @@ func New(cfg config.SudoConfig) *Server {
 func (s *Server) Enabled() bool { return s.config.ExecUser != "" }
 
 // Register records the command a run id stands for and returns the id. Empty
-// where nothing is granted, which the broker reads as a run to confine to a
-// cgroup of the executor's own choosing rather than to a named one.
+// where nothing is granted, which leaves the run unattributable and so unable
+// to sudo.
 //
 // heldBy is the serialisation: while one command holds an escalation no other
 // brokered command may start. Nothing is carried in an environment for a second

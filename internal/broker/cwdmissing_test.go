@@ -7,9 +7,9 @@ import (
 
 // A working directory the caller can list and the broker cannot find. Every
 // faramir unit runs with PrivateTmp=true, so the daemon's /tmp and /var/tmp are
-// its own; "cwd does not exist" about a directory that plainly does
-// reads as a broker fault rather than as the boundary it is, and scratch under
-// /tmp is where anyone would put a working directory first.
+// its own; "cwd does not exist" about a directory that plainly does reads as a
+// broker fault rather than as the boundary it is, and scratch under /tmp is
+// where anyone would put a working directory first.
 func TestCwdMissingNamesPrivateTmpWhereThatIsTheReason(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

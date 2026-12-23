@@ -100,7 +100,7 @@ func (s *streamer) flush(more bool) error {
 
 // feed folds one ReadSlice result into the stream, sending a chunk when one is
 // full. done is true once the stream is complete or has failed; retErr is what
-// redactStream should then return. line is copied into buf, so it need only be
+// RedactStream should then return. line is copied into buf, so it need only be
 // valid for the call.
 func (s *streamer) feed(line []byte, err error) (done bool, retErr error) {
 	// Flushed before the append: a partial buffer plus a full ReadSlice would make
@@ -182,7 +182,7 @@ func RedactStream(socketPath string, in io.Reader, out io.Writer) error {
 	}
 }
 
-// RedactStreamLive is redactStream for a stream that must show output as it
+// RedactStreamLive is RedactStream for a stream that must show output as it
 // arrives rather than only when a chunk fills: the redacted stdout of a
 // backgrounded command, which the guard pipes here.
 //
@@ -334,7 +334,7 @@ func ResponseWait(request map[string]any) time.Duration {
 	return time.Duration(seconds)*time.Second + execGrace
 }
 
-// maxWaitSeconds is the largest command timeout responseWait can add execGrace
+// maxWaitSeconds is the largest command timeout ResponseWait can add execGrace
 // to and still hold in a Duration.
 const maxWaitSeconds = int(math.MaxInt64/int64(time.Second)) - int(execGrace/time.Second)
 
@@ -352,7 +352,7 @@ func ExitFor(code string) int {
 	// The shell's two, so a script can branch on them the way it does on any
 	// other command: 127 for a program that is not there, 126 for one that is
 	// and cannot be run. `faramir redact -- command` runs its command itself
-	// and has always given these; a brokered run gives them now.
+	// and gives the same two.
 	case "not_found":
 		return ExitNotFound
 	case "not_executable":

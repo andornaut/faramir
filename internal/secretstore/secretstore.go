@@ -67,8 +67,8 @@ type Store struct {
 	// with a single ref, all of it building this.
 	compiled *redact.Values
 	// A configured pattern that named no file. Kept apart from loadErrors because
-	// it is what a first install looks like, though both refuse exec and
-	// redact.
+	// it is what a first install looks like, and the broker serves on it where a
+	// load error refuses.
 	unresolvedPatterns []string
 
 	// A [[secret.link]] entry that did not load, by ref, with the reason a caller

@@ -48,8 +48,8 @@ type Question struct {
 	WaitingSec int `json:"waiting_sec"`
 	// ExpiresInSec is what is left of [sudo] timeout_sec, after which the
 	// question is refused. It matters most where the answer is a second command
-	// typed after this one was read, which is `faramir sudo ls` without
-	// --watch.
+	// typed after this one was read, which is `faramir sudo ls` rather than
+	// `faramir sudo watch`.
 	ExpiresInSec int `json:"expires_in_sec"`
 }
 

@@ -20,9 +20,8 @@ func TestAnUnlistedPeerIsRejected(t *testing.T) {
 	}
 }
 
-// allowed_user names an account, and the uid is looked up from the name. This
-// is the only spelling left: allowed_uids said the same thing in numbers, which
-// stopped being true the moment an account was renumbered.
+// allowed_user names an account, and the uid is looked up from the name: a
+// number stops matching once an account is renumbered.
 func TestAListedUserIsAllowed(t *testing.T) {
 	name, uid := otherAccount(t)
 	if !Allowed(&Peer{UID: uid, GID: 65500}, name, "") {

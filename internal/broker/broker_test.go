@@ -25,9 +25,8 @@ func managedFile(t *testing.T) string {
 	return path
 }
 
-// newServer is a healthy install: one managed file, present and read, which is
-// what the exec and redact gate asks for. A test that wants the store
-// unconfigured calls newUnconfiguredServer.
+// newServer is a healthy install: one managed file, present and read. A test
+// that wants the store unconfigured calls newUnconfiguredServer.
 //
 // secretFiles is set here because the store copies the secrets config at
 // construction, so a later assignment to s.Config.Secret reads nothing.

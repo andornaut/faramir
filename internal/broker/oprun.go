@@ -379,8 +379,8 @@ func (s *Server) opRun(request *protocol.Request, peer *sockutil.Peer,
 	defer func() { s.Escalation.Release(runID, outcome) }()
 	// Who the host belongs to. Reserved, so a caller cannot name a different
 	// account, and set on both sides of a sudo: the same value goes into the
-	// grant's env_file, because sudo's env_reset would otherwise drop it exactly
-	// where a command most needs to resolve the operator's home.
+	// grant's environment file, because sudo's env_reset would otherwise drop it
+	// exactly where a command most needs to resolve the operator's home.
 	if s.Config.Server.AgentUser != "" {
 		env[protocol.OperatorEnv] = s.Config.Server.AgentUser
 	}

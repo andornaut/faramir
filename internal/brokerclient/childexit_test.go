@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// childExitCode maps a finished child's error to the status faramir exits with.
+// ChildExitCode maps a finished child's error to the status faramir exits with.
 // The signal case is the one that regressed: `faramir redact -- CMD` returned
 // 255 for a killed child where `faramir run` and every shell return 128+signal.
 func TestChildExitCode(t *testing.T) {

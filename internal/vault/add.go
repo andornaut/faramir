@@ -24,7 +24,7 @@ func Add(keyPath, rulePath, editorPath, from, target string) error {
 	if err != nil {
 		return fmt.Errorf("%s not saved: %w", name, err)
 	}
-	// Registered first so it runs last; see editManaged.
+	// Registered first so it runs last; see Edit.
 	defer removeOnSignal(dir)()
 	defer func() { _ = os.RemoveAll(dir) }()
 

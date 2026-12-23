@@ -101,7 +101,7 @@ func TestEscalationAddsNothingToTheValueSet(t *testing.T) {
 	}
 }
 
-// While one command holds an escalation, opExec refuses a second with
+// While one command holds an escalation, opRun refuses a second with
 // `escalation_in_progress` rather than running it: the two share the executor's
 // uid, so the new one would be a route to the root approved for the first.
 //
@@ -291,7 +291,7 @@ func askInBackground(t *testing.T, s *Server, runID string) <-chan bool {
 	return granted
 }
 
-// raiseAndWait registers a run and puts its question, returning the run's token,
+// raiseAndWait registers a run and puts its question, returning the run's id,
 // the question as root sees it, and the channel the blocked sudo answers on.
 // One copy of the poll, so every test here drives the protocol the same way.
 func raiseAndWait(t *testing.T, s *Server, logID string) (string, escalation.Question, <-chan bool) {

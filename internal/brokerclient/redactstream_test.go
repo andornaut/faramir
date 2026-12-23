@@ -15,7 +15,7 @@ import (
 	"github.com/andornaut/faramir/internal/sockutil"
 )
 
-// syncBuf is a bytes.Buffer a test can read while redactStreamLive writes it
+// syncBuf is a bytes.Buffer a test can read while RedactStreamLive writes it
 // from its own goroutine.
 type syncBuf struct {
 	mu  sync.Mutex
@@ -317,7 +317,7 @@ func TestAFailurePartWayThroughKeepsWhatWasRedactedAndStops(t *testing.T) {
 
 // A backgrounded command's output is streamed here, and one that prints a line
 // and then goes quiet (a dev server's banner) must not sit unshown until it
-// exits: redactStreamLive flushes what it is holding after a short idle so the
+// exits: RedactStreamLive flushes what it is holding after a short idle so the
 // line arrives while the command is still running.
 func TestALiveStreamShowsAQuietLineBeforeEOF(t *testing.T) {
 	broker := newStubBroker(t)

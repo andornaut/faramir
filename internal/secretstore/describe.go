@@ -211,8 +211,8 @@ func (s *Store) ShadowedRefs() map[string]string {
 }
 
 // UnresolvedPatterns is the configured entries that named no file. Apart from
-// LoadErrors because it is what a first install looks like: the daemon starts
-// and says so, while `--check` and `doctor` fail on it.
+// LoadErrors because it is what a first install looks like: the daemon starts,
+// serves and says so, `--check` reports it and `doctor` warns.
 func (s *Store) UnresolvedPatterns() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

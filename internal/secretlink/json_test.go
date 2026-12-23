@@ -2,7 +2,7 @@ package secretlink
 
 import "testing"
 
-// One document and nothing after it, as json.Unmarshal held it to.
+// One document and nothing after it.
 func TestDecodeJSONRefusesTrailingData(t *testing.T) {
 	for _, body := range []string{
 		`{"a": 1} {"b": 2}`, `{"a": 1}}`, `[1]]`, `{"a": 1} x`, `1 2`, ``,

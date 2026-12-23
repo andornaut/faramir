@@ -69,7 +69,7 @@ func reencrypt(keyPath, rulePath string, recipients []string, target string) err
 	if err != nil {
 		return err
 	}
-	// Registered first so it runs last; see editManaged.
+	// Registered first so it runs last; see Edit.
 	defer removeOnSignal(dir)()
 	defer func() { _ = os.RemoveAll(dir) }()
 

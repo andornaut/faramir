@@ -277,8 +277,8 @@ func parseEnvRefs(payload map[string]any, req *Request) error {
 }
 
 // parseEscalations takes the run a watcher is waiting to hear the end of, and
-// the question it has on screen. Absent is the ordinary case: a listing, or a watcher that has approved
-// nothing yet.
+// the question it has on screen. Absent is the ordinary case: a listing, or a
+// watcher that has approved nothing yet.
 func parseEscalations(payload map[string]any, req *Request) error {
 	if req.Op != "escalations" {
 		return nil

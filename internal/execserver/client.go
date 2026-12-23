@@ -36,7 +36,8 @@ type ChildResult struct {
 // working directory it may not enter). It carries the code the caller answers
 // with. Distinct from a lost or late status, where the command may have run and
 // its output must be kept, so a reader can tell "did not run" from "ran, status
-// unknown". Error renders "code: detail" so splitExecCode reads it as before.
+// unknown". Error renders "code: detail", which the broker's splitExecCode
+// reads.
 type StartError struct{ Code, Detail string }
 
 func (e *StartError) Error() string { return e.Code + ": " + e.Detail }

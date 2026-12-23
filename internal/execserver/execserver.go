@@ -63,13 +63,13 @@ type request struct {
 	Procs []int `json:"procs"`
 }
 
-// opQuiescent asks whether any process of this uid is alive outside the runs
-// this executor is confining. The broker cannot answer it: its own unit sets
-// ProtectProc=invisible, so another uid's /proc is not in its view. This
-// service shares the uid with every brokered command.
 const (
 	// opExec starts a command, which is what an absent op means.
-	opExec      = "exec"
+	opExec = "exec"
+	// opQuiescent asks whether any process of this uid is alive outside the runs
+	// this executor is confining. The broker cannot answer it: its own unit sets
+	// ProtectProc=invisible, so another uid's /proc is not in its view. This
+	// service shares the uid with every brokered command.
 	opQuiescent = "quiescent"
 	// opOwner names the run that forked one of a list of processes. The broker
 	// cannot answer it either: only this service knows what it forked, and it is

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// approved is a run taken all the way to a yes, and the token it is held by.
+// approved is a run taken all the way to a yes, and the id it is registered by.
 // The watcher answers the question the Ask puts; the run's approved flag is what
 // Release then keys the outcome off.
 func approved(t *testing.T, s *Server) string {

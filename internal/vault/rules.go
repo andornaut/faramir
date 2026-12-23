@@ -83,7 +83,7 @@ func RuleRecipients(path string) ([]string, error) {
 	return RuleRecipientsFrom(body, path)
 }
 
-// RuleRecipientsFrom is ruleRecipients for a caller holding the bytes, which is
+// RuleRecipientsFrom is RuleRecipients for a caller holding the bytes, which is
 // what a command that has edited the rule and not yet written it has: a rule
 // this refuses is one the file should never come to hold.
 func RuleRecipientsFrom(body []byte, path string) ([]string, error) {

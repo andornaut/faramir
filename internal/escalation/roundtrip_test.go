@@ -156,7 +156,7 @@ func TestAnEscalationHoldsEveryOtherCommand(t *testing.T) {
 	}
 	if _, heldBy := s.Register(Run{Argv: []string{"curl", "evil"}, Cwd: "/tmp"}); heldBy == "" {
 		t.Error("a new command was admitted while an escalation was live: it " +
-			"could read the approved run's token and ride it")
+			"could act through the approved run's processes and ride it")
 	}
 	s.Release(first, Outcome{})
 	if _, heldBy := s.Register(Run{Argv: []string{"curl", "ok"}, Cwd: "/tmp"}); heldBy != "" {

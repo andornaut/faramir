@@ -336,9 +336,8 @@ func TestAMissingFileIsUnresolvedRatherThanALoadError(t *testing.T) {
 	if errs := s.LoadErrors(); len(errs) != 0 {
 		t.Errorf("LoadErrors = %v, want none", errs)
 	}
-	// Reported instead. What the empty value set then refuses is a server
-	// concern, tested there; this double serves its values whatever the file
-	// list says.
+	// Reported instead. This double serves its values whatever the file list
+	// says.
 	if len(s.UnresolvedPatterns()) == 0 {
 		t.Error("a missing file was reported as a healthy install")
 	}

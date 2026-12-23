@@ -8,7 +8,7 @@ import "os"
 // answer instead of meeting the bare refusal.
 //
 // $FARAMIR_OPERATOR is the marker: the broker puts it in every brokered
-// command's environment, and the sudo grant's env_file carries it through to
+// command's environment, and the sudo grant's environment file carries it through to
 // root, which is what makes it readable from here.
 func NestedRun() string {
 	if os.Getenv(OperatorEnv) == "" {

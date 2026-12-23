@@ -7,8 +7,8 @@ import (
 )
 
 // What the caller piped in reaches the child, and the child sees the end of it.
-// Before this the executor gave every child /dev/null, so a pipeline into a
-// brokered command wrote an empty file and reported success.
+// Given /dev/null instead, a pipeline into a brokered command writes an empty
+// file and reports success.
 func TestWhatWasPipedInReachesTheChild(t *testing.T) {
 	_, sock, dir := newExecutor(t)
 

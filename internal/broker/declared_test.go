@@ -27,11 +27,10 @@ func pathEntry(path string) config.BlockedPath { return config.BlockedPath{Path:
 
 // The hole this closes. A blocked path is refused to the agent's file tools and
 // to its shell, and neither rule reaches the broker: the guard is a hook over
-// the agent's own tools, and a command on the far side of it is not one. So
-// the one route the
-// agent has left ran the read unchecked, bounded by nothing but the mode -- and
-// the executor holds the client group, so a file declared inside the enrolled
-// tree was readable through it.
+// the agent's own tools, and a command on the far side of it is not one.
+// Unchecked here, the one route the agent has left runs the read bounded by
+// nothing but the mode, and the executor holds the client group, so a file
+// declared inside the enrolled tree is readable through it.
 func TestABrokeredCommandMayNotReadABlockedPath(t *testing.T) {
 	check := blocking(pathEntry("/srv/keys/luks.key"))
 
@@ -68,10 +67,10 @@ func TestABlockedPathIsRefusedFromItsOwnDirectory(t *testing.T) {
 }
 
 // Referring to a declared file is not reading it. A brokered command runs as an
-// account of its own, so managing the
-// file it names is ordinary work: none of these puts a byte of it into the
-// conversation, and refusing them would take out the converge that rotates the
-// key while leaving the disclosure this exists for untouched.
+// account of its own, so managing the file it names is ordinary work: none of
+// these puts a byte of it into the conversation, and refusing them would take
+// out the converge that rotates the key while leaving the disclosure this
+// exists for untouched.
 func TestABrokeredCommandMayStillWorkOnABlockedPath(t *testing.T) {
 	check := blocking(pathEntry("/srv/keys/luks.key"))
 

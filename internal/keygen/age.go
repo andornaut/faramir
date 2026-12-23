@@ -25,7 +25,7 @@ import (
 // private one.
 var recipientPattern = regexp.MustCompile(`age1[0-9a-z]+`)
 
-// Format renders an identity as the file's contents.
+// formatAge renders an identity as the file's contents.
 func formatAge(id fmt.Stringer, recipient string) string {
 	return fmt.Sprintf("# public key: %s\n%s\n", recipient, id)
 }

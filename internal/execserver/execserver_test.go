@@ -207,7 +207,7 @@ func TestASetsidChildIsReapedWithTheRun(t *testing.T) {
 	// Waited for rather than read once. close() bounds its own drain, so on a
 	// loaded host the last exit can land just after that wait gives up, and what
 	// is being asserted is that the cgroup reaps this pid rather than how many
-	// milliseconds the kernel took. The grandchild sleeps for a minute, so a
+	// milliseconds the kernel took. The grandchild sleeps for ten minutes, so a
 	// bound of seconds still separates a cgroup that reaped it from a
 	// process-group kill that never reached it.
 	if !diesWithin(gpid, 15*time.Second) {

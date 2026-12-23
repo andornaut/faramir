@@ -127,7 +127,7 @@ func TestTheAuthorizedKeyLineIsCompleteAndCarriesTheComment(t *testing.T) {
 	}
 }
 
-// Public reads the line back, which is what a second run does.
+// sshPublic reads the line back, which is what a second run does.
 func TestSSHPublicReadsTheLineBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "id_ed25519")
 	public, _, err := SSH(path, "faramir-broker@host")

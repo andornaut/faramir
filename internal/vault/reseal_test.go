@@ -196,7 +196,7 @@ func TestAnUpToDateFileIsSkippedAndReEncryptingItWouldNotBeFree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The comparison cmdRekey skips on.
+	// The comparison `faramir reader reseal` skips on.
 	was, err := sopsrule.SealedTo(store)
 	if err != nil {
 		t.Fatal(err)
