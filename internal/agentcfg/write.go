@@ -22,11 +22,14 @@ import (
 //
 // inTree says which root this is. A tree's files are group-owned so the client
 // group can read what the hook is written into, and a link out of the tree
-// would carry that group to a file the enrolment was never pointed at. A home's decide neither, so an existing file keeps its group and
-// a link may land wherever the operator keeps their dotfiles.
+// would carry that group to a file the enrolment was never pointed at. A home's
+// decide neither, so an existing file keeps its group and a link may land
+// wherever the operator keeps their dotfiles.
+//
 // configDir is where the record of what faramir last wrote lives, so a merge
 // can take out a rule the config no longer declares. Empty leaves the record
 // unread and unwritten, which is a merge that only ever adds.
+//
 // warn receives what could not be recorded, which is not a reason to stop:
 // the rules reached the file, and what was lost is the note saying faramir
 // wrote them. Said rather than swallowed, because the run that meets it next
@@ -54,9 +57,8 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 		if inTree {
 			bound = root
 		}
-		// The rules this run renders into the file, for the record kept after the
-		// write. Nil where nothing was merged, which is a file faramir owns
-		// outright rather than one it writes into.
+		// Nil where nothing was merged, which is a file faramir owns outright
+		// rather than one it writes into.
 		var rendered []string
 		spot, err := fs.EditedFile(path, uid, bound)
 		if err != nil {
@@ -81,10 +83,8 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 		}
 		// After the write and not before it: a record naming rules that never
 		// reached the file would have the next run trying to remove what is not
-		// there. Not fatal, because the rules did reach the file and what was
-		// lost is the note saying faramir wrote them; said, because the run that
-		// meets it next removes nothing and nothing else would explain why. Not on
-		// a dry run, which wrote no rule for the record to describe.
+		// there. Not on a dry run, which wrote no rule for the record to
+		// describe.
 		if rendered != nil && !fs.DryRun {
 			if err := recordWrittenRules(configDir, path, rendered); err != nil && warn != nil {
 				warn("what faramir wrote into %s was not recorded (%v), so a later "+
@@ -99,12 +99,12 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 }
 
 // ensureParent makes the directory a file lands in. Only created, never
-// re-owned: the directory is the account's or the
-// project's, and with the operator's own group, `init` running as root so a
-// new ~/.config would otherwise be operator:root.
+// re-owned: the directory is the account's or the project's, and with the
+// operator's own group, `init` running as root so a new ~/.config would
+// otherwise be operator:root.
 //
 // Skipped where the file sits at the root, which has an owner already. In
-// a tree, every level: see ensureDirs. In a home the leaf only, an
+// a tree, every level: see hostfs.FS.EnsureDirsIn. In a home the leaf only, an
 // ancestor there being ~/.config, which 0755 is right for.
 func ensureParent(fs hostfs.FS, root, path string, dirMode os.FileMode, uid, gid int, inTree bool) error {
 	parent := filepath.Dir(path)
@@ -133,22 +133,22 @@ func ensureParent(fs hostfs.FS, root, path string, dirMode os.FileMode, uid, gid
 	return ensure()
 }
 
-// mergedInto is the file with what faramir renders merged into it.
-// Merged, not overwritten: the file is the operator's or the project's to
-// edit, and only the keys faramir writes are touched. Through the merge
-// even with nothing to merge into, so the first write is byte-for-byte
-// what the second would produce.
+// mergedInto is the file with what faramir renders merged into it. Merged, not
+// overwritten: the file is the operator's or the project's to edit, and only
+// the keys faramir writes are touched. Through the merge even with nothing to
+// merge into, so the first write is byte-for-byte what the second would
+// produce.
 //
-// rendered is the rules this run renders into the file, for the record kept
-// after the write. Nil for a TOML merge, which records none.
+// wrote is what an earlier run rendered into this file, so a rule the config
+// no longer declares comes out rather than accumulating beside the new ones:
+// see writtenrules.go. rendered is the rules this run renders into the file,
+// for the record kept after the write. Nil for a TOML merge, which records
+// none.
 func mergedInto(spot *hostfs.Edited, file File, path string, data []byte, wrote []string) (merged []byte, rendered []string, err error) {
 	was, err := spot.Read()
 	if err != nil {
 		return nil, nil, err
 	}
-	// What an earlier run rendered into this file, so a rule the config no
-	// longer declares comes out rather than accumulating beside the new ones.
-	// See writtenrules.go.
 	merged, err = file.MergeConfig(was, data, wrote)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", path, err)
@@ -159,14 +159,14 @@ func mergedInto(spot *hostfs.Edited, file File, path string, data []byte, wrote 
 	return merged, rendered, nil
 }
 
-// writeAs is the owner, group and mode a file is written with.
-// Ownership is set on a file this creates and left alone on one already
-// there, editedFile having established that it is the operator's. The
-// group is asserted in a tree, where the client group has to read these;
-// in a home it decides nothing. The mode is asserted throughout: these
-// carry the hook, and group-writable is what they must never be. In a home
-// an existing file's mode is only ever narrowed: one the operator keeps at
-// 0600 may hold a token, and nothing but its owner reads it.
+// writeAs is the owner, group and mode a file is written with. Ownership is
+// set on a file this creates and left alone on one already there, EditedFile
+// having established that it is the operator's. The group is asserted in a
+// tree, where the client group has to read these; in a home it decides
+// nothing. The mode is asserted throughout: these carry the hook, and
+// group-writable is what they must never be. In a home an existing file's mode
+// is only ever narrowed: one the operator keeps at 0600 may hold a token, and
+// nothing but its owner reads it.
 func writeAs(existing os.FileInfo, uid, gid int, mode os.FileMode, inTree bool) (int, int, os.FileMode) {
 	if existing == nil {
 		return uid, gid, mode

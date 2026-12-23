@@ -12,8 +12,8 @@ import (
 // than sniffed: the wrong dialect fails open, a document the host does not
 // understand being a command it runs unredacted.
 type host struct {
-	// shellTools name the tools this host runs commands through; anything else is
-	// left alone. wrapTool is the one whose input is rewritten; Claude Code's
+	// shellTools name the tools this host runs commands through; a command is
+	// read from no other. wrapTool is the one whose input is rewritten; Claude Code's
 	// second tool reads a running command's buffer, recognised so it can be
 	// skipped deliberately.
 	shellTools     []string
@@ -25,10 +25,9 @@ type host struct {
 	// rewritten to --stream-state, which redacts live without a subshell, so an
 	// export survives the call and a long build shows its output as it runs.
 	streamsInPlace bool
-	// anyShellTool takes every tool as one that runs a command. For faramir's own
-	// plugin, which asks only about a call carrying a command string, so gating on
-	// the name again would leave a renamed shell tool unguarded. A hook host
-	// cannot do this, being asked about every tool.
+	// anyShellTool takes every tool carrying a command string as one that runs
+	// it. For faramir's own plugin, where gating on the name again would leave a
+	// renamed shell tool unguarded.
 	anyShellTool bool
 
 	// decode reads this host's payload into the common shape. Claude Code and

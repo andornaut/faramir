@@ -61,8 +61,8 @@ func commandOf(p *payload) string {
 // about a tool whose input was perfectly well formed.
 //
 // Malformed JSON, a tool_input that is not an object, and a tool_name that is
-// missing, empty or not a string still fail: those are the host's shape having changed, which is
-// what that refusal is for.
+// missing, empty or not a string still fail: those are the host's shape having
+// changed, which is what that refusal is for.
 func decodeToolInput(data []byte) (*payload, error) {
 	var doc struct {
 		ToolName string `json:"tool_name"`

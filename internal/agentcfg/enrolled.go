@@ -135,8 +135,8 @@ func RecordEnrolment(configDir string, tree EnrolledTree) error {
 }
 
 // StillEnrolled checks previously recorded harnesses. Removing a project
-// routing configuration disables its enrollment. A global-only harness writes
-// no project routing file, so absence there does not revoke its enrollment.
+// routing configuration disables its enrolment. A global-only harness writes
+// no project routing file, so absence there does not revoke its enrolment.
 func StillEnrolled(dir, name string) bool {
 	target := Targets[name]
 	if target == nil {

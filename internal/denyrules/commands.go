@@ -13,13 +13,13 @@ import (
 //
 // Anchored rather than matched anywhere, which is the difference between an
 // entry being safe to write and being safe to write only if it is long enough.
-// "pass" matched inside "--ask-become-pass" before this, because a hyphen is a
-// non-word byte and \b holds beside it, so whether a one-word entry was usable
-// depended on whether some flag on some host happened to carry the word. That
-// is not a question an operator can answer about a fleet.
+// Matched anywhere, "pass" is found inside "--ask-become-pass", because a
+// hyphen is a non-word byte and \b holds beside it, so whether a one-word entry
+// is usable depends on whether some flag on some host happens to carry the
+// word. That is not a question an operator can answer about a fleet.
 //
-// The trade is the other way round from what it replaces: matching anywhere had
-// no holes and refused ordinary work, `grep 'pass show' defaults.yml` included.
+// The trade is the other way round from matching anywhere, which has no holes
+// and refuses ordinary work, `grep 'pass show' defaults.yml` included.
 // This refuses none of that and misses a command reached through a prefix
 // nobody listed. That is the better error for a list the design already says is
 // not the boundary: it catches an accident, and an accident is typed rather
@@ -45,7 +45,7 @@ const commandPrefixes = `(?:` +
 	// A shell given a command string, where the opening quote is what the
 	// command starts after. Named rather than allowing any quote: a bare quote
 	// would put `grep -r 'op read' defaults.yml` back at a command position,
-	// which is the refusal of ordinary work this change exists to stop.
+	// which is the refusal of ordinary work the anchor exists to stop.
 	`|(?:ba|z|da|k)?sh\s+-\S*c\S*\s+['"` + "`" + `]?)*`
 
 // CommandPathPrefix is a directory in front of the first word, which is the

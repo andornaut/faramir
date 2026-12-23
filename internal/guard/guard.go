@@ -261,7 +261,7 @@ func decideCommand(activeHost *host, p *payload, cwd, command string, denyOnly b
 		}
 		// A hook host answers only for the tools it runs commands through, so
 		// reaching here means the one it wraps arrived carrying no command. Same
-		// reasoning as the unreadable payload above: the shape changed, and
+		// reasoning as the unreadable payload in Run: the shape changed, and
 		// returning quietly leaves the tree unredacted.
 		return emit(activeHost.deny(noCommandString))
 	}
@@ -270,7 +270,7 @@ func decideCommand(activeHost *host, p *payload, cwd, command string, denyOnly b
 		return emit(activeHost.deny(match.denial()))
 	}
 
-	// The same question the patch branch above asks, of a command that runs the
+	// The same question decideCall's patch branch asks, of a command that runs the
 	// patch tool itself: the documented way to invoke it from a shell is with the
 	// envelope in a heredoc, and the list above reads a heredoc body as commands,
 	// quoted delimiter or not, so it has already seen each header line as written
