@@ -156,7 +156,7 @@ func blockRows(configFile string, declared []config.BlockedPath, builtIn bool) [
 }
 
 // sortRows orders one half of the listing by kind and then by entry. Kind
-// first, because it is the column a reader scans: every name together, every
+// first, because it is the column a reader scans: every command together, every
 // path together, rather than the order they happened to be written in.
 func sortRows(rows []blockRow) {
 	slices.SortFunc(rows, func(a, b blockRow) int {

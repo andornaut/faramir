@@ -20,9 +20,9 @@ import (
 // account that asked for the command. See the note at the call.
 const childUmask = 0o077
 
-// cmdExec is the executor daemon, which forks brokered commands and holds
-// nothing. To run one, use `faramir run`, which asks the broker, which asks
-// this. Named for its account and unit (faramir-exec).
+// The executor daemon forks brokered commands and holds nothing. To run one,
+// use `faramir run`, which asks the broker, which asks this.
+// Named for its account and unit (faramir-exec).
 type execFlags struct {
 	showVersion bool
 }
@@ -42,7 +42,7 @@ func newExecCmd() *cobra.Command {
 }
 
 func runExec(f execFlags) int {
-	// See cmdBroker.
+	// See runBroker.
 	log.SetFlags(0)
 	log.SetPrefix("faramir-exec: ")
 	undumpable("faramir-exec")

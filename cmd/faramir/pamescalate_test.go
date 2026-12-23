@@ -120,7 +120,7 @@ func TestMain(m *testing.M) {
 
 // walk runs the probe under `sh -c 'sh -c …'`: three live processes, no `exec`
 // in the chain, which would collapse them into one and leave nothing to walk.
-// It reports what findToken saw from the bottom.
+// It reports what escalation.Ancestry saw from the bottom.
 func walk(t *testing.T, environ []string) string {
 	t.Helper()
 	if _, err := os.Stat("/proc/self/environ"); err != nil {

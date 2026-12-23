@@ -16,7 +16,7 @@ import (
 	"github.com/andornaut/faramir/internal/version"
 )
 
-// cmdKeeper holds the age key and serves decrypted values, as a uid of its own
+// The keeper holds the age key and serves decrypted values, as a uid of its own
 // that executes nothing but sops.
 type keeperFlags struct {
 	check       bool
@@ -44,7 +44,7 @@ func newKeeperCmd() *cobra.Command {
 
 func runKeeper(f keeperFlags) int {
 
-	// See cmdBroker.
+	// See runBroker.
 	log.SetFlags(0)
 	log.SetPrefix("faramir-keeper: ")
 

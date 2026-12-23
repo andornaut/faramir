@@ -149,7 +149,7 @@ func dispatcherNames(t *testing.T) []string {
 	return names
 }
 
-// `deny` needs no id: only one question is ever outstanding. The asymmetry
+// `reject` needs no id: only one question is ever outstanding. The asymmetry
 // with approving is deliberate -- refusing something unseen is safe, and an
 // escalation that names no command is one nobody judged. Each stops at the
 // root check rather than dialling a socket, which is enough to tell a usage
