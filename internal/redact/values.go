@@ -103,9 +103,9 @@ func NewValues(secrets []Secret, policy EligibilityPolicy) *Values {
 // a value that is mostly control characters collapsing to something that would
 // eat the output.
 func renderings(value string, policy EligibilityPolicy) []string {
-	set := variants(value)
+	set := variants(value, policy)
 	if stripped := stripANSI(value); stripped != value && !policy.shape(stripped).Refused() {
-		for v := range variants(stripped) {
+		for v := range variants(stripped, policy) {
 			set[v] = true
 		}
 	}
@@ -157,7 +157,7 @@ func acrossLines(value string, policy EligibilityPolicy) map[string]bool {
 		if line == "" || policy.shape(line).Refused() {
 			continue
 		}
-		for v := range variants(line) {
+		for v := range variants(line, policy) {
 			out[v] = true
 		}
 	}
@@ -166,7 +166,7 @@ func acrossLines(value string, policy EligibilityPolicy) map[string]bool {
 		if joined == value || policy.shape(joined).Refused() {
 			continue
 		}
-		for v := range variants(joined) {
+		for v := range variants(joined, policy) {
 			out[v] = true
 		}
 	}

@@ -17,12 +17,12 @@ import (
 // The states are sparse. A rendering is a long string that shares almost
 // nothing with the next one, so nearly every state has one child, and a dense
 // table of 256 transitions per state spends 2 KB on it: a 3.4 KB multi-line key
-// registers 400,000 states and cost 820 MB that way. Here a state is 20 bytes:
+// registers 400,000 states, which is 820 MB that way. Here a state is 20 bytes:
 // its label, its first child, its next sibling, its failure link and its match
 // length. The root, which every miss returns to, has a dense table, and so
 // does the rare state with several children: the renderings of one value
 // diverge straight after a shared first byte, and walking that many siblings
-// on every byte of output halved the scan.
+// on every byte of output slows the scan.
 //
 // State numbers are int32. A set large enough to overflow one would take 40 GB
 // at 20 bytes a state, which the broker's MemoryMax stops long before.

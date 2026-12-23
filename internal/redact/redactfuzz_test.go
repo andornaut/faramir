@@ -64,7 +64,7 @@ func FuzzNoRenderingOfAValueSurvives(f *testing.F) {
 		if !isPrintableRun(value) {
 			t.Skip()
 		}
-		for rendering := range variants(value) {
+		for rendering := range variants(value, defaultPolicy()) {
 			if stripANSI(rendering) != rendering || len([]rune(rendering)) < 8 {
 				continue
 			}

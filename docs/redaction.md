@@ -49,8 +49,9 @@ This stage has a second consumer. CSI, OSC and the C0 controls are removed here,
 Variant | Produced by
 --- | ---
 raw | anything
-base64, padded and unpadded | `\| base64`, JSON payloads, `Authorization: Basic`
+base64, padded and unpadded | `\| base64`, JSON payloads
 base64 URL-safe, padded and unpadded | JWTs, signed URLs
+base64 of a longer input holding the value, at any offset, in both alphabets | `Authorization: Basic`, which encodes `user:value`; a JSON document encoded whole
 base32, padded and unpadded | TOTP seeds, `otpauth://` URIs, some token formats
 hex, lower and upper case, contiguous | `xxd -p`, `hexdump -ve '/1 "%02x"'`, Python's `bytes.hex()`, hex BLOB columns
 percent-encoded, in the `quote(safe="")`, `encodeURIComponent` and `encodeURI` safe sets, each in upper and lower hex, and with `%20` or `+` for a space | any URL or form body carrying a credential
@@ -61,7 +62,9 @@ every variant above of the value as stage 1 would leave it, where that stripped 
 
 Not covered, and never will be: backslash re-quoting, whether from `printf %q` or Python's `repr`, and any deliberate transform (`\| rev`, `\| tr a-z A-Z`, a hash). The child chooses its own output encoding.
 
-The base64 and base32 rows are the encoding of the value alone. A value inside a longer encoded input is caught only where it starts on a 3-byte boundary of that input (5-byte for base32) and either ends the input or has a length that is a multiple of 3 bytes (5 for base32). Otherwise the bytes after the value change its last encoded characters and nothing of it is caught.
+Base64 turns three bytes into four characters, so a value inside a longer input is written one of three ways, depending on where it starts. All three are matched, each as the characters the value alone decides. A character at either end that also carries bits of the neighbouring byte is not part of the match and stays in the output: at most four bits of the value's first byte and four of its last. An 8-byte value keeps 10 characters in each alignment, so no alignment is shorter than `[secret] min_length` allows.
+
+The base32 row is the encoding of the value alone. A value inside a longer base32 input is caught only where it starts on a 5-byte boundary of that input and either ends it or has a length that is a multiple of 5 bytes.
 
 The hex row is the contiguous rendering, one byte after another. A dump that separates the bytes is a different string and is not covered: `od -An -tx1` and `hexdump -C` space them, `hexdump` with no arguments writes byte-swapped 16-bit words, and `openssl x509 -text` colons them. Each has a separator chosen by the tool, which is the same unbounded space the next paragraph describes.
 
@@ -128,10 +131,10 @@ The second counts what a value registers, because that is what it costs. Every r
 
 Value | Registers per byte of value | Memory per byte of value
 --- | --- | ---
-a single-line token | about 10 bytes | about 0.2 KB
-a multi-line key or PEM, which registers each line and a copy per line separator | about 140 bytes | about 3 KB
+a single-line token | about 13 bytes | about 0.25 KB
+a multi-line key or PEM, which registers each line and a copy per line separator | about 160 bytes | about 3.5 KB
 
-A value registering more than **16 MiB** is refused at load. No value under 16 KiB is known to reach that: the shapes that register most stay under 3 MiB. A 16 KiB PEM costs about 30 MB.
+A value registering more than **16 MiB** is refused at load. No value under 16 KiB is known to reach that: the shapes that register most stay under 4 MiB. A 16 KiB PEM costs about 35 MB.
 
 16 KiB is above every credential this is for: an SSH private key, a TLS chain, a kubeconfig with its embedded CAs, any API token. A credential larger than that is a file rather than a value, and [`faramir block add --path`](operating.md#operator-commands) is the mechanism for it: refused to the agent's file tools, still readable by a brokered command. `faramir link` does not bypass the cap; a linked value enters the same automaton.
 

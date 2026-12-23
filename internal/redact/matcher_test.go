@@ -56,9 +56,7 @@ func randomText(rng *rand.Rand, alphabet string, n int) string {
 // The automaton against the definition, on random sets. The small alphabets
 // make renderings that are prefixes, suffixes and overlaps of each other, which
 // is where a failure link or an inherited match length goes wrong; the whole
-// byte range makes states with enough children to take a dense row. The same
-// comparison ran against the library this replaced, over 480,000 haystacks,
-// before it was removed.
+// byte range makes states with enough children to take a dense row.
 func TestTheAutomatonFindsWhatANaiveSearchFinds(t *testing.T) {
 	everyByte := make([]byte, 256)
 	for i := range everyByte {

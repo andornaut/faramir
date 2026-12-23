@@ -66,8 +66,8 @@ PrivateTmp=true
 # credentials.
 LimitCORE=0
 # This process holds the whole decrypted value set, and the automaton it scans
-# with costs about 21 bytes per byte a secret registers (0.2 KB per byte of a
-# single-line secret, 3 KB per byte of a multi-line one), so its memory is the
+# with costs about 21 bytes per byte a secret registers (0.25 KB per byte of a
+# single-line secret, 3.5 KB per byte of a multi-line one), so its memory is the
 # size of the store rather than a property of the code. Bounded so a store that has outgrown
 # the machine kills the broker rather than leaving the host's OOM killer to pick
 # something else; `faramir doctor` reports what it is using against this, so a

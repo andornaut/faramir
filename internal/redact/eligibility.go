@@ -43,12 +43,12 @@ const MaxValueBytes = 16 << 10
 // by, at about 21 bytes of the broker's memory per byte registered.
 //
 // The length of a value does not say what it registers. A single-line token
-// registers about 10 bytes per byte of value. A multi-line one registers each
+// registers about 13 bytes per byte of value. A multi-line one registers each
 // line, and the whole value once per separator a shell or a formatter puts
-// between the lines, in every encoding: about 140 bytes per byte for a PEM.
+// between the lines, in every encoding: about 160 bytes per byte for a PEM.
 //
 // 16 MiB is 1024 bytes per byte of the largest value MaxValueBytes admits. No
-// shape found registers a fifth of that, so this refuses nothing the size
+// shape found registers a quarter of that, so this refuses nothing the size
 // limit admits; TestNoValueUnderTheSizeLimitReachesTheNeedleLimit holds the
 // shapes that come closest. It bounds one value at about 340 MB.
 const MaxNeedleBytes = 16 << 20

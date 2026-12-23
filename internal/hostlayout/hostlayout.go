@@ -92,7 +92,7 @@ var (
 // above which one part of faramir is taking the host rather than using it.
 //
 // A value costs about 21 bytes of the broker's memory per byte it registers,
-// which is 0.2 KB per byte of a single-line secret and 3 KB per byte of a
+// which is 0.25 KB per byte of a single-line secret and 3.5 KB per byte of a
 // multi-line one, so a store that has grown is what reaches this, not a broker
 // misbehaving. The other half is internal/redact.MaxNeedleBytes, which bounds
 // what one value registers.

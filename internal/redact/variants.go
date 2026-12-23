@@ -30,6 +30,38 @@ func base64Variants(value string) map[string]bool {
 	return out
 }
 
+// base64Embedded returns what base64 writes for value inside a longer input:
+// `Authorization: Basic` encodes "user:value", and the value's own encoding is
+// nowhere in that.
+//
+// Base64 turns three bytes into four characters, so where the value starts in
+// the input decides its characters, and there are three cases. For each, the
+// characters the value alone decides are kept: a character at either end that
+// also carries bits of a neighbouring byte differs with the neighbour, and is
+// left off. Both alphabets, as for the value alone.
+//
+// What is left off stays in the output: at most four bits of the value's first
+// byte and four of its last, in the characters beside the token.
+//
+// Base32 has five cases to base64's three and is written for a seed that
+// stands alone, so it gets none of this.
+func base64Embedded(value string) map[string]bool {
+	raw := []byte(value)
+	out := map[string]bool{}
+	for lead := range 3 {
+		// Zero bytes stand in for the neighbours. Two after the value are
+		// enough for the encoder to write every character the value reaches.
+		input := make([]byte, lead+len(raw)+2)
+		copy(input[lead:], raw)
+		first := (8*lead + 5) / 6
+		end := 8 * (lead + len(raw)) / 6
+		for _, enc := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
+			out[enc.EncodeToString(input)[first:end]] = true
+		}
+	}
+	return out
+}
+
 // base32Variants returns the RFC 4648 base32 encodings of value, padded and
 // not. TOTP seeds and some token formats are base32, and the unpadded form is
 // what `otpauth://` URIs carry.
@@ -168,11 +200,19 @@ func jsonEscapeASCII(value string) string {
 
 // variants returns every rendering of value the redactor recognises. Not
 // exhaustive by design (see docs/redaction.md), but the encodings ordinary
-// tools produce by accident.
-func variants(value string) map[string]bool {
+// tools produce by accident. policy is for a rendering shorter than the value
+// it came from.
+func variants(value string, policy EligibilityPolicy) map[string]bool {
 	out := map[string]bool{value: true}
 	for v := range base64Variants(value) {
 		out[v] = true
+	}
+	// Trimmed, so held to the length a value is: one shorter than that would
+	// match inside ordinary output the way a short value does.
+	for v := range base64Embedded(value) {
+		if len(v) >= policy.MinLength {
+			out[v] = true
+		}
 	}
 	for v := range base32Variants(value) {
 		out[v] = true
