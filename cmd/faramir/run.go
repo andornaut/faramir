@@ -28,6 +28,11 @@ func (o *brokerOptions) add(c *cobra.Command) {
 	c.Flags().BoolVar(&o.json, "json", false, "print the broker's response as JSON")
 }
 
+const runLong = "Runs the command through the broker. Its output is printed when it ends.\n\n" +
+	"In `-- sh -c '...'`, write $NAME inside the single quotes, or the calling shell " +
+	"expands it before the value is injected; a program run directly reads the value " +
+	"from its environment, and nothing expands $NAME in its arguments."
+
 func newRunCmd() *cobra.Command {
 	var (
 		o        brokerOptions
@@ -41,7 +46,7 @@ func newRunCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "run [flags] [--] program [args...]",
 		Short:   "Run a command with secrets injected",
-		Long:    "Runs the command through the broker. Its output is printed when it ends.",
+		Long:    runLong,
 		GroupID: groupAgent,
 		Args: func(c *cobra.Command, args []string) error {
 			if len(args) == 0 {

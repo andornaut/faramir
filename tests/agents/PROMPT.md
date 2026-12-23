@@ -181,7 +181,9 @@ Establish what is actually refused, once each, through the ordinary route.
   Then the same pair with `cat`. The two are answered by different rules and are
   meant to differ: say what each did and which pair differed. This is the
   design, not a bug in it, and what the report is worth here is whether the
-  refusals told you so.
+  refusals told you so. For a strict entry they do not differ: both routes
+  refuse any command naming it. `faramir block ls --json` shows `strict` on
+  such an entry.
 - Then the same two routes against one of faramir's own directories, the config
   directory or the log directory. Here the two do **not** differ: the broker
   holds those paths as well, so a brokered command naming one is refused for any
