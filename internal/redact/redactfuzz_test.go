@@ -51,6 +51,7 @@ func FuzzNoRenderingOfAValueSurvives(f *testing.F) {
 	f.Add("hunter2-correct-horse", "before ", " after", []byte{3, 7})
 	f.Add("Aa0!$&/=?-_.~ ", "x", "y", []byte{1, 1, 1})
 	f.Add("////////", "", "", []byte{2})
+	f.Add("pa<ss>&w\"ord'1", "{\"k\":\"", "\"}", []byte{4, 9})
 	f.Add("aaaaaaaa", "aaaa", "aaaa", []byte{5})
 
 	f.Fuzz(func(t *testing.T, value, prefix, suffix string, seed []byte) {

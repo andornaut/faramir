@@ -27,6 +27,7 @@ func FuzzTheGuardDecidesAcrossEveryDialect(f *testing.F) {
 		`{"tool_name":"read","tool_input":{"filePath":"/etc/faramir/age.key"}}`,
 		`{"tool_name":"bash","tool_input":{"command":"source /x/wrap.sh 'ls'"}}`,
 		`{"tool_name":"apply_patch","cwd":"/srv","tool_input":{"command":"*** Begin Patch\n*** Add File: notes.md\n+hi\n*** End Patch"}}`,
+		`{"hook_event_name":"pre_tool","tool_name":"file_system.bash","cwd":"/srv","tool_input":{"command":"ls"}}`,
 		`{}`, `[]`, `null`, `"x"`, `42`,
 		`{"tool_input":{"command":""}}`,
 		`{"toolCall":{"name":"","args":{}}}`,

@@ -45,6 +45,7 @@ func TestMistralHooksRefuseAmbiguousOwnership(t *testing.T) {
 		"[[hooks]]\nname = \"faramir-project\"\n",
 		mistralHookBegin + "\n[[hooks]]\nname = \"faramir-project\"\n",
 		mistralHookBegin + "\n[[hooks]]\nname = \"operator\"\n" + mistralHookEnd,
+		mistralHookBegin + "\n" + mistralHookEnd,
 		"notes = \"\"\"\n" + mistralHookBegin + "\n[[hooks]]\nname = \"faramir-project\"\n" + mistralHookEnd + "\n\"\"\"",
 	} {
 		if _, err := withoutMistralHooks([]byte(input)); err == nil {
