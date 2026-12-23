@@ -311,3 +311,15 @@ func TestARootRefusalIsLabelledLikeAnyOtherFailure(t *testing.T) {
 		}
 	}
 }
+
+// A key that is not a public key is a wrong invocation: status 2 under the
+// command's label, before root or the config is asked for.
+func TestReaderAddRefusesAMalformedKeyAsUsage(t *testing.T) {
+	said, code := testio.CaptureStderr(t, func() int { return run([]string{"reader", "add", "not-a-key"}) })
+	if code != 2 {
+		t.Errorf("code = %d, want 2", code)
+	}
+	if !strings.HasPrefix(said, "faramir reader add: ") || strings.Contains(said, "Usage:") {
+		t.Errorf("stderr = %q, want the labelled reason and no usage block", said)
+	}
+}

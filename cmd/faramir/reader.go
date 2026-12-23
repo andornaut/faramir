@@ -59,6 +59,11 @@ func newReaderAddCmd() *cobra.Command {
 			"file to it.",
 		Args: exactlyArgs(1, "one age or ssh public key"),
 		RunE: func(c *cobra.Command, args []string) error {
+			// Before root and before the config: a typo in a public key is a wrong
+			// invocation, and should not need sudo to find out about.
+			if err := keygen.ValidateRecipient(args[0]); err != nil {
+				return usageError{err}
+			}
 			return codeErr(runReaderChange(f, args[0], true))
 		},
 	}
@@ -144,12 +149,6 @@ func runReaderChange(f readerFlags, recipient string, adding bool) int {
 	label := "reader rm"
 	if adding {
 		label = "reader add"
-		// Before root and before the config: a typo in a public key should not need
-		// sudo to find out about.
-		if err := keygen.ValidateRecipient(recipient); err != nil {
-			fmt.Fprintf(os.Stderr, "faramir %s: %v\n", label, err)
-			return 1
-		}
 	}
 
 	store, code := loadStore(label, socketDefault(), nil, true)
