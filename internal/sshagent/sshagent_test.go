@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/andornaut/faramir/internal/config"
 )
@@ -111,5 +112,29 @@ func TestAConfiguredKeyThatIsNotOnDiskIsAnError(t *testing.T) {
 	}
 	if env := a.Env(); len(env) != 0 {
 		t.Errorf("Env = %v after a failed start", env)
+	}
+}
+
+// An agent that exits at once is reported at once, not after the whole wait for
+// its socket.
+func TestAnAgentThatExitsAtOnceFailsWithoutWaitingOutTheSocket(t *testing.T) {
+	exits, err := exec.LookPath("false")
+	if err != nil {
+		t.Skip("no false")
+	}
+	dir := t.TempDir()
+	cfg := baseConfig(dir)
+	cfg.Key = filepath.Join(dir, "nope")
+	cfg.SshAgent = exits
+
+	a := New(cfg)
+	started := time.Now()
+	err = a.Start()
+	defer a.Stop()
+	if err == nil {
+		t.Fatal("Start = nil with an agent that exited")
+	}
+	if took := time.Since(started); took > socketWait/2 {
+		t.Errorf("Start took %v to notice an agent that had already exited", took)
 	}
 }

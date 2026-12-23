@@ -75,6 +75,8 @@ var agentFailure = []byte{0, 0, 0, 1, 5}
 type Agent struct {
 	config config.SshConfig
 	cmd    *exec.Cmd
+	// exited is closed once cmd has been waited for.
+	exited chan struct{}
 	// socket is the executor's; private is ssh-agent's, reached only here.
 	socket   string
 	private  string
@@ -133,6 +135,10 @@ func (a *Agent) Start() error {
 		return fmt.Errorf("cannot start %s: %w", a.config.SshAgent, err)
 	}
 	a.cmd = cmd
+	// The one Wait, so both the startup poll and Stop can tell it has exited.
+	exited := make(chan struct{})
+	a.exited = exited
+	go func() { _ = cmd.Wait(); close(exited) }()
 
 	if !a.awaitSocket(private) {
 		a.Stop()
@@ -340,10 +346,11 @@ func (a *Agent) awaitSocket(path string) bool {
 		if _, err := os.Stat(path); err == nil {
 			return true
 		}
-		if a.cmd != nil && a.cmd.ProcessState != nil && a.cmd.ProcessState.Exited() {
+		select {
+		case <-a.exited:
 			return false
+		case <-time.After(50 * time.Millisecond):
 		}
-		time.Sleep(50 * time.Millisecond)
 	}
 	return false
 }
@@ -407,10 +414,8 @@ func (a *Agent) Stop() {
 	a.closeRelays()
 	if a.cmd != nil && a.cmd.Process != nil {
 		_ = a.cmd.Process.Signal(os.Interrupt)
-		done := make(chan struct{})
-		go func() { _, _ = a.cmd.Process.Wait(); close(done) }()
 		select {
-		case <-done:
+		case <-a.exited:
 		case <-time.After(5 * time.Second):
 			_ = a.cmd.Process.Kill()
 		}
