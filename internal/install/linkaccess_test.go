@@ -1,6 +1,7 @@
 package install
 
 import (
+	"encoding/json"
 	"os"
 	osuser "os/user"
 	"path/filepath"
@@ -139,6 +140,71 @@ func TestAWorldReadableLinkedFileIsReported(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "chmod o-r") {
 		t.Errorf("the refusal does not name what narrows it: %v", err)
+	}
+}
+
+// `init` finishes over a link the broker cannot use: the fault disables one ref,
+// and stopping would leave the units and the agent rules undone. The warning
+// carries the fix, and the JSON report carries the warning.
+func TestInitWarnsAndFinishesOverALinkTheBrokerCannotUse(t *testing.T) {
+	gid := secondGroup(t)
+	path := filepath.Join(t.TempDir(), "hosts.yml")
+	if err := os.WriteFile(path, []byte("token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	run := linkRunner(t, gid, path)
+	if err := run.stepLinkReport(); err != nil {
+		t.Fatalf("a link the broker cannot use stopped the install: %v", err)
+	}
+	encoded, err := json.Marshal(run.report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"chgrp", "chmod g+r", path} {
+		if !strings.Contains(strings.Join(run.report.Warnings, "\n"), want) {
+			t.Errorf("no warning names %q: %v", want, run.report.Warnings)
+		}
+		if !strings.Contains(string(encoded), want) {
+			t.Errorf("the JSON report does not carry %q: %s", want, encoded)
+		}
+	}
+}
+
+// The exception: a file the executor's account can read is one a brokered
+// command could print, so `init` stops however the account comes to read it.
+func TestInitStopsOverALinkTheExecutorCanRead(t *testing.T) {
+	gid := secondGroup(t)
+	current, err := osuser.Current()
+	if err != nil {
+		t.Skipf("cannot name this account: %v", err)
+	}
+	for name, test := range map[string]struct {
+		mode     os.FileMode
+		execUser string
+		want     string
+	}{
+		"world-readable":        {0o644, "", "chmod o-r"},
+		"owned by the executor": {0o600, current.Username, "chown"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "hosts.yml")
+			if err := os.WriteFile(path, []byte("token\n"), test.mode); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(path, test.mode); err != nil {
+				t.Fatal(err)
+			}
+			run := linkRunner(t, gid, path)
+			run.layout.ExecUser = test.execUser
+			err := run.stepLinkReport()
+			if err == nil {
+				t.Fatal("a linked file the executor can read did not stop the install")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the refusal does not name %q: %v", test.want, err)
+			}
+		})
 	}
 }
 

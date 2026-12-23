@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -88,19 +90,27 @@ func (r *runner) linkFault(link config.Link) (string, error) {
 }
 
 // stepLinkAccess checks that every [[secret.link]] file is readable by the
-// account that reads it, and by nothing else. It alters nothing: the file is
-// the operator's, and so is every directory above it, and faramir does not
-// change the ownership or mode of a path it does not own. What the checks find
-// is reported with the command that fixes it, for whoever manages the host's
-// permissions to apply.
+// account that reads it, and by nothing else, for `faramir link`: any fault
+// refuses the edit. It alters nothing: the file is the operator's, and so is
+// every directory above it, and faramir does not change the ownership or mode
+// of a path it does not own. What the checks find is reported with the command
+// that fixes it, for whoever manages the host's permissions to apply.
+func (r *runner) stepLinkAccess() error { return r.linkAccess(true) }
+
+// stepLinkReport is the same check for `init`, which finishes over a link the
+// broker cannot use: that fault disables one ref, the config is already
+// written, and stopping would leave the units, the restart and the agent rules
+// undone without repairing the file. A file the executor's account can read
+// still stops the run, because a brokered command could print it.
+func (r *runner) stepLinkReport() error { return r.linkAccess(false) }
+
+// linkAccess asks about every link before any is reported, so one run names
+// everything that has to change rather than one thing per re-run.
 //
 // An absent file is not a fault here: a link naming nothing is a credential
 // that has left the machine, or a home not mounted yet, and the broker reports
 // it per request.
-//
-// Every link is asked about before any is reported, so one run names everything
-// that has to change rather than one thing per re-run.
-func (r *runner) stepLinkAccess() error {
+func (r *runner) linkAccess(strict bool) error {
 	links := r.opts.links
 	if len(links) == 0 {
 		r.skip(steps.LabelLinkedFiles, "no [[secret.link]] entries are configured")
@@ -115,7 +125,7 @@ func (r *runner) stepLinkAccess() error {
 		return nil
 	}
 
-	var faults, absent []string
+	var faults, exposed, absent []string
 	for _, link := range links {
 		if !hostfs.Exists(link.Path) {
 			absent = append(absent, link.Path)
@@ -125,17 +135,33 @@ func (r *runner) stepLinkAccess() error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", link.Path, err)
 		}
+		if said := r.executorReads(link); said != "" {
+			exposed = append(exposed, said)
+			continue
+		}
 		if fault != "" {
 			faults = append(faults, fault)
 		}
 	}
-	if len(faults) > 0 {
+	if len(exposed) > 0 {
+		return fmt.Errorf("%d linked file(s) readable by %s, so a brokered command could print them; "+
+			"fix them by hand:\n%s", len(exposed), r.layout.ExecUser,
+			indent(strings.Join(exposed, "\n")))
+	}
+	if len(faults) > 0 && strict {
 		return fmt.Errorf("%d linked file(s) not usable; fix them by hand:\n%s",
 			len(faults), indent(strings.Join(faults, "\n")))
 	}
+	for _, fault := range faults {
+		r.warnf("a linked file is not usable, so its ref serves nothing; fix it, then run "+
+			"`sudo faramir reload`:\n%s", indent(fault))
+	}
 
 	detail := fmt.Sprintf("%d linked file(s) readable by %s",
-		len(links)-len(absent), r.layout.BrokerUser)
+		len(links)-len(absent)-len(faults), r.layout.BrokerUser)
+	if len(faults) > 0 {
+		detail += fmt.Sprintf("; %d not usable", len(faults))
+	}
 	if len(absent) > 0 {
 		// Named rather than counted: which file is missing says whether this is a
 		// credential that has gone or a home that is not mounted.
@@ -147,6 +173,64 @@ func (r *runner) stepLinkAccess() error {
 	// Never changed: this step asks questions and alters nothing.
 	r.step(steps.LabelLinkedFiles, false, detail)
 	return nil
+}
+
+// executorReads says how the executor's account can read a linked file, with
+// the command that stops it, or "" when it cannot. Read off the mode and
+// ownership the way linkFault is, one class only, as the kernel decides it. An
+// account that does not resolve is judged by the bits every account gets.
+// `faramir doctor` asks the account itself, which also sees an ACL.
+func (r *runner) executorReads(link config.Link) string {
+	info, err := os.Stat(link.Path)
+	if err != nil {
+		return ""
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return ""
+	}
+	uid, groups := accountIDs(r.layout.ExecUser)
+	mode := info.Mode().Perm()
+	shown := fmt.Sprintf("%s (%s)", config.Shown(link.Path), config.Shown(link.Ref))
+	switch {
+	case uid >= 0 && int(stat.Uid) == uid:
+		if mode&0o400 == 0 {
+			return ""
+		}
+		return fmt.Sprintf("%s is owned by %s\n  sudo chown %s %s",
+			shown, r.layout.ExecUser, r.opts.AgentUser, link.Path)
+	case groups[int(stat.Gid)]:
+		if mode&0o040 == 0 {
+			return ""
+		}
+		return fmt.Sprintf("%s is readable by group %s, which holds %s\n  sudo chgrp %s %s",
+			shown, asaccount.GroupName(info), r.layout.ExecUser, r.brokerGroupName(), link.Path)
+	case mode&0o004 != 0:
+		return fmt.Sprintf("%s is world-readable\n  sudo chmod o-r %s", shown, link.Path)
+	}
+	return ""
+}
+
+// accountIDs is an account's uid and every group it is in, or -1 and no groups
+// where it does not resolve.
+func accountIDs(account string) (int, map[int]bool) {
+	groups := map[int]bool{}
+	who, err := user.Lookup(account)
+	if err != nil {
+		return -1, groups
+	}
+	uid, err := strconv.Atoi(who.Uid)
+	if err != nil {
+		return -1, groups
+	}
+	if ids, err := who.GroupIds(); err == nil {
+		for _, id := range ids {
+			if gid, err := strconv.Atoi(id); err == nil {
+				groups[gid] = true
+			}
+		}
+	}
+	return uid, groups
 }
 
 // linkSteps is what an install run does about a link and nothing else: write

@@ -176,7 +176,7 @@ What reports it:
 
 - `faramir status` names the ref and exits non-zero.
 - `faramir doctor` fails, so you learn before a command does.
-- `faramir init` reports it and finishes. The fault is in one credential, the config for this run is already written, and the file belongs to a tool that `init` cannot write, so stopping would leave the install unfinished without repairing the link.
+- `faramir init` reports it and finishes. The fault is in one credential, the config for this run is already written, and the file belongs to a tool that `init` cannot write, so stopping would leave the install unfinished without repairing the link. The warning names the command that fixes the file, and `--json` carries it under `warnings`. The exception is a linked file the executor's account can read: `init` stops there, as `link add` does, because a brokered command could print it.
 
 **The unreadable case leaves a value exposed; the missing case does not.** If the file is there and cannot be read, the plaintext is still on disk while the redactor does not hold it, so that value can print in the clear through anything that reads the file. Withholding every command's output over it would break commands unrelated to the credential, so the broker names the missing ref instead of stopping. A file that is *gone* leaves no plaintext to cover.
 

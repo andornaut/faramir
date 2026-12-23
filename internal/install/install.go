@@ -202,7 +202,7 @@ func (r *runner) steps() []steps.Named {
 		// uid reach a config under the agent account's home, and alters nothing.
 		{Name: "reachable", Run: r.stepReachable},
 		// The same question about each linked file. It alters nothing either.
-		{Name: steps.LabelLinkedFiles, Run: r.stepLinkAccess},
+		{Name: steps.LabelLinkedFiles, Run: r.stepLinkReport},
 		{Name: "units", Run: r.stepUnits},
 		{Name: "systemd", Run: r.stepSystemd},
 		{Name: steps.LabelAgentConfig, Run: r.stepAgentConfig},
