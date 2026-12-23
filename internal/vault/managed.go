@@ -235,10 +235,12 @@ func refsInFile(path string) ([]string, error) {
 	return refsIn(body)
 }
 
+// refsIn drops the parser's error: a YAML error can quote its input, and a
+// hand-edited file can hold plaintext.
 func refsIn(body []byte) ([]string, error) {
 	var doc map[string]any
-	if err := yaml.Unmarshal(body, &doc); err != nil {
-		return nil, fmt.Errorf("does not parse: %w", err)
+	if yaml.Unmarshal(body, &doc) != nil {
+		return nil, errors.New("does not parse as a managed document")
 	}
 	refs := make([]string, 0, len(doc))
 	for ref := range keeper.Flatten(doc) {

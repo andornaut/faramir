@@ -175,3 +175,19 @@ func TestManagedPublicationGuardRefusesAStaleEdit(t *testing.T) {
 		t.Fatal("stale edit replaced a newer publication")
 	}
 }
+
+func TestABrokenManagedFileIsDescribedWithoutItsContent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.yaml")
+	// A top-level scalar is what the YAML parser quotes back.
+	body := "plaintext\n# recipient: age1" + strings.Repeat("q", 58) + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	file := DescribeManaged(path, nil, false)
+	if file.Problem != "does not parse as a managed document" {
+		t.Fatalf("problem = %q", file.Problem)
+	}
+	if len(file.Recipients) != 1 {
+		t.Fatalf("recipients = %v, so the parse was never reached", file.Recipients)
+	}
+}

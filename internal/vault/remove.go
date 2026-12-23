@@ -2,7 +2,6 @@ package vault
 
 import (
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -66,10 +65,6 @@ func InspectRemoval(target string) (*RemovalSnapshot, error) {
 		return nil, err
 	}
 	refs, refsErr := refsIn(body)
-	if refsErr != nil {
-		// YAML errors can quote input. A removal prompt reports no values.
-		refsErr = errors.New("does not parse as a managed document")
-	}
 	return &RemovalSnapshot{
 		Refs: refs, RefsErr: refsErr, path: target,
 		entry: entry, file: info, digest: sha256.Sum256(body),
