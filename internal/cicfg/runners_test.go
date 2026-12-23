@@ -111,3 +111,47 @@ func TestAChangedCheckoutDiscardsTheResultWithOneStatus(t *testing.T) {
 		}
 	}
 }
+
+// The archive holds tracked files only, so a run says which files it leaves out.
+func TestUntrackedFilesAreNamedOnceBeforeARun(t *testing.T) {
+	const warn = `warn_untracked fixture "$root"; warn_untracked fixture "$root"`
+	root := sourceRepo(t)
+	if status, stderr := inRunner(t, root, warn); status != 0 || stderr != "" {
+		t.Fatalf("a clean checkout: status %d, stderr %q", status, stderr)
+	}
+	for name, body := range map[string]string{"new file.txt": "new\n", ".gitignore": "ignored.txt\n", "ignored.txt": "x\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status, stderr := inRunner(t, root, warn)
+	if status != 0 {
+		t.Fatalf("status = %d\n%s", status, stderr)
+	}
+	if strings.Count(stderr, "fixture: untracked files are not in the source") != 1 ||
+		!strings.Contains(stderr, "\n  new file.txt\n") || !strings.Contains(stderr, "\n  .gitignore\n") {
+		t.Errorf("stderr = %q, want one warning naming both untracked files", stderr)
+	}
+	if strings.Contains(stderr, "ignored.txt") {
+		t.Errorf("stderr = %q, want the ignored file left out", stderr)
+	}
+	for _, name := range hostRunners {
+		if !strings.Contains(repoFile(t, name), "\nwarn_untracked ") {
+			t.Errorf("%s does not call warn_untracked", name)
+		}
+	}
+}
+
+// A tracked file deleted without staging is named with what to do about it.
+func TestAnUnstagedDeleteIsNamedWithARemedy(t *testing.T) {
+	root := sourceRepo(t)
+	if err := os.Remove(filepath.Join(root, "tracked.txt")); err != nil {
+		t.Fatal(err)
+	}
+	status, stderr := inRunner(t, root, `"$root/tests/source.sh" >/dev/null`)
+	want := "source: tracked file is missing: tracked.txt. Stage its removal or restore it"
+	if status == 0 || !strings.Contains(stderr, want) {
+		t.Errorf("status = %d, stderr = %q, want a failure saying %q", status, stderr, want)
+	}
+}
+

@@ -41,6 +41,7 @@ sops=$root/tests/e2e/sops
 }
 revision=$(git -C "$root" rev-parse HEAD)
 source_state=$(git -C "$root" status --porcelain --untracked-files=all)
+warn_untracked tests/go "$root"
 "$root/tests/source.sh" > "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
 

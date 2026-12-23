@@ -94,6 +94,7 @@ trap cleanup EXIT
 [ -z "$(docker ps -a --filter "name=^/$name$" --format '{{.Names}}')" ] || {
   echo 'artifacts: container name already exists' >&2; exit 1
 }
+warn_untracked artifacts "$root"
 "$root/tests/source.sh" > "$scratch/source.tar"
 chmod 0444 "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)

@@ -57,11 +57,12 @@ if [ "$action" = release ]; then
     echo 'tests: release tag does not name the source commit' >&2; exit 1
   }
 fi
+# shellcheck source=../runner.sh
+source "$root/tests/runner.sh"
+warn_untracked tests "$root"
 "$root/tests/source.sh" > "$scratch/source.tar"
 chmod 0444 "$scratch/source.tar"
 digest=$(sha256sum "$scratch/source.tar" | cut -d ' ' -f1)
-# shellcheck source=../runner.sh
-source "$root/tests/runner.sh"
 node_version=$(go_node_version "$root")
 tar -C "$root" -cf - tests/container/Dockerfile tests/container/check \
   tests/container/package.json tests/container/package-lock.json |

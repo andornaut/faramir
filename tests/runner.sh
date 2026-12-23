@@ -2,6 +2,18 @@
 # Sourced by the host runners: tests/go/run.sh, tests/container/run and
 # tests/artifacts.sh.
 
+# warn_untracked LABEL ROOT names the files a run will not see: the archive
+# holds tracked files only. Once per invocation, however many runners it starts.
+warn_untracked() {
+  local label=$1 root=$2 untracked
+  [ -z "${FARAMIR_UNTRACKED_WARNED:-}" ] || return 0
+  untracked=$(git -C "$root" ls-files --others --exclude-standard)
+  [ -n "$untracked" ] || return 0
+  export FARAMIR_UNTRACKED_WARNED=1
+  printf '%s: untracked files are not in the source this run uses. Stage them to include them:\n' "$label" >&2
+  printf '%s\n' "$untracked" | sed 's/^/  /' >&2
+}
+
 # require_same_source LABEL ROOT REVISION STATE DIGEST exits 125 unless the
 # checkout still has the commit, status and source archive the run copied: a
 # result for source that has since changed describes nothing that is there.
