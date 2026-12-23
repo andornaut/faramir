@@ -107,6 +107,12 @@ LimitNOFILE=8192
 # only; brokered commands run in faramir-exec.service.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallFilter=@system-service
+# @privileged is removed: nothing this unit runs changes ids, the clock or
+# kernel state. @chown is kept out of it, because the broker hands the ssh-agent
+# socket to the executor's group. Order matters: each line edits the set the
+# first one allowed.
+SystemCallFilter=~@privileged
+SystemCallFilter=@chown
 SystemCallArchitectures=native
 SystemCallErrorNumber=EPERM
 RestrictNamespaces=true
@@ -140,8 +146,10 @@ UMask=0077
 #       {{.ExecGroup}}, to chown the ssh-agent socket. Not {{.SecretsGroup}}.
 #   ProtectHome=
 #       See above: file modes already bound this uid.
-#   SystemCallFilter=~@privileged, ~@resources
-#       Both inside @system-service; ansible's file and user modules need them.
+#   SystemCallFilter=~@resources
+#       ssh-agent sets RLIMIT_CORE at start and exits when that is refused.
+#   SystemCallFilter=~@privileged
+#       Removed above except @chown, for the ssh-agent socket's group.
 #   PrivateUsers=
 #       Would map the agent uid that owns the working tree to nobody.
 #   MemoryDenyWriteExecute=

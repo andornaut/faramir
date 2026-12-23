@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -111,6 +112,26 @@ func TestGroupAgreesAcrossConfigAndUnits(t *testing.T) {
 	}
 	if !strings.Contains(string(socket), "SocketGroup=shared") {
 		t.Errorf("broker socket does not belong to group %q", layout.ClientGroup)
+	}
+}
+
+// The broker runs no brokered command, so it keeps none of the privileged
+// calls except the chown that hands the ssh-agent socket to the executor's
+// group. The order is the rule: a later line edits the set an earlier one left.
+func TestTheBrokerUnitDropsPrivilegedCallsButChown(t *testing.T) {
+	body, err := agentcfg.Render(agentcfg.Units["faramir-broker.service"], testLayout())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var filters []string
+	for line := range strings.Lines(string(body)) {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), "SystemCallFilter="); ok {
+			filters = append(filters, value)
+		}
+	}
+	want := []string{"@system-service", "~@privileged", "@chown"}
+	if !slices.Equal(filters, want) {
+		t.Errorf("SystemCallFilter lines = %q, want %q", filters, want)
 	}
 }
 
