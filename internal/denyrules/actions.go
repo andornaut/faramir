@@ -132,15 +132,17 @@ var fallbackOwnFiles = []action{
 
 // fallbackOperator is the commands that act on the install rather than through
 // it, which are the operator's by either route.
+//
+// Each is anchored at a command position and both tiers match it through
+// Commands.MatchRun, so text that quotes one is not refused.
 var fallbackOperator = []action{
 	// faramir under sudo, whichever subcommand. Nothing an agent may run needs
 	// root -- `run`, `redact`, `status` and `refs` all answer as the agent's own
 	// account -- so a sudo here is a daemon, a decision that is the operator's, or
-	// a change to the install. Only sudo's own flags may precede the name.
-	// Managing a unit is not this, so "systemctl restart faramir-keeper" stays
-	// allowed, as does journalctl.
+	// a change to the install. Managing a unit is not this, so "systemctl restart
+	// faramir-keeper" stays allowed, as does journalctl.
 	{
-		Pattern: `\bsudo\b(\s+-\S+)*\s+faramir\b`,
+		Pattern: SudoStart + `faramir\b`,
 		Refuses: "faramir under sudo, whichever subcommand",
 	},
 	// The same commands unprivileged. They act on the install rather than through
@@ -150,11 +152,11 @@ var fallbackOperator = []action{
 	// refused here without a second list to update; the shipped file's copy is
 	// held to this one by TestTheFallbackMatchesTheShippedFile.
 	{
-		Pattern: `\bfaramir[-\s]+(` + SubcommandAlternation(cli.OperatorOnly()) + `)\b`,
+		Pattern: CommandStart + `faramir[-\s]+(` + SubcommandAlternation(cli.OperatorOnly()) + `)\b`,
 		Refuses: "an operator-only subcommand, such as enrol, vault edit or block add",
 	},
 	{
-		Pattern: `\bsudo\b.*-u\s+faramir`,
+		Pattern: CommandStart + `sudo\b` + ArgSpan + `-u\s+faramir`,
 		Refuses: "a sudo -u naming faramir or one of its service accounts",
 	},
 }

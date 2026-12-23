@@ -58,6 +58,14 @@ const commandPrefixes = `(?:` +
 // command than it was, and `--ask-become-pass` carries no separator to match on.
 const CommandPathPrefix = `(?:\S*/)?`
 
+// CommandStart is where a program's name is matched: at a command position,
+// behind any directory.
+const CommandStart = CommandPosition + CommandPathPrefix
+
+// SudoStart is CommandStart for a program run under sudo, past sudo's own
+// flags and any further prefix.
+const SudoStart = CommandStart + `sudo(?:\s+-\S+(?:\s+\S+)?)*\s+` + commandPrefixes + CommandPathPrefix
+
 // CommandRule is a declared command as the rules match it: the words taken
 // literally, any run of whitespace between them, and a word boundary at each
 // end that has one.
@@ -76,7 +84,7 @@ func CommandRule(command string) string {
 	for _, word := range words {
 		quoted = append(quoted, regexp.QuoteMeta(word))
 	}
-	rule := CommandPosition + CommandPathPrefix + strings.Join(quoted, `\s+`)
+	rule := CommandStart + strings.Join(quoted, `\s+`)
 	if last := words[len(words)-1]; isWordByte(last[len(last)-1]) {
 		rule += `\b`
 	}

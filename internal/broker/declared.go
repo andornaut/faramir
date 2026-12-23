@@ -68,11 +68,17 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 	spellings := declaredSpellings(cmd, cwd)
 	var commands *denyrules.Commands
 	for _, rule := range d.rules {
-		if rule.Kind == denyrules.KindCommand {
+		if rule.Kind == denyrules.KindCommand || rule.Kind == denyrules.KindOperator {
 			if commands == nil {
 				commands = denyrules.ArgvCommands(cmd)
 			}
-			if _, hit := commands.Match(rule.re); hit != "" {
+			// An operator command is refused only where it would run. A declared
+			// command is also refused in a heredoc no shell is known to read.
+			match := commands.Match
+			if rule.Kind == denyrules.KindOperator {
+				match = commands.MatchRun
+			}
+			if _, hit := match(rule.re); hit != "" {
 				return rule, true
 			}
 			continue

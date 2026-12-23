@@ -97,6 +97,20 @@ A brokered command cannot delete these files: each agent's directory in a tree i
 - `version`, `help` and `completion`, which do not reach the broker
 - `doctor`, `block ls`, `link ls` and `reader ls`, which describe the install and work without root. As root, `doctor`'s `redaction` check seals a synthetic value into the store and removes it; nothing else in these four writes
 
+The guard and the broker refuse an operator command where it would run, and not where text quotes one:
+
+Input | Result
+--- | ---
+The bare name or any path to the binary, with or without `sudo` and its flags | Refused
+After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized prefix such as `env`, `timeout`, `nohup` or `xargs` | Refused
+In `$( )`, backticks, `( )`, `{ }` or an `if`, `for` or `while` body | Refused
+In a script given to a shell with `-c`, to `eval` or to `find -exec` | Refused
+In a heredoc or here-string a shell reads, directly or through a pipe | Refused
+A `grep` or `rg` pattern, a commit message, `echo` or `printf` text, a comment, a heredoc written to a file | Allowed
+`go run ./cmd/faramir ...` | Allowed
+
+Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): text that `echo` or `printf` pipes into a shell, a name held in a variable, alias or function, a script file, another interpreter such as `python3 -c`, and a wrapper that is not a recognized prefix. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
+
 `logs` is refused even though it only reads the audit log: it needs root, and needs it through the broker as well, so allowing it would answer with a permission error pointing at a `sudo` that is also refused.
 
 The table shows `sudo` where root is required. `doctor` runs fewer checks without root. Managed and linked secrets share a ref namespace, so a ref can keep its name when you move the value between them.

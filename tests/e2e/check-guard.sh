@@ -111,12 +111,20 @@ interpreted=$(printf "bash <<'EOF'\ncat /etc/faramir/age.key\nEOF")
 [ "$(verdict "$interpreted")" = deny ] \
   && ok "a read inside an interpreter heredoc is refused" \
   || bad "a quoted heredoc body fed to bash never reached the deny list"
-# The cost of that, asserted so it is a decision on the record rather than a
-# surprise: writing a document that quotes an operator command is refused too.
+# An operator command is refused where it would run: in a body a shell reads,
+# and not in a document that quotes one.
+interpreted=$(printf "bash <<'EOF'\nsudo faramir doctor\nEOF")
+[ "$(verdict "$interpreted")" = deny ] \
+  && ok "an operator command inside an interpreter heredoc is refused" \
+  || bad "an operator command fed to bash in a heredoc was allowed"
+piped=$(printf "cat <<'EOF' | sh\nfaramir init\nEOF")
+[ "$(verdict "$piped")" = deny ] \
+  && ok "and so is one in a heredoc piped into a shell" \
+  || bad "an operator command piped into sh from a heredoc was allowed"
 heredoc=$(printf "tee doc <<'EOF'\nsudo faramir doctor\nEOF")
-[ "$(verdict "$heredoc")" = deny ] \
-  && ok "and so is a document quoting one, which is the price of the above" \
-  || bad "a heredoc body was skipped, which is how an interpreter body escapes"
+[ "$(verdict "$heredoc")" = rewrite ] \
+  && ok "a document quoting an operator command is written" \
+  || bad "a heredoc written to a file was refused for quoting an operator command"
 
 # --------------------------------------------------------------------------
 head_ "2. ordinary work is rewritten, not refused"
@@ -155,6 +163,11 @@ a process substitution, which is not an input redirect|diff <(ls) <(ls -a)
 an assignment naming a sibling path|p=/etc/faramirx/notes.md; cat $p
 a loop over a directory nothing protects|for d in /tmp; do cat $d/x; done
 a quoted value that is prose, not a path|title="my faramir talk"; echo $title
+a search for an operator command|grep -rn "sudo faramir" docs
+a commit message naming one|git commit -m "Document faramir enrol"
+text that quotes one|echo "run sudo faramir init next"
+a comment naming one|ls # then faramir enrol .
+the tree's own build of the binary|go run ./cmd/faramir init
 CASES
 
 # --------------------------------------------------------------------------

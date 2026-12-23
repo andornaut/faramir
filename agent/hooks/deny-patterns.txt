@@ -82,17 +82,22 @@
 # the escalation channel and every provisioning command at once. Nothing an
 # agent may run needs root -- run, redact, status and `refs` all answer as
 # the agent's own account -- so a sudo here is either a daemon, a decision that
-# is the operator's, or a change to the install. Only sudo's own flags may
-# precede the name. Managing a unit is not this, so "systemctl restart
-# faramir-keeper" stays allowed; journalctl likewise, the daemons logging ref
-# names and counts and never values.
-{{marked "operator" `\bsudo\b(\s+-\S+)*\s+faramir\b`}}
+# is the operator's, or a change to the install. Managing a unit is not this,
+# so "systemctl restart faramir-keeper" stays allowed; journalctl likewise, the
+# daemons logging ref names and counts and never values.
+#
+# A line marked "operator" is matched from the start of each command the parsed
+# shell input would run, as a declared command is, so a search, a message or a
+# document that quotes one of these is not refused. Each line therefore starts
+# where a command does, behind any prefix that runs something else and any
+# directory.
+{{marked "operator" (printf `%sfaramir\b` sudoStart)}}
 # The same commands unprivileged. They act on the install rather than through
 # it, so they are the operator's whether or not sudo is in front: refused here so
 # the agent is told that, rather than meeting a permission error it will try to
 # work around.
-{{marked "operator" `\bfaramir[-\s]+(block[ \t]+add|block[ \t]+rm|enrol|init|link[ \t]+add|link[ \t]+rm|logs|reader[ \t]+add|reader[ \t]+reseal|reader[ \t]+rm|reload|share|sudo[ \t]+approve|sudo[ \t]+ls|sudo[ \t]+reject|sudo[ \t]+watch|unenrol|uninstall|vault[ \t]+add|vault[ \t]+edit|vault[ \t]+ls|vault[ \t]+rm)\b`}}
-{{marked "operator" `\bsudo\b.*-u\s+faramir`}}
+{{marked "operator" (printf `%sfaramir[-\s]+(block[ \t]+add|block[ \t]+rm|enrol|init|link[ \t]+add|link[ \t]+rm|logs|reader[ \t]+add|reader[ \t]+reseal|reader[ \t]+rm|reload|share|sudo[ \t]+approve|sudo[ \t]+ls|sudo[ \t]+reject|sudo[ \t]+watch|unenrol|uninstall|vault[ \t]+add|vault[ \t]+edit|vault[ \t]+ls|vault[ \t]+rm)\b` commandStart)}}
+{{marked "operator" (printf `%ssudo\b%s-u\s+faramir` commandStart argSpan)}}
 
 # The broker's own key is not written here. `--ssh-key` may put it outside the
 # config directory, where no rule the layout renders names it, so it is a rule

@@ -46,15 +46,21 @@ func matchCommand(command string) (commandMatch, bool) {
 	}
 
 	// First matching rule wins across all segments. Parse shell grammar
-	// only if a declared command rule is reached.
+	// only if a rule about a command that runs is reached.
 	var commands *denyrules.Commands
 	for _, p := range loadPatterns() {
 		var match commandMatch
-		if commandRule(p.source) {
+		if declared, operator := commandRule(p.source), operatorRule(p.source); declared || operator {
 			if commands == nil {
 				commands = denyrules.ShellCommands(stripped)
 			}
-			match.segment, match.text = commands.Match(p.re)
+			// An operator command is refused only where it would run. A declared
+			// command is also refused in a heredoc no shell is known to read.
+			if operator {
+				match.segment, match.text = commands.MatchRun(p.re)
+			} else {
+				match.segment, match.text = commands.Match(p.re)
+			}
 		} else {
 			match = p.matchSegments(segments)
 		}
@@ -82,6 +88,10 @@ func withoutCommand(h *host, input map[string]any) map[string]any {
 
 func commandRule(pattern string) bool {
 	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindCommand))
+}
+
+func operatorRule(pattern string) bool {
+	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindOperator))
 }
 
 // Report the first refused segment, even when only its normalized path

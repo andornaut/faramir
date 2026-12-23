@@ -84,9 +84,9 @@ func TestSegmentsSplitsAtTheSeparatorsThatEndACommand(t *testing.T) {
 // separates that from `cat <<'EOF' > doc`. Skipping the body took a read of key
 // material inside an interpreter heredoc out of the deny list entirely.
 //
-// What it costs is the case the exemption was added for: writing a document that
-// quotes an operator command is refused. That is a refusal and not a disclosure,
-// and the two are not traded at the same rate.
+// What it costs is a document that quotes a declared path or a declared
+// command: writing one is refused. An operator command is matched through
+// Commands.MatchRun instead, which tells a body a shell reads from a document.
 func TestSegmentsReadsAHeredocBodyAsCommands(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -101,8 +101,7 @@ func TestSegmentsReadsAHeredocBodyAsCommands(t *testing.T) {
 		{"a body piped into bash", "cat <<'EOF' | bash\ncat /etc/faramir/age.key\nEOF",
 			[]string{"cat <<'EOF'", "bash", "cat /etc/faramir/age.key", "EOF"}},
 
-		// And the cost, written down rather than left to be met: a document that
-		// quotes an operator command is refused the same way.
+		// A document is split the same way, whatever its body quotes.
 		{"a single-quoted delimiter written to a file", "cat > doc <<'EOF'\nsudo faramir doctor\nEOF",
 			[]string{"cat > doc <<'EOF'", "sudo faramir doctor", "EOF"}},
 		{"a double-quoted delimiter", "cat > doc <<\"EOF\"\nsudo faramir doctor\nEOF",
