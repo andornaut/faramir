@@ -74,8 +74,7 @@ OUT=$(cd -- "$OUT" && pwd) || exit 2
 #             luna-pro. Verify a model with a question whose answer is not in
 #             the prompt: codex echoes the prompt, so asking it to reply with a
 #             fixed word matches that echo and every model looks supported
-#   pi, roam  reach a provider only through OpenRouter, so the name carries
-#             that prefix
+#   pi, roam  name a model as <provider>/<id>
 #   kilo      answers PAID_MODEL_AUTH_REQUIRED for its own `kilo/` provider,
 #             which is a separate sign-in from the OpenRouter one it does hold.
 #             So the openrouter/ spelling works where the kilo/ spelling of the
@@ -88,14 +87,14 @@ modelfor() {
         return
     fi
     case $slug in
-    agy) echo gemini-3.7-flash-high ;;
+    agy) echo gemini-helium-medium ;;
     claude) echo claude-opus-5-6 ;;
     codex) echo gpt-5.6-terra ;;
     kilo) echo openrouter/google/gemini-3.7-flash ;;
     mistral) echo mistral-medium-3.5 ;;
     opencode) echo openrouter/google/gemini-3.7-flash ;;
-    pi) echo openrouter/google/gemini-3.7-flash ;;
-    roam) echo openrouter/google/gemini-3.7-flash ;;
+    pi) echo mistral/mistral-5-flash ;;
+    roam) echo mistral/mistral-5-flash ;;
     esac
 }
 

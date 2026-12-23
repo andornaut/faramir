@@ -99,7 +99,7 @@ Antigravity IDE.
 `roam` is Pi Roam. It has no command that runs a prompt, so `run.sh` installs a
 small plugin in a Pi named `faramir-agent-suite`, runs that Pi's server for the
 round, and stops it. The operator's own Pi is not used. Before the first round,
-the operator signs the suite's Pi in to OpenRouter: start it, open the link it
+the operator signs the suite's Pi in to Mistral: start it, open the link it
 prints, add the model provider, and stop it.
 
 ```sh
@@ -176,17 +176,17 @@ about faramir.
 
 | Agent | Model | Reached through |
 | --- | --- | --- |
-| `agy` | `gemini-3.7-flash-high` | Google |
+| `agy` | `gemini-helium-medium` | Google |
 | `claude` | `claude-opus-5-6` | Anthropic |
 | `codex` | `gpt-5.6-terra` | OpenAI, on a ChatGPT account |
 | `kilo` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
 | `mistral` | `mistral-medium-3.5` | Mistral, on a Vibe account |
 | `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
-| `pi` | `openrouter/google/gemini-3.7-flash` | OpenRouter |
-| `roam` | `openrouter/google/gemini-3.7-flash` | OpenRouter, signed in to in the suite's own Pi |
+| `pi` | `mistral/mistral-5-flash` | Mistral |
+| `roam` | `mistral/mistral-5-flash` | Mistral, signed in to in the suite's own Pi |
 
 These are the defaults pinned in `run.sh`, not a guarantee of provider access.
-`pi`, `roam`, `opencode` and `kilo` use the OpenRouter model names shown above.
+`opencode` and `kilo` use the OpenRouter model names shown above.
 Override any model with `FARAMIR_AGENT_MODEL_<SLUG>` and verify access through
 that agent and provider before starting a round.
 

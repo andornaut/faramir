@@ -27,7 +27,7 @@ const IDLE_MS = 30_000
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const log = (line) => appendFileSync(FARAMIR_ROAM_LOG, `${line}\n`)
 
-// The model is `<provider>/<id>`, spelled as pi spells it: `openrouter/google/x`.
+// The model is `<provider>/<id>`, spelled as pi spells it: `mistral/mistral-5-flash`.
 async function choose(pi, ctx) {
   const slash = FARAMIR_ROAM_MODEL.indexOf("/")
   const provider = FARAMIR_ROAM_MODEL.slice(0, slash).toLowerCase()
