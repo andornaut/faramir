@@ -103,6 +103,13 @@ var (
 	}
 )
 
+// refuseUnchecked is no catalogue kind: no rule matched, the command was not
+// read to its end.
+var refuseUnchecked = refusal{
+	head: "this command is too long or too deeply nested to check.",
+	hint: "Run its parts as separate commands.",
+}
+
 // The command form of each, as adviceFor returns it.
 var (
 	adviceBlockedPath       = refuseBlocked.command()
@@ -163,6 +170,9 @@ func adviceFor(pattern string) string {
 }
 
 func (m commandMatch) denial() string {
+	if m.pattern == unchecked {
+		return refuseUnchecked.command()
+	}
 	said := adviceFor(m.pattern)
 	if m.segment != "" {
 		said += "\n  whole call refused for: " + shortSegment(m.segment)

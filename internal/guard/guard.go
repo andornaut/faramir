@@ -53,6 +53,9 @@ func matchCommand(command string) (commandMatch, bool) {
 		if declared, operator := commandRule(p.source), operatorRule(p.source); declared || operator {
 			if commands == nil {
 				commands = denyrules.ShellCommands(stripped)
+				if commands.Exceeded() {
+					return commandMatch{pattern: unchecked}, true
+				}
 			}
 			// An operator command is refused only where it would run. A declared
 			// command is also refused in a heredoc no shell is known to read.
@@ -85,6 +88,11 @@ func withoutCommand(h *host, input map[string]any) map[string]any {
 	delete(rest, h.commandField())
 	return rest
 }
+
+// unchecked stands in for the pattern where the command was too long or too
+// deeply nested to read to its end. A slow answer is no answer: a hook that
+// outlasts its host's timeout may be taken as allowing the call.
+const unchecked = "unchecked"
 
 func commandRule(pattern string) bool {
 	return strings.HasPrefix(pattern, denyrules.KindMarker(denyrules.KindCommand))

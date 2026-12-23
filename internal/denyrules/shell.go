@@ -16,11 +16,37 @@ type Commands struct {
 	// documents are heredoc bodies whose reader is not a shell. Whether they
 	// are run cannot be told, so only Match reads them.
 	documents []string
+	// budget is the bytes of derived text still allowed. Nesting repeats the
+	// inner text once per level, which is quadratic without a bound.
+	budget   int
+	exceeded bool
 }
+
+// The derived text allowed per input: a fixed part, and a part that grows with
+// the input so the work stays linear in it.
+const (
+	budgetBase    = 64 << 10
+	budgetPerByte = 16
+)
 
 type commandCall struct {
 	original string
 	masked   string
+}
+
+// Exceeded reports that the input was not read to its end. Nothing is known
+// about the rest, so the caller refuses.
+func (c *Commands) Exceeded() bool {
+	return c.exceeded
+}
+
+func (c *Commands) spend(n int) bool {
+	if c.exceeded {
+		return false
+	}
+	c.budget -= n
+	c.exceeded = c.budget < 0
+	return !c.exceeded
 }
 
 // Match returns the call and the text matched by the first hit. A separator
@@ -55,7 +81,7 @@ func findIn(lines []string, rule *regexp.Regexp) (line, match string) {
 
 // ShellCommands reads shell grammar without evaluating any expansions.
 func ShellCommands(line string) *Commands {
-	var c Commands
+	c := Commands{budget: budgetBase + budgetPerByte*len(line)}
 	c.parse(line, 0)
 	return &c
 }
@@ -63,7 +89,11 @@ func ShellCommands(line string) *Commands {
 // ArgvCommands preserves the broker's argument boundaries. Only scripts
 // handed to a shell need parsing.
 func ArgvCommands(argv []string) *Commands {
-	var c Commands
+	size := len(argv)
+	for _, arg := range argv {
+		size += len(arg)
+	}
+	c := Commands{budget: budgetBase + budgetPerByte*size}
 	c.add(argv, 0)
 	return &c
 }
@@ -77,13 +107,14 @@ func IsShell(name string) bool {
 	return false
 }
 
-var wrapperPrefix = regexp.MustCompile(`^` + commandPrefixes + `$`)
-
 func (c *Commands) add(argv []string, depth int) {
 	if len(argv) == 0 {
 		return
 	}
 	line := strings.Join(argv, " ")
+	if !c.spend(len(line)) {
+		return
+	}
 	masked := maskArgumentSpaces(argv, line)
 	c.calls = append(c.calls, commandCall{original: line, masked: masked})
 	var cleanedArgs []string
@@ -99,52 +130,43 @@ func (c *Commands) add(argv []string, depth int) {
 		cleaned := strings.Join(cleanedArgs, " ")
 		c.calls = append(c.calls, commandCall{original: cleaned, masked: maskArgumentSpaces(cleanedArgs, cleaned)})
 	}
-	c.nested(argv, masked, depth)
+	c.handOn(argv, depth)
 }
 
-// nested reads the commands a call hands on: a script given to a shell or to
-// eval, the arguments of a sourced file, and what a find runs.
-//
-// A flag may take the next word as its argument, so the word a call runs is
-// not known exactly: every word the prefixes could end before is tried, and
-// the first that hands something on is taken.
-func (c *Commands) nested(argv []string, masked string, depth int) {
-	for _, i := range commandWords(argv, masked) {
-		switch name := filepath.Base(argv[i]); {
-		case IsShell(name):
-			c.shellArgs(argv[i+1:], depth)
-		case name == "eval":
-			c.parse(strings.Join(argv[i+1:], " "), depth+1)
-		case name == "source" || name == ".":
-			// The guard's own rewrite is `source <wrapper> [flag] '<command>'`,
-			// which evals its argument. Any sourced file may do the same, so
-			// each argument is read as a script.
-			for _, arg := range argv[min(i+2, len(argv)):] {
-				if !strings.HasPrefix(arg, "-") {
-					c.parse(arg, depth+1)
-				}
+// handOn reads the commands a call runs in turn: a script given to a shell or
+// to eval, the arguments of a sourced file, what a find runs, and the command
+// behind a runner.
+func (c *Commands) handOn(argv []string, depth int) {
+	switch name := filepath.Base(argv[0]); {
+	case IsShell(name):
+		c.shellArgs(argv[1:], depth)
+	case name == "eval":
+		c.parse(strings.Join(argv[1:], " "), depth+1)
+	case name == "source" || name == ".":
+		// The guard's own rewrite is `source <wrapper> [flag] '<command>'`, which
+		// evals its argument. Any sourced file may do the same, so each argument
+		// is read as a script.
+		for _, arg := range argv[min(2, len(argv)):] {
+			if !strings.HasPrefix(arg, "-") {
+				c.parse(arg, depth+1)
 			}
-		case name == "find":
-			c.findExec(argv[i+1:], depth)
-		default:
-			continue
 		}
-		return
+	case name == "find":
+		c.findExec(argv[1:], depth)
+	default:
+		for _, i := range runnerCommands(argv) {
+			// Several runners take the command as one string: `su -c`, `watch`,
+			// `tmux send-keys`.
+			if hasSpace(argv[i]) {
+				c.parse(argv[i], depth+1)
+			}
+			c.add(argv[i:], depth)
+		}
 	}
 }
 
-// commandWords are the indexes a call's own command could sit at: every word
-// that only prefixes running something else come before.
-func commandWords(argv []string, masked string) []int {
-	var out []int
-	offset := 0
-	for i, arg := range argv {
-		if wrapperPrefix.MatchString(masked[:offset]) {
-			out = append(out, i)
-		}
-		offset += len(arg) + 1
-	}
-	return out
+func hasSpace(word string) bool {
+	return strings.ContainsAny(word, " \t\n")
 }
 
 // findExec reads the command each -exec of a find runs.
@@ -204,6 +226,15 @@ func (c *Commands) shellArgs(args []string, depth int) {
 	}
 }
 
+// How a statement's text reaches a shell.
+const (
+	// fedStdin: its heredoc is the script, as in `cat <<EOF | sh`.
+	fedStdin = iota + 1
+	// fedOutput: its output is the script, as in `bash -c "$(...)"`, so its
+	// arguments are read as one too.
+	fedOutput
+)
+
 func (c *Commands) parse(line string, depth int) {
 	// Bound repeated parsing of nested shell strings. Unreadable input
 	// retains the original conservative matching behavior.
@@ -211,98 +242,175 @@ func (c *Commands) parse(line string, depth int) {
 		c.fallback = append(c.fallback, Segments(line)...)
 		return
 	}
+	if !c.spend(len(line)) {
+		return
+	}
 	file, err := syntax.NewParser().Parse(strings.NewReader(line), "")
 	if err != nil {
 		c.fallback = append(c.fallback, Segments(line)...)
 		return
 	}
-	// Statements whose output a shell reads as its script. Walk visits a
-	// pipeline before its stages, so each is known before it is reached.
-	piped := map[*syntax.Stmt]bool{}
-	syntax.Walk(file, func(node syntax.Node) bool {
-		switch n := node.(type) {
-		case *syntax.CallExpr:
-			c.add(callArgv(line, n), depth)
-		case *syntax.BinaryCmd:
-			if isPipe(n) && runsShell(line, n.Y.Cmd) {
-				markStages(n.X, piped)
-			}
-		case *syntax.Stmt:
-			c.stdinText(line, n, piped[n] || runsShell(line, n.Cmd), depth)
-		}
-		return true
-	})
+	w := walk{Commands: c, line: line, depth: depth, fed: map[*syntax.Stmt]int{}}
+	syntax.Walk(file, w.visit)
 }
 
-func callArgv(line string, call *syntax.CallExpr) []string {
+// walk reads one parsed script. Walk visits a pipeline before its stages and a
+// statement before its command, so fed is set before the node it is read at.
+type walk struct {
+	*Commands
+
+	line  string
+	depth int
+	fed   map[*syntax.Stmt]int
+}
+
+func (w *walk) visit(node syntax.Node) bool {
+	if w.exceeded {
+		return false
+	}
+	switch n := node.(type) {
+	case *syntax.BinaryCmd:
+		if isPipe(n) && readsScript(w.argv(n.Y.Cmd)) {
+			w.feed(n.X, fedStdin)
+		}
+	case *syntax.Stmt:
+		w.statement(n)
+	case *syntax.CallExpr:
+		// A substitution in the command word runs what it prints.
+		if len(n.Args) > 0 && len(n.Args[0].Parts) == 1 {
+			if substitution, ok := n.Args[0].Parts[0].(*syntax.CmdSubst); ok {
+				w.feedAll(substitution.Stmts, fedOutput)
+			}
+		}
+	}
+	return true
+}
+
+// statement records the statement's own call, and reads as a script whatever
+// text of it a shell reads. Any other heredoc body is kept as a document:
+// quoting the delimiter says nothing about whether the reader interprets it.
+func (w *walk) statement(stmt *syntax.Stmt) {
+	argv := w.argv(stmt.Cmd)
+	fed := w.fed[stmt]
+	shell := readsScript(argv)
+	for _, redirect := range stmt.Redirs {
+		switch {
+		case redirect.Hdoc != nil:
+			body := w.line[redirect.Hdoc.Pos().Offset():redirect.Hdoc.End().Offset()]
+			if shell || fed != 0 {
+				w.parse(body, w.depth+1)
+			} else {
+				w.documents = append(w.documents, Segments(body)...)
+			}
+		case shell && redirect.Op == syntax.WordHdoc:
+			w.parse(wordText(w.line, redirect.Word.Parts, false), w.depth+1)
+		case shell && redirect.Op == syntax.RdrIn:
+			for _, part := range redirect.Word.Parts {
+				if substitution, ok := part.(*syntax.ProcSubst); ok {
+					w.feedAll(substitution.Stmts, fedOutput)
+				}
+			}
+		}
+	}
+	if len(argv) == 0 {
+		return
+	}
+	w.add(argv, w.depth)
+	if fed == fedOutput {
+		w.parse(strings.Join(argv[1:], " "), w.depth+1)
+		for _, arg := range argv[1:] {
+			if hasSpace(arg) {
+				w.parse(arg, w.depth+1)
+			}
+		}
+	}
+}
+
+// argv is a simple command's words, or nil for any other command.
+func (w *walk) argv(cmd syntax.Command) []string {
+	call, ok := cmd.(*syntax.CallExpr)
+	if !ok || w.exceeded {
+		return nil
+	}
 	argv := make([]string, 0, len(call.Args))
 	for _, word := range call.Args {
-		argv = append(argv, wordText(line, word.Parts))
+		text := wordText(w.line, word.Parts, false)
+		if !w.spend(len(text)) {
+			return nil
+		}
+		argv = append(argv, text)
 	}
 	return argv
+}
+
+func (w *walk) feedAll(stmts []*syntax.Stmt, how int) {
+	for _, stmt := range stmts {
+		w.feed(stmt, how)
+	}
+}
+
+// feed marks every stage of a pipeline: a stage between a heredoc and the
+// shell may pass its input on unchanged.
+func (w *walk) feed(stmt *syntax.Stmt, how int) {
+	w.fed[stmt] = how
+	if pipeline, ok := stmt.Cmd.(*syntax.BinaryCmd); ok && isPipe(pipeline) {
+		w.feed(pipeline.X, how)
+		w.feed(pipeline.Y, how)
+	}
 }
 
 func isPipe(cmd *syntax.BinaryCmd) bool {
 	return cmd.Op == syntax.Pipe || cmd.Op == syntax.PipeAll
 }
 
-// runsShell reports whether a command is a call to a shell, behind any prefix.
-func runsShell(line string, cmd syntax.Command) bool {
-	call, ok := cmd.(*syntax.CallExpr)
-	if !ok || len(call.Args) == 0 {
-		return false
-	}
-	argv := callArgv(line, call)
-	for _, i := range commandWords(argv, maskArgumentSpaces(argv, strings.Join(argv, " "))) {
-		if IsShell(filepath.Base(argv[i])) {
-			return true
-		}
-	}
-	return false
-}
-
-// markStages records every stage of a pipeline: a stage between a heredoc and
-// the shell may pass its input on unchanged.
-func markStages(stmt *syntax.Stmt, piped map[*syntax.Stmt]bool) {
-	piped[stmt] = true
-	if pipeline, ok := stmt.Cmd.(*syntax.BinaryCmd); ok && isPipe(pipeline) {
-		markStages(pipeline.X, piped)
-		markStages(pipeline.Y, piped)
-	}
-}
-
-// stdinText reads a statement's heredoc or here-string as a script where a
-// shell reads it. Any other heredoc body is kept as a document: quoting the
-// delimiter says nothing about whether the reader interprets it.
-func (c *Commands) stdinText(line string, stmt *syntax.Stmt, toShell bool, depth int) {
-	for _, redirect := range stmt.Redirs {
-		switch {
-		case redirect.Hdoc != nil:
-			body := line[redirect.Hdoc.Pos().Offset():redirect.Hdoc.End().Offset()]
-			if toShell {
-				c.parse(body, depth+1)
-			} else {
-				c.documents = append(c.documents, Segments(body)...)
-			}
-		case redirect.Op == syntax.WordHdoc && toShell:
-			c.parse(wordText(line, redirect.Word.Parts), depth+1)
-		}
-	}
-}
-
-func wordText(line string, parts []syntax.WordPart) string {
+// wordText is a word as the program receives it, with quoting and escapes
+// removed. An expansion is kept as written.
+func wordText(line string, parts []syntax.WordPart, quoted bool) string {
 	var word strings.Builder
 	for _, part := range parts {
 		switch p := part.(type) {
 		case *syntax.Lit:
-			word.WriteString(p.Value)
+			word.WriteString(unescape(p.Value, quoted))
 		case *syntax.SglQuoted:
-			word.WriteString(p.Value)
+			if p.Dollar {
+				word.WriteString(ansiEscapes.Replace(p.Value))
+			} else {
+				word.WriteString(p.Value)
+			}
 		case *syntax.DblQuoted:
-			word.WriteString(wordText(line, p.Parts))
+			word.WriteString(wordText(line, p.Parts, true))
 		default:
 			word.WriteString(line[part.Pos().Offset():part.End().Offset()])
 		}
 	}
 	return word.String()
+}
+
+// The escapes of $'...' that change where a command or a word ends.
+var ansiEscapes = strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\\`, `\`, `\'`, `'`, `\"`, `"`)
+
+// unescape removes the backslashes a shell removes: before any character
+// outside quotes, and before `$`, a backquote, `"` and `\` inside double
+// quotes. A backslash and the newline after it are both removed.
+func unescape(text string, quoted bool) string {
+	if !strings.Contains(text, `\`) {
+		return text
+	}
+	var out strings.Builder
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\\' && i+1 < len(text) {
+			next := text[i+1]
+			if next == '\n' {
+				i++
+				continue
+			}
+			if !quoted || strings.IndexByte("$`\"\\", next) >= 0 {
+				i++
+				out.WriteByte(next)
+				continue
+			}
+		}
+		out.WriteByte(text[i])
+	}
+	return out.String()
 }

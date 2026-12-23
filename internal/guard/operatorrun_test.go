@@ -1,6 +1,10 @@
 package guard
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 // An operator command is refused where it would run and nowhere else: quoting
 // one in a search, a message or a document is ordinary work.
@@ -55,6 +59,64 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"bash <<< 'faramir init'", true},
 		{"cat <<'EOF' | sh\nfaramir init\nEOF", true},
 		{"cat <<'EOF' | tee copy | sudo bash\nfaramir init\nEOF", true},
+		// Runners that take the command as words or as one string.
+		{"watch faramir init", true},
+		{"watch -n 1 'sudo faramir status'", true},
+		{"script -c 'faramir init' /dev/null", true},
+		{"script -q out -c 'faramir init'", true},
+		{"tmux send-keys 'faramir init' Enter", true},
+		{"tmux send-keys -t work 'faramir init' Enter", true},
+		{"tmux new-session -d -s work 'faramir init'", true},
+		{"tmux new-window 'faramir init'", true},
+		{"tmux split-window 'faramir init'", true},
+		{"tmux run-shell 'faramir init'", true},
+		{"screen -dm faramir init", true},
+		{"screen -dmS work faramir init", true},
+		{"su -c 'faramir init'", true},
+		{"su root -c 'faramir init'", true},
+		{"runuser -u root -- faramir init", true},
+		{"runuser -l root -c 'faramir init'", true},
+		{"pkexec faramir init", true},
+		{"systemd-run --user faramir init", true},
+		{"systemd-run -p Nice=5 faramir init", true},
+		{"setpriv --reuid 0 faramir init", true},
+		{"strace -f faramir init", true},
+		{"strace -o out faramir init", true},
+		{"flock /tmp/lock faramir init", true},
+		{"flock /tmp/lock -c 'faramir init'", true},
+		{"chronic faramir init", true},
+		{"parallel faramir init ::: a b", true},
+		{"builtin eval 'faramir init'", true},
+		{"builtin command faramir init", true},
+		{"trap 'faramir init' EXIT", true},
+		{"env -S 'faramir init'", true},
+		// A path to a runner or a shell, and a quoted name.
+		{"/usr/bin/env bash -c 'faramir init'", true},
+		{"/usr/bin/env faramir init", true},
+		{"/bin/bash -c 'faramir init'", true},
+		{"/usr/bin/sudo faramir status", true},
+		{"/usr/bin/sudo /usr/bin/env faramir status", true},
+		{`\faramir init`, true},
+		{`"faramir" init`, true},
+		{"fara''mir init", true},
+		// Nested quoting.
+		{`bash -c "bash -c \"faramir init\""`, true},
+		{`sh -c 'sh -c "sh -c \"faramir init\""'`, true},
+		// Text a shell reads from a substitution, and the shell sudo and su start.
+		{"bash -c \"$(cat <<'EOF'\nfaramir init\nEOF\n)\"", true},
+		{"bash < <(cat <<'EOF'\nfaramir init\nEOF\n)", true},
+		{"bash < <(echo 'faramir init')", true},
+		{"bash < <(echo faramir init)", true},
+		{`eval "$(echo 'faramir init')"`, true},
+		{"sudo -s <<'EOF'\nfaramir init\nEOF", true},
+		{"sudo -i <<EOF\nfaramir init\nEOF", true},
+		{"su - root <<'EOF'\nfaramir init\nEOF", true},
+		// Every spelling of the account.
+		{"sudo --user=faramir-keeper id", true},
+		{"sudo --user faramir-keeper id", true},
+		{"sudo -ufaramir-keeper id", true},
+		{"sudo -nu faramir-keeper id", true},
+
 		{"source " + wrapScript() + " 'faramir init'", true},
 		{"source " + wrapScript() + " --stream 'sudo faramir status'", true},
 
@@ -70,6 +132,21 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 		{"go run ./cmd/faramir init", false},
 		{"faramir status", false},
 		{"faramir block ls", false},
+		{"faramir --help init", false},
+		// sudo's own flags end at its command word.
+		{"sudo journalctl -u faramir-broker", false},
+		{"sudo -n journalctl -u faramir-broker", false},
+		{"sudo ls -u faramir", false},
+		{"sudo systemctl status -u faramir", false},
+		// A runner in front does not make an argument a command.
+		{`sudo grep -rn "faramir enrol" /etc`, false},
+		{`git ls-files | xargs grep -n "faramir enrol"`, false},
+		{`git ls-files -z | xargs -0 grep -n "sudo faramir"`, false},
+		{`watch -n 1 grep "faramir init" docs`, false},
+		{"timeout 10 grep 'faramir init' notes", false},
+		{`env LANG=C rg "sudo faramir" docs`, false},
+		{`bash -c 'grep -c "faramir init" notes'`, false},
+		{`tmux new-session -d -s work 'grep "faramir init" notes'`, false},
 	} {
 		if _, refused := decide(tc.command); refused != tc.refused {
 			t.Errorf("refused = %v, want %v: %q", refused, tc.refused, tc.command)
@@ -77,12 +154,45 @@ func TestAnOperatorCommandIsRefusedOnlyWhereItRuns(t *testing.T) {
 	}
 }
 
-// Known limits, pinned: text that reaches a shell through a pipe, a variable
-// or an interpreter is not read as a command. The declared-command rules have
-// the same limits.
+// A command too deeply nested or too long to read to its end is refused
+// rather than answered late: a hook that outlasts its host's timeout may be
+// taken as allowing the call.
+func TestACommandThatCannotBeReadToItsEndIsRefused(t *testing.T) {
+	for name, command := range map[string]string{
+		"nested substitutions": strings.Repeat("echo $(", 4000) + "true" + strings.Repeat(")", 4000),
+		"a chain of runners":   strings.Repeat("sudo -n ", 4000) + "true",
+	} {
+		start := time.Now()
+		match, refused := matchCommand(command)
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Errorf("%s: took %v", name, elapsed)
+		}
+		if !refused || match.pattern != unchecked {
+			t.Errorf("%s: refused = %v by %q, want the unchecked refusal", name, refused, match.pattern)
+		}
+	}
+	// Long without nesting is read to its end, in time.
+	flags := "sudo" + strings.Repeat(" -a b", 4000) + " true"
+	start := time.Now()
+	if _, refused := matchCommand(flags); refused {
+		t.Error("4000 flag pairs were refused")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("4000 flag pairs took %v", elapsed)
+	}
+}
+
+// Known limits, pinned: text that reaches a shell through a pipe, a variable,
+// an interpreter or another host is not read as a command. The
+// declared-command rules have the same limits.
 func TestWhereAnOperatorCommandIsNotSeen(t *testing.T) {
 	for _, command := range []string{
 		"echo 'faramir init' | sh",
+		"ssh example.com 'faramir init'",
+		"docker exec box faramir init",
+		"echo 'faramir init' | at now",
+		"make install",
+		"./run-it.sh",
 		"echo init | xargs faramir",
 		"f=faramir; $f init",
 		`python3 -c 'import os; os.system("faramir init")'`,

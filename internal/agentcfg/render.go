@@ -50,6 +50,7 @@ var renderFuncs = template.FuncMap{
 	// by hand is anchored the way the catalogue's is.
 	"commandStart": func() string { return denyrules.CommandStart },
 	"sudoStart":    func() string { return denyrules.SudoStart },
+	"sudoUser":     func() string { return denyrules.SudoUser },
 	"nameEnd":      func() string { return denyrules.NameEnd },
 	"installDirs":  Dirs,
 	// The installed binary, for an account file that has to name it. A tree's

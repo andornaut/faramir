@@ -36,17 +36,19 @@ const commandPrefixes = `(?:` +
 	// belong to it: that is what makes `sudo -u me op read` reach the command.
 	// RE2 finds a match where one exists, so the same expression still matches
 	// `sudo -n op read`, where the word after the flag is the command itself.
-	`(?:sudo|doas|nohup|time|command|xargs|stdbuf|nice|ionice|exec|setsid)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
+	// Any of them may be written with its path, as in `/usr/bin/env`.
+	`(?:\S*/)?(?:sudo|doas|nohup|time|command|builtin|xargs|stdbuf|nice|ionice|exec|setsid` +
+	`|chronic|watch|pkexec|strace|setpriv|systemd-run)(?:\s+-\S+(?:\s+\S+)?)*\s+` +
 	// timeout takes its duration as a bare word before the command.
-	`|timeout(?:\s+-\S+(?:\s+\S+)?)*\s+\S+\s+` +
+	`|(?:\S*/)?timeout(?:\s+-\S+(?:\s+\S+)?)*\s+\S+\s+` +
 	// env takes flags as well as assignments: `env -i` and `env -u NAME`.
-	`|env(?:\s+(?:-\S+(?:\s+\S+)?|\S+=\S+))*\s+` +
+	`|(?:\S*/)?env(?:\s+(?:-\S+(?:\s+\S+)?|\S+=\S+))*\s+` +
 	`|\S+=\S+\s+` +
 	// A shell given a command string, where the opening quote is what the
 	// command starts after. Named rather than allowing any quote: a bare quote
 	// would put `grep -r 'op read' defaults.yml` back at a command position,
 	// which is the refusal of ordinary work the anchor exists to stop.
-	`|(?:ba|z|da|k)?sh\s+-\S*c\S*\s+['"` + "`" + `]?)*`
+	`|(?:\S*/)?(?:ba|z|da|k)?sh\s+-\S*c\S*\s+['"` + "`" + `]?)*`
 
 // CommandPathPrefix is a directory in front of the first word, which is the
 // same command spelled with its path: an operator writing `op read` means the
@@ -64,7 +66,18 @@ const CommandStart = CommandPosition + CommandPathPrefix
 
 // SudoStart is CommandStart for a program run under sudo, past sudo's own
 // flags and any further prefix.
-const SudoStart = CommandStart + `sudo(?:\s+-\S+(?:\s+\S+)?)*\s+` + commandPrefixes + CommandPathPrefix
+const SudoStart = CommandStart + sudoFlags + `\s+` + commandPrefixes + CommandPathPrefix
+
+// SudoUser is the start of the account a sudo runs its command as. Only
+// sudo's own flags are read: `sudo journalctl -u NAME` is a flag of journalctl.
+const SudoUser = CommandStart + sudoFlags + `\s+(?:-[A-Za-z]*u\s*|--user(?:=|\s+))`
+
+// sudoFlags is sudo and its own flags, which end at its command word. The
+// flags that take an argument are named, in step with the runners table: a
+// guess would read the command word as a flag's argument.
+const sudoFlags = `sudo(?:\s+(?:-[A-Za-z]*[CDghpRrTtUu]\s+\S+` +
+	`|--(?:close-from|chdir|group|host|prompt|chroot|role|command-timeout|type|other-user|user)\s+\S+` +
+	`|-\S+))*`
 
 // CommandRule is a declared command as the rules match it: the words taken
 // literally, any run of whitespace between them, and a word boundary at each

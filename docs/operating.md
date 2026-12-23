@@ -101,15 +101,19 @@ The guard and the broker refuse an operator command where it would run, and not 
 
 Input | Result
 --- | ---
-The bare name or any path to the binary, with or without `sudo` and its flags | Refused
-After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized prefix such as `env`, `timeout`, `nohup` or `xargs` | Refused
+The bare name, quoted or not, or any path to the binary, with or without `sudo` and its flags | Refused
+After `;`, `&&`, `\|\|`, `\|`, `&` or a newline, or behind a recognized runner, by name or by path | Refused
 In `$( )`, backticks, `( )`, `{ }` or an `if`, `for` or `while` body | Refused
-In a script given to a shell with `-c`, to `eval` or to `find -exec` | Refused
-In a heredoc or here-string a shell reads, directly or through a pipe | Refused
+In a script given to a shell with `-c`, to `eval`, to `trap`, to `find -exec` or to a runner that takes one string, such as `su -c`, `watch` or `tmux send-keys`, at any depth of quoting | Refused
+In a heredoc or here-string a shell reads, directly or through a pipe, the shell of `sudo -s` and `su` included | Refused
+In a substitution whose output a shell runs: `bash -c "$(...)"`, `bash < <(...)` | Refused
+A command too long or too deeply nested to read to its end | Refused, with a message saying so
 A `grep` or `rg` pattern, a commit message, `echo` or `printf` text, a comment, a heredoc written to a file | Allowed
 `go run ./cmd/faramir ...` | Allowed
 
-Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): text that `echo` or `printf` pipes into a shell, a name held in a variable, alias or function, a script file, another interpreter such as `python3 -c`, and a wrapper that is not a recognized prefix. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
+The recognized runners are `sudo`, `doas`, `env`, `nohup`, `time`, `command`, `builtin`, `exec`, `xargs`, `stdbuf`, `nice`, `ionice`, `setsid`, `chronic`, `timeout`, `watch`, `script`, `tmux`, `screen`, `su`, `runuser`, `pkexec`, `systemd-run`, `setpriv`, `strace`, `flock`, `parallel` and `trap`. An argument of the command behind one is still an argument: `sudo grep "..."` and `xargs grep "..."` pass.
+
+Known limits, shared with [declared command rules](configuration.md#what-each-form-accepts): text that `echo` or `printf` pipes into a shell, a name held in a variable, alias or function, a script file, `make`, `at`, another interpreter such as `python3 -c`, another host or container (`ssh`, `docker exec`), and a runner that is not recognized. This is the [accident-prevention check](design.md#three-layers); these commands still need root or the operator's account.
 
 `logs` is refused even though it only reads the audit log: it needs root, and needs it through the broker as well, so allowing it would answer with a permission error pointing at a `sudo` that is also refused.
 

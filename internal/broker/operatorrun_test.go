@@ -1,6 +1,7 @@
 package broker
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/denyrules"
@@ -29,6 +30,30 @@ func TestTheBrokerRefusesAnOperatorCommandOnlyWhereItRuns(t *testing.T) {
 		{[]string{"find", ".", "-exec", "faramir", "init", ";"}, true},
 		{[]string{"bash", "-c", "bash <<'EOF'\nfaramir init\nEOF"}, true},
 		{[]string{"bash", "-c", "cat <<'EOF' | sh\nfaramir init\nEOF"}, true},
+		{[]string{"watch", "faramir", "init"}, true},
+		{[]string{"watch", "-n", "1", "faramir init"}, true},
+		{[]string{"su", "-c", "faramir init"}, true},
+		{[]string{"script", "-c", "faramir init", "/dev/null"}, true},
+		{[]string{"tmux", "send-keys", "-t", "work", "faramir init", "Enter"}, true},
+		{[]string{"runuser", "-u", "root", "--", "faramir", "init"}, true},
+		{[]string{"pkexec", "faramir", "init"}, true},
+		{[]string{"systemd-run", "--user", "faramir", "init"}, true},
+		{[]string{"setpriv", "--reuid", "0", "faramir", "init"}, true},
+		{[]string{"strace", "-o", "out", "faramir", "init"}, true},
+		{[]string{"flock", "/tmp/lock", "faramir", "init"}, true},
+		{[]string{"chronic", "faramir", "init"}, true},
+		{[]string{"parallel", "faramir", "init", ":::", "a"}, true},
+		{[]string{"/usr/bin/env", "bash", "-c", "faramir init"}, true},
+		{[]string{"/usr/bin/sudo", "/usr/bin/env", "faramir", "status"}, true},
+		{[]string{"bash", "-c", `\faramir init`}, true},
+		{[]string{"bash", "-c", `bash -c "bash -c \"faramir init\""`}, true},
+		{[]string{"bash", "-c", "trap 'faramir init' EXIT"}, true},
+		{[]string{"bash", "-c", "$(cat <<'EOF'\nfaramir init\nEOF\n)"}, true},
+		{[]string{"bash", "-c", "bash < <(echo faramir init)"}, true},
+		{[]string{"bash", "-c", "sudo -s <<'EOF'\nfaramir init\nEOF"}, true},
+		{[]string{"sudo", "--user=faramir-keeper", "id"}, true},
+		{[]string{"sudo", "-ufaramir-keeper", "id"}, true},
+		{append(strings.Fields(strings.Repeat("sudo -n ", 4000)), "true"), true},
 
 		{[]string{"grep", "-rn", "sudo faramir", "docs"}, false},
 		{[]string{"git", "commit", "-m", "Document faramir enrol and sudo faramir init"}, false},
@@ -38,6 +63,12 @@ func TestTheBrokerRefusesAnOperatorCommandOnlyWhereItRuns(t *testing.T) {
 		{[]string{"sh", "-c", "grep -c 'faramir enrol' README.md"}, false},
 		{[]string{"go", "run", "./cmd/faramir", "init"}, false},
 		{[]string{"faramir", "status"}, false},
+		{[]string{"sudo", "journalctl", "-u", "faramir-broker"}, false},
+		{[]string{"sudo", "ls", "-u", "faramir"}, false},
+		{[]string{"sudo", "systemctl", "status", "-u", "faramir"}, false},
+		{[]string{"xargs", "-0", "grep", "-n", "faramir enrol"}, false},
+		{[]string{"sudo", "grep", "-rn", "faramir enrol", "/etc"}, false},
+		{[]string{"ssh", "example.com", "faramir init"}, false},
 	} {
 		if _, refused := check.refuses(tc.cmd, "/tmp"); refused != tc.refused {
 			t.Errorf("refused = %v, want %v: %q", refused, tc.refused, tc.cmd)

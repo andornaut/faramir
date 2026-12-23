@@ -156,7 +156,7 @@ var fallbackOperator = []action{
 		Refuses: "an operator-only subcommand, such as enrol, vault edit or block add",
 	},
 	{
-		Pattern: CommandStart + `sudo\b` + ArgSpan + `-u\s+faramir`,
+		Pattern: SudoUser + `faramir`,
 		Refuses: "a sudo -u naming faramir or one of its service accounts",
 	},
 }

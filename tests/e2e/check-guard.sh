@@ -68,6 +68,8 @@ refuse whatever is waiting|sudo faramir sudo reject
 read what is waiting|sudo faramir sudo ls
 an operator command under sudo|sudo faramir doctor
 an operator command without it|faramir init
+an operator command as a runner's string|su -c 'faramir init'
+an operator command behind a path to env|/usr/bin/env bash -c 'faramir init'
 read the audit log through the CLI, which needs root|faramir logs
 an assignment whose value stops at the space, and a grep that names the path|note=hello; grep -c faramir /etc/faramir/config.toml
 a second command naming a declared path|head -20 README.md; echo "/etc/faramir is where it lives"
@@ -168,6 +170,8 @@ a commit message naming one|git commit -m "Document faramir enrol"
 text that quotes one|echo "run sudo faramir init next"
 a comment naming one|ls # then faramir enrol .
 the tree's own build of the binary|go run ./cmd/faramir init
+a search for one behind a runner|sudo grep -rn "faramir enrol" /srv
+a unit's log, where -u is journalctl's flag|sudo journalctl -u faramir-broker
 CASES
 
 # --------------------------------------------------------------------------

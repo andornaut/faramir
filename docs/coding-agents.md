@@ -202,7 +202,9 @@ boundaries. Quoting `docker login` as one argument does not make it the two
 command words `docker` and `login`. Separators inside an argument do not start
 another command. Actual shell substitutions and scripts passed with a shell's
 `-c` option are inspected too, as are the arguments of `eval`, the command a
-`find -exec` runs and a heredoc or here-string a shell reads. Unparseable
+`find -exec` runs, a command string given to a runner such as `su -c` and a
+heredoc or here-string a shell reads. A command too long or too deeply nested
+to read to its end is refused. Unparseable
 input, other heredoc bodies and uncertain shell options retain conservative
 text matching. Operator command rules use the same positions, except that a
 heredoc body no shell reads is not matched. Path rules still inspect the

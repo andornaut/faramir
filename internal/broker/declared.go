@@ -26,6 +26,10 @@ type declaredRule struct {
 	denyrules.Rule
 
 	re *regexp.Regexp
+
+	// unchecked marks a refusal no rule made: the command was too long or too
+	// deeply nested to read to its end.
+	unchecked bool
 }
 
 // newDeclaredCheck compiles rules from the same catalogue the installer uses
@@ -71,6 +75,9 @@ func (d declaredCheck) refuses(cmd []string, cwd string) (declaredRule, bool) {
 		if rule.Kind == denyrules.KindCommand || rule.Kind == denyrules.KindOperator {
 			if commands == nil {
 				commands = denyrules.ArgvCommands(cmd)
+				if commands.Exceeded() {
+					return declaredRule{unchecked: true}, true
+				}
 			}
 			// An operator command is refused only where it would run. A declared
 			// command is also refused in a heredoc no shell is known to read.
@@ -225,6 +232,12 @@ func declaredRefusal(rule declaredRule) string {
 // refusalFor has no default so the exhaustiveness check catches a new rule
 // kind without a refusal message.
 func refusalFor(rule declaredRule) refusal {
+	if rule.unchecked {
+		return refusal{
+			body:   "the command is too long or too deeply nested to check.",
+			remedy: "Run its parts as separate commands.",
+		}
+	}
 	switch rule.Kind {
 	case denyrules.KindOwn:
 		// These rules come from the install's layout, so there is no entry to

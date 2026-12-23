@@ -97,7 +97,7 @@
 # the agent is told that, rather than meeting a permission error it will try to
 # work around.
 {{marked "operator" (printf `%sfaramir[-\s]+(block[ \t]+add|block[ \t]+rm|enrol|init|link[ \t]+add|link[ \t]+rm|logs|reader[ \t]+add|reader[ \t]+reseal|reader[ \t]+rm|reload|share|sudo[ \t]+approve|sudo[ \t]+ls|sudo[ \t]+reject|sudo[ \t]+watch|unenrol|uninstall|vault[ \t]+add|vault[ \t]+edit|vault[ \t]+ls|vault[ \t]+rm)\b` commandStart)}}
-{{marked "operator" (printf `%ssudo\b%s-u\s+faramir` commandStart argSpan)}}
+{{marked "operator" (printf `%sfaramir` sudoUser)}}
 
 # The broker's own key is not written here. `--ssh-key` may put it outside the
 # config directory, where no rule the layout renders names it, so it is a rule
