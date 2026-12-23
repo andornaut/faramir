@@ -111,6 +111,7 @@ Helper | Use
 `ok` / `bad` | Count a pass or a failure, and print. Say what was expected in the `bad` message and include the output
 `note` | Print without counting, for what a suite observes rather than claims. Reaching for `ok` on both sides of a branch writes an assertion that cannot fail and counts it as a pass; that is what this is for
 `waitfor SECONDS COMMAND...` | Poll until the command succeeds. Prefer it to a `sleep` long enough for the slowest case, which is slower than the usual case and still too short for the unusual one
+`ref_served USER REF`, `ref_not_served USER REF` | Whether the broker answered USER and its refs do or do not include REF, for `waitfor` after a store change. A broker that did not answer satisfies neither
 `answers USER` | Whether the broker answers USER, degraded or not, for `waitfor` after a restart. Not `refs`' exit status, which is 1 on the suites' stores because they hold a ref it cannot serve
 `head_` | A section heading
 `snap`, `st`, `dt` | `snap` writes `faramir doctor --json` to `$JSON`; `st CHECK` and `dt CHECK` print that check's statuses and details, joined across every finding of that name
