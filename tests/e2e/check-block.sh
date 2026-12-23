@@ -385,7 +385,7 @@ snap
   || bad "blocked paths stayed [$(st 'blocked paths')] after the rule was restored"
 
 # --------------------------------------------------------------------------
-head_ "7. init re-asserts what refuse wrote"
+head_ "7. init re-asserts what block add wrote"
 # The round trip that makes config.toml the entries' home. A plain `init` that
 # did not read them back would drop every rule they render.
 "$faramir" init --agent-user op >/dev/null 2>&1

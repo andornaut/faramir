@@ -174,9 +174,9 @@ MODE_KEEPER=$(stat -c '%a' /run/faramir/keeper.sock)
 MODE_EXEC=$(stat -c '%a' /run/faramir/exec.sock)
 MODE_BROKER=$(stat -c '%a' /run/faramir/broker.sock)
 
-# On the way out as well as in line: this suite is the eleventh of seventeen
-# against one install, so a socket left widened by a probe that hung or a
-# harness that cut the run is a boundary the six suites after this one would
+# On the way out as well as in line: this suite shares one install with the
+# suites after it, so a socket left widened by a probe that hung or a
+# harness that cut the run is a boundary they would
 # measure and report as holding.
 restore_socket_modes() {
   local rc=$?

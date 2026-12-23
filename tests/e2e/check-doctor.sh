@@ -10,7 +10,7 @@
 # The property that matters most is not that a fault is found. It is that a
 # check which could not be made is never reported as ok: an unearned pass on a
 # boundary is worse than a failure, because it is the answer an operator acts
-# on. D6 puts every fault to a caller that cannot ask.
+# on. Section 7 puts every fault to a caller that cannot ask.
 #
 # Run as root inside the e2e container.
 set -u
@@ -598,7 +598,7 @@ withFault=$(jq -r '[.findings[]|select(.status=="failed")|.check]|sort|join(",")
 chmod 0400 $KEY; snap
 repaired=$(jq -r '[.findings[]|select(.status=="failed")|.check]|sort|join(",")' $JSON)
 # Against the set before the fault rather than against zero: this host carries a
-# standing failure of its own (D5), and a suite that demanded a clean bill here
+# standing failure of its own (section 5), and a suite that demanded a clean bill here
 # would be asserting that bug away.
 [[ "$withFault" == *"age key"* && "$repaired" != *"age key"* ]] \
   && ok "and repairing the fault drops exactly that check from the failed set" \

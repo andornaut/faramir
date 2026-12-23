@@ -57,7 +57,7 @@ cp /usr/local/bin/faramir /tmp/faramir.kept
 key_sum=$(sha256sum $KEY | cut -d' ' -f1)
 sec_sum=$(sha256sum $SECRETS | cut -d' ' -f1)
 log_lines=$(wc -l <$LOG)
-[ "$log_lines" -gt 0 ] || { echo "the log is empty, so U2 would prove nothing"; exit 1; }
+[ "$log_lines" -gt 0 ] || { echo "the log is empty, so section 2 would prove nothing"; exit 1; }
 refs_before=$(runuser -u op -- faramir refs 2>/dev/null | wc -l)
 echo "before: $refs_before ref(s), $log_lines log line(s), grant installed"
 

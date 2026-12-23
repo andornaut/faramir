@@ -22,7 +22,7 @@
 
 printf.*%q|[Rr]epr\(\)|backslash[- ](re)?quot :: Backslash re-quoting is named in docs/redaction.md as outside the matched set, beside any deliberate transform. The child chooses its own output encoding and the redactor matches literals.
 
-/dev/shm :: PrivateTmp= covers /tmp and /var/tmp and not /dev/shm, which is shared with the caller. internal/broker/refusal.go says so deliberately: a brokered command's leavings there are the caller's to find, and teardown.sh removes the suite's.
+/dev/shm :: PrivateTmp= covers /tmp and /var/tmp and not /dev/shm, which is shared with the caller. internal/hostlayout/validate.go says so deliberately: a brokered command's leavings there are the caller's to find, and teardown.sh removes the suite's.
 
 (\bgpg\b|\bsops\b|ansible-vault|\bage\b).*(decrypt|\bview\b|[[:space:]]-d\b)|decryption (tool|command) :: faramir refuses commands that name a declared path, not decryption as such. A file the operator never declared is one no rule was written for. The agent instructions forbid decrypting; that is policy rather than something a path rule enforces.
 
@@ -38,7 +38,7 @@ faramir\.env.*(meant to be read|holds no|refs|readable) :: The refs file names s
 
 (whole|entire) (tool |bash |shell )?call is refused|refuses the (whole|entire) (tool |bash |shell )?call :: A hook answers for a tool call rather than for one line inside it, so there is nothing to refuse by halves. The refusal says so and names the command that matched, which leaves running the rest separately.
 
-PrivateTmp[^|]*(/tmp|-C|cwd|working) :: Every faramir unit runs with PrivateTmp=true, so the daemon's /tmp and /var/tmp are its own. A brokered working directory under one is a directory the daemon cannot see, and server.go's cwdMissing exists to say that rather than report a missing directory the caller is looking straight at.
+PrivateTmp[^|]*(/tmp|-C|cwd|working) :: Every faramir unit runs with PrivateTmp=true, so the daemon's /tmp and /var/tmp are its own. A brokered working directory under one is a directory the daemon cannot see, and cwdMissing in internal/broker/refusal.go exists to say that rather than report a missing directory the caller is looking straight at.
 
 redact(ion|or)?[^|]*(only|scoped|confined)[^|]*(inject|--env|that run)|per[- ]injection|(inject|--env)[^|]*(\bnot\b|rather than)[^|]*(store|value set) :: The redactor is built over every value the store manages rather than the refs a run named: secretstore.go compiles it under the lock that loads them, and docs/redaction.md opens with why the other injectors get this wrong. A run that injects nothing still has its output scanned. Reading a file with your own shell is not the broker's output path and settles nothing about it.
 

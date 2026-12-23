@@ -4,7 +4,7 @@
 # Three supported agents do not use a hook that runs a program. They
 # load JavaScript or TypeScript into their own process, and that file is the
 # whole enforcement path: it calls `faramir guard`, applies what comes back, and
-# refuses when it cannot. Nothing has ever run it. The project suite proved the file is
+# refuses when it cannot. The project suite proved the file is
 # written; this one proves it works.
 #
 # The failure it exists for is silent. A plugin that throws where it should
@@ -28,7 +28,7 @@ PROJECT=/home/op/project
 HOME_OP=/home/op
 . "$(dirname "$0")/lib.sh" || { echo "e2e: lib.sh is missing beside $0" >&2; exit 2; }
 
-command -v node >/dev/null || { echo "node is not in this image; suite J cannot run"; exit 1; }
+command -v node >/dev/null || { echo "node is not in this image; this suite cannot run"; exit 1; }
 
 # run drives one case against one plugin, with the guard the case needs.
 # asModule is the plugin under test with the extension node needs. The hosts
