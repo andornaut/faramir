@@ -1,6 +1,7 @@
 package hostunit
 
 import (
+	"time"
 	"errors"
 	"os"
 	"path/filepath"
@@ -125,6 +126,21 @@ func TestInstalledAccountsFollowsADropIn(t *testing.T) {
 	for i, want := range []string{hostlayout.DefaultBrokerUser, hostlayout.DefaultKeeperUser, hostlayout.DefaultExecUser} {
 		if got := InstalledAccounts()[i]; got != want {
 			t.Errorf("with no units, account %d is %q, want the default %q", i, got, want)
+		}
+	}
+}
+
+// A start time systemd did not give is reported as unknown, never as a zero
+// time, which would read as a unit that started before everything.
+func TestAStartTimeIsParsedOrUnknown(t *testing.T) {
+	at, ok := parseTimestamp("Tue 2026-12-22 06:43:55.712310 UTC\n")
+	want := time.Date(2026, 12, 22, 6, 43, 55, 712310000, time.UTC)
+	if !ok || !at.Equal(want) {
+		t.Errorf("parsed %v, %v; want %v", at, ok, want)
+	}
+	for _, text := range []string{"", "\n", "n/a", "Tue 2026-12-22 06:43:55 EST", "Tue 2026-12-22 06:43:55.712310 EST"} {
+		if at, ok := parseTimestamp(text); ok {
+			t.Errorf("%q parsed as %v", text, at)
 		}
 	}
 }

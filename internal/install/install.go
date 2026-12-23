@@ -84,10 +84,10 @@ type runner struct {
 	// the account that has to decrypt them.
 	keeperRecipient string
 
-	// What the running daemons would not otherwise pick up: none re-reads its
-	// config or reloads its binary, and nothing else is worth killing the
-	// commands in flight for.
-	needsRestart   bool
+	// What this run changed that the running daemons would not otherwise pick
+	// up: none re-reads its config or reloads its binary, and nothing else is
+	// worth killing the commands in flight for. See restartPlan for what an
+	// earlier run left.
 	restartReasons []string
 
 	// What this run took from the install it found rather than from a flag, as
@@ -257,7 +257,6 @@ func (r *runner) warnLongSudoTimeout() {
 
 // restartFor records that a running daemon is now behind what is installed.
 func (r *runner) restartFor(what string) {
-	r.needsRestart = true
 	if !slices.Contains(r.restartReasons, what) {
 		r.restartReasons = append(r.restartReasons, what)
 	}

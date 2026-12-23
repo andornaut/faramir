@@ -15,7 +15,13 @@ import (
 
 func (r *runner) stepSystemd() error {
 	if r.opts.DryRun {
-		r.skip("systemd", "dry run")
+		if !hostunit.Running() {
+			r.skip("systemd", "dry run")
+			return nil
+		}
+		// What this run would have changed, and what the host already shows.
+		reasons := r.restartPlan()
+		r.step("systemd", len(reasons) > 0, restartDetail(reasons))
 		return nil
 	}
 	if !hostunit.Running() {
@@ -39,17 +45,10 @@ func (r *runner) stepSystemd() error {
 		return failed("sockets not started", err)
 	}
 
-	// Only when something the daemons read has changed: a restart kills every
-	// brokered command in flight. A socket that is not up counts too.
-	restart := r.needsRestart
-	if !restart {
-		for _, socket := range hostunit.Sockets {
-			if state, ok := hostunit.State(socket); !ok || state != hostunit.Active {
-				restart = true
-				break
-			}
-		}
-	}
+	// Only when the daemons are behind what is installed: a restart kills every
+	// brokered command in flight.
+	reasons := r.restartPlan()
+	restart := len(reasons) > 0
 	if restart {
 		// Restart, not enable --now: an already-active socket keeps whatever
 		// ownership its file was left with.
@@ -79,12 +78,15 @@ func (r *runner) stepSystemd() error {
 			}
 		}
 	}
-	detail := "already running what is installed"
-	if restart {
-		detail = "restarted onto the new " + strings.Join(r.restartReasons, ", ")
-	}
-	r.step("systemd", restart, detail)
+	r.step("systemd", restart, restartDetail(reasons))
 	return nil
+}
+
+func restartDetail(reasons []string) string {
+	if len(reasons) == 0 {
+		return "already running what is installed"
+	}
+	return "restart for " + strings.Join(reasons, ", ")
 }
 
 // parseInstalledConfig asks the broker's own uid whether the installed config

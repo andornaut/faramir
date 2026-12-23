@@ -177,6 +177,40 @@ func Property(unit, property string) (string, bool) {
 	return strings.TrimSpace(out), true
 }
 
+// StartedAt is when a unit last started: a service's main process, any other
+// unit's entry into active. false where systemd did not answer or holds no time
+// for it, which a caller must not read as "started long ago".
+func StartedAt(unit string) (time.Time, bool) {
+	if !Running() {
+		return time.Time{}, false
+	}
+	property := "ActiveEnterTimestamp"
+	if strings.HasSuffix(unit, ".service") {
+		property = "ExecMainStartTimestamp"
+	}
+	// us+utc: the default format drops the microseconds and names a local zone.
+	out, err := runcmd.OutputWithin(30*time.Second, "systemctl", "show", unit,
+		"-p", property, "--value", "--timestamp=us+utc")
+	if err != nil {
+		return time.Time{}, false
+	}
+	return parseTimestamp(out)
+}
+
+// parseTimestamp reads "Tue 2026-12-22 06:43:55.712310 UTC". The weekday is
+// skipped rather than matched: it restates the date.
+func parseTimestamp(text string) (time.Time, bool) {
+	fields := strings.Fields(text)
+	if len(fields) != 4 || fields[3] != "UTC" {
+		return time.Time{}, false
+	}
+	at, err := time.Parse("2006-01-02 15:04:05.000000", fields[1]+" "+fields[2])
+	if err != nil {
+		return time.Time{}, false
+	}
+	return at, true
+}
+
 // Int is Property for the numeric ones. "infinity" is systemd saying
 // there is no limit, which parses as neither a number nor an error worth
 // reporting: it is a bound nobody set.
