@@ -124,16 +124,17 @@ pam_stack = "{{.PamStack}}"
 helper = "{{.PamHelper}}"
 # Optional: announce that a question is waiting, "{prompt}" being the line the
 # broker builds and "{id}" the question to answer. It carries no answer and is
-# not waited on, so anything will do: wall, a desktop notifier, a push.
+# not waited on. It runs as the broker inside its unit's sandbox, so a request
+# to something on the network works, and wall, a desktop notifier and a
+# program that generates code at run time (node, a JVM) do not.
 # Unset, `faramir sudo watch` is the only place a question shows up.
 # Set it with `faramir init --allow-sudo --notify-command PROGRAM --notify-command ARG`,
 # which resolves the program on PATH. A later `init` reads it back, so a bare
 # re-run keeps it; naming the flag again replaces the whole list.
 #
-# Keep "{id}" off anything that broadcasts: wall reaches every terminal on this
-# host, and the coding agent has one. "{prompt}" says what is waiting without
-# saying what to type.
-{{if .NotifyCommand}}notify_command = {{tomlList .NotifyCommand}}{{else}}# notify_command = ["/usr/bin/wall", "{prompt}"]{{end}}
+# Keep "{id}" off any channel the coding agent can read. "{prompt}" says what is
+# waiting without saying what to type.
+{{if .NotifyCommand}}notify_command = {{tomlList .NotifyCommand}}{{else}}# notify_command = ["/usr/bin/curl", "--silent", "--data", "{prompt}", "https://notify.example.com/faramir"]{{end}}
 # How long a question waits for a human before it is refused. Between 1 and
 # 3600: the PAM helper derives its own deadline from that ceiling, so a question
 # held longer than it would be one the helper had already abandoned. While a

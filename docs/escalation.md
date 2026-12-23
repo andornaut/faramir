@@ -139,15 +139,20 @@ Approving from your own shell is the last resort: it leaves a valid sudo timesta
 
 ```sh
 sudo faramir init --allow-sudo \
-    --notify-command /usr/bin/wall \
-    --notify-command '{prompt}'
+    --notify-command=/usr/bin/curl \
+    --notify-command=--silent \
+    --notify-command=--data \
+    --notify-command='{prompt}' \
+    --notify-command=https://notify.example.com/faramir
 ```
+
+Each flag is one argument of the program. No shell reads the list.
 
 A later `init` [reads it back](configuration.md#what-a-flag-sets), so a bare re-run keeps the notifier. Naming the flag again replaces the whole list, and re-running without `--allow-sudo` drops it with the rest of the grant.
 
-**Keep `{id}` off a broadcast channel.** `wall` writes to every terminal on the host, the agent's included. The id is not a credential, but publishing it tells the agent what to type into your watcher instead of leaving it to guess. `{prompt}` says what is waiting without saying what to type.
+**Keep `{id}` off any channel the agent can read**, such as a shared chat room, a log file or a terminal it has open. The id is not a credential, but publishing it tells the agent what to type into your watcher instead of leaving it to guess. `{prompt}` says what is waiting without saying what to type.
 
-**The notifier runs as the broker, which has less access than your account.** Its environment is a fixed `PATH` and nothing else, and its uid is the broker's, so anything that needs your session cannot work: a desktop notifier needs `DBUS_SESSION_BUS_ADDRESS` and a path through `/run/user/<uid>`, which is `0700` and yours. It also runs inside the broker unit's sandbox: `PrivateTmp=` gives it its own `/tmp`, so a file written there is not in the `/tmp` you see, and `ProtectSystem=strict` leaves it nowhere else to write but the broker's own directories. What works is `wall` (setgid `tty`) or a request to something on the network. For a notification on your desktop, run `sudo faramir sudo watch` in your own session instead: it reads the same questions.
+**The notifier runs as the broker, which has less access than your account.** Its environment is a fixed `PATH` and nothing else, and its uid is the broker's, so anything that needs your session cannot work: a desktop notifier needs `DBUS_SESSION_BUS_ADDRESS` and a path through `/run/user/<uid>`, which is `0700` and yours. It also runs inside the broker unit's sandbox: `PrivateTmp=` gives it its own `/tmp`, so a file written there is not in the `/tmp` you see, and `ProtectSystem=strict` leaves it nowhere else to write but the broker's own directories. `wall` does not work: the unit sets `NoNewPrivileges=`, which disables a setgid `tty` program, and the broker is not in the `tty` group, so it cannot write to another account's terminal. A notifier that generates code at run time, such as node or a JVM, is refused by `MemoryDenyWriteExecute=`. What works is a request to something on the network. For a notification on your desktop, run `sudo faramir sudo watch` in your own session instead: it reads the same questions.
 
 ## One question per run, and what to expect
 

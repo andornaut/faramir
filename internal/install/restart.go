@@ -24,10 +24,10 @@ var (
 // replaced by hand, is restarted onto by the next run.
 //
 // A service that is not running is not behind: its socket starts it on what is
-// installed. A socket that is not listening is. A unit whose start time cannot be read is behind, the answer not
-// being known. A file changed at the instant of the start counts as changed
-// after it: a restart follows the writes of its own run, so its start is later
-// than every one of them.
+// installed. A socket that is not listening is. A unit whose start time cannot
+// be read is behind, the answer not being known. A file changed at the instant
+// of the start counts as changed after it: a restart follows the writes of its
+// own run, so its start is later than every one of them.
 func (r *runner) behind() []string {
 	loaded := []watchedFile{
 		{"binaries", filepath.Join(r.layout.BinDir, "faramir")},
