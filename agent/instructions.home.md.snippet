@@ -17,6 +17,11 @@ the broker holds from the output:
 `faramir refs` lists the refs, never the values. Both work anywhere on this
 host, in an enrolled tree or not.
 
+You may also run `faramir status`, `faramir redact`, `version`, `help`,
+`completion`, `faramir doctor`, `faramir block ls`, `faramir link ls` and
+`faramir reader ls`. Every other faramir subcommand changes the install or
+needs root, and is refused.
+
 A brokered command runs as another account, with its own home and a private
 `/tmp`: a file you put in `/tmp` is not there, and a file it creates may not be
 readable by you. Its output arrives only when it ends. `--env-file FILE` injects
@@ -27,6 +32,8 @@ To use a blocked path, ask the operator to run
 
 ## Rules
 
+- **Never write a value down** (code, config, fixtures, `.env`, scratch files,
+  notes, commit messages). Write the `faramir://` ref instead.
 {{ credentialRules }}
 {{- if .AllowSudo}}
 

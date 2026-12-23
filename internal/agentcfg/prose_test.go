@@ -197,6 +197,30 @@ func TestTheTreeSectionSaysTheOtherSubcommandsAreRefused(t *testing.T) {
 	}
 }
 
+// The home section states the same two things in the same words: which
+// subcommands are the agent's to run, and that a value is never written down.
+// An agent in an enrolled tree loads both, and two lists that differ read as two
+// policies.
+func TestTheHomeSectionRepeatsTheTreeSectionsSubcommandsAndValueRule(t *testing.T) {
+	home, err := HomeSection(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, home := collapse(section(t)), collapse(home)
+	for _, shared := range []*regexp.Regexp{
+		regexp.MustCompile(`You may also run .*? is refused\.`),
+		regexp.MustCompile(`- \*\*Never write a value down\*\* .*? ref instead\.`),
+	} {
+		want := shared.FindString(tree)
+		if want == "" {
+			t.Fatalf("the tree section no longer holds %s, so this asserts nothing", shared)
+		}
+		if !strings.Contains(home, want) {
+			t.Errorf("the home section does not say, as the tree section does:\n%s", want)
+		}
+	}
+}
+
 // collapse folds a rendered paragraph onto one line, the snippets being wrapped
 // prose: a clause quoted here would otherwise have to be broken where the
 // snippet happens to break.
