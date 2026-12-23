@@ -61,7 +61,7 @@ every variant above of the value as stage 1 would leave it, where that stripped 
 
 Not covered, and never will be: backslash re-quoting, whether from `printf %q` or Python's `repr`, and any deliberate transform (`\| rev`, `\| tr a-z A-Z`, a hash). The child chooses its own output encoding.
 
-The base64 and base32 rows are the encoding of the value alone. A value inside a longer encoded input is caught only where it starts on a 3-byte boundary of that input (5-byte for base32), and then up to its last whole group.
+The base64 and base32 rows are the encoding of the value alone. A value inside a longer encoded input is caught only where it starts on a 3-byte boundary of that input (5-byte for base32) and either ends the input or has a length that is a multiple of 3 bytes (5 for base32). Otherwise the bytes after the value change its last encoded characters and nothing of it is caught.
 
 The hex row is the contiguous rendering, one byte after another. A dump that separates the bytes is a different string and is not covered: `od -An -tx1` and `hexdump -C` space them, `hexdump` with no arguments writes byte-swapped 16-bit words, and `openssl x509 -text` colons them. Each has a separator chosen by the tool, which is the same unbounded space the next paragraph describes.
 
