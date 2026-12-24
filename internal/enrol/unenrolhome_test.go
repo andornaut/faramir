@@ -147,3 +147,57 @@ func TestUnenrolHomeRemovesThePiRoamFolder(t *testing.T) {
 		}
 	}
 }
+
+// A file several agents link to loses the section once and stays, with its
+// links, even where nothing else is in it and one name is a file faramir owns.
+func TestUnenrolHomeStripsASharedInstructionsFileOnce(t *testing.T) {
+	const shared = ".agents/AGENTS.md"
+	for _, tc := range []struct {
+		name, target string
+		links        []string
+	}{
+		{"all are links", shared, []string{".claude/CLAUDE.md", homeKiloRules, ".vibe/AGENTS.md"}},
+		{"Kilo's file is the target", homeKiloRules, []string{".claude/CLAUDE.md", ".vibe/AGENTS.md"}},
+		{"Kilo's file is the only link", shared, []string{homeKiloRules}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeUnenrolFile(t, home, tc.target, kiloSection)
+			for _, link := range tc.links {
+				linkUnenrolFile(t, home, tc.target, link)
+			}
+			if _, err := UnenrolHome(os.Getuid(), home); err != nil {
+				t.Fatal(err)
+			}
+			if body := readUnenrolFile(t, home, tc.target); len(bytes.TrimSpace(body)) != 0 {
+				t.Errorf("%s = %q, want the section gone", tc.target, body)
+			}
+			for _, link := range tc.links {
+				if _, err := os.Stat(filepath.Join(home, link)); err != nil {
+					t.Errorf("%s no longer resolves: %v", link, err)
+				}
+			}
+		})
+	}
+}
+
+// Two merged files that are one file are still refused.
+func TestUnenrolHomeRefusesLinkedHookFiles(t *testing.T) {
+	home := t.TempDir()
+	writeUnenrolFile(t, home, homeAntigravity, "{}\n")
+	linkUnenrolFile(t, home, homeAntigravity, agentcfg.CodexHooksFile)
+	if _, err := UnenrolHome(os.Getuid(), home); err == nil || !strings.Contains(err.Error(), "aliases another") {
+		t.Errorf("err = %v, want the alias refused", err)
+	}
+}
+
+func linkUnenrolFile(t *testing.T, home, target, link string) {
+	t.Helper()
+	path := filepath.Join(home, link)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, target), path); err != nil {
+		t.Fatal(err)
+	}
+}

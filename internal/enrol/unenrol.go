@@ -53,10 +53,11 @@ type unenrolEdit struct {
 	spot   *hostfs.Edited
 	before []byte
 	after  []byte
-	// path is the file as named, the link rather than its target, and owned
-	// says it is removed once nothing is left in it.
-	path  string
-	owned bool
+	// path is the file as named, section says only the credentials section is
+	// taken out of it, and owned says it is removed once nothing is left in it.
+	path    string
+	section bool
+	owned   bool
 }
 
 func unenrolTree(opts UnenrolOptions) (UnenrolReport, error) {
@@ -230,10 +231,12 @@ func closeUnenrolEdits(edits []unenrolEdit) {
 
 // unenrolFile is one file an unenrolment edits, relative to the tree or home it
 // cleans, and what takes faramir's part out of it. owned is a file faramir
-// names, removed once nothing is left in it.
+// names, removed once nothing is left in it. section is an instructions file,
+// which several agents may reach through links.
 type unenrolFile struct {
 	rel     string
 	without func([]byte) ([]byte, error)
+	section bool
 	owned   bool
 }
 
@@ -276,6 +279,11 @@ func treeUnenrolFiles() ([]unenrolFile, error) {
 // prepareUnenrolEdits reads and strips each file under dir before anything is
 // written. within bounds where a followed link may land, empty in a home as
 // for `init`'s own writes there.
+//
+// Two instructions files that are one file are one edit, as `init` makes them
+// one write; any other pair is refused. A file is removed when emptied only
+// where faramir names every path to it and none is a link: otherwise it is the
+// operator's, and removing it or the link would break their arrangement.
 func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []unenrolEdit, err error) {
 	var edits []unenrolEdit
 	defer func() {
@@ -283,7 +291,7 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 			closeUnenrolEdits(edits)
 		}
 	}()
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	for _, file := range files {
 		rel, path := file.rel, filepath.Join(dir, file.rel)
 		spot, err := (hostfs.FS{}).EditedFile(path, uid, within)
@@ -294,11 +302,21 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 			spot.Close()
 			continue
 		}
-		if seen[spot.Path()] {
+		link, err := os.Lstat(path)
+		if err != nil {
 			spot.Close()
+			return nil, err
+		}
+		owned := file.owned && link.Mode()&os.ModeSymlink == 0
+		if at, taken := seen[spot.Path()]; taken {
+			spot.Close()
+			if file.section && edits[at].section {
+				edits[at].owned = edits[at].owned && owned
+				continue
+			}
 			return nil, fmt.Errorf("%s aliases another project configuration file", rel)
 		}
-		seen[spot.Path()] = true
+		seen[spot.Path()] = len(edits)
 		before, err := spot.Read()
 		if err != nil {
 			spot.Close()
@@ -310,7 +328,8 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		edits = append(edits, unenrolEdit{
-			spot: spot, before: before, after: after, path: path, owned: file.owned,
+			spot: spot, before: before, after: after, path: path,
+			section: file.section, owned: owned,
 		})
 	}
 	return edits, nil
@@ -341,8 +360,7 @@ func applyUnenrolEdits(fs hostfs.FS, report *UnenrolReport, label string, edits 
 }
 
 // removeUnenrolEdit removes a file faramir names once nothing is left in it,
-// refusing one changed since it was read, as a write would. The path as named
-// is removed, so a link goes rather than what it names.
+// refusing one changed since it was read, as a write would.
 func removeUnenrolEdit(fs hostfs.FS, edit unenrolEdit) error {
 	current, err := edit.spot.Read()
 	if err != nil {

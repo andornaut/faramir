@@ -251,18 +251,48 @@ func EditedPaths(target *Target, inTree bool, instructions string) []string {
 }
 
 // HomeEditedPaths are the files `init` edits in a home for these agents, each
-// named once: two agents can read one instructions file.
-func HomeEditedPaths(targets []*Target) []string {
+// named once: two agents can read one file. The instructions files are
+// HomeInstructionFiles', so only a link involving any other file is left for
+// RefuseUnwritable to refuse.
+func HomeEditedPaths(home string, targets []*Target) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, target := range targets {
-		for _, path := range EditedPaths(target, false, target.HomeInstructions) {
-			if seen[path] {
-				continue
-			}
+	add := func(path string) {
+		if !seen[path] {
 			seen[path] = true
 			out = append(out, path)
 		}
+	}
+	for _, target := range targets {
+		for _, path := range EditedPaths(target, false, "") {
+			add(path)
+		}
+	}
+	for _, path := range HomeInstructionFiles(home, targets) {
+		add(path)
+	}
+	return out
+}
+
+// HomeInstructionFiles are the files the account-wide section goes into for
+// these agents, relative to the home and in the order the targets came in. One
+// entry per file, whether two agents name it alike or a link makes their paths
+// one: the section is the same for every agent, so one write serves them all.
+func HomeInstructionFiles(home string, targets []*Target) []string {
+	var files []SectionTarget
+	names := map[string]string{}
+	for _, target := range targets {
+		if target.HomeInstructions == "" {
+			continue
+		}
+		path := filepath.Join(home, target.HomeInstructions)
+		names[path] = target.HomeInstructions
+		files = append(files, SectionTarget{Path: path})
+	}
+	files = OneSectionPerFile(files)
+	out := make([]string, 0, len(files))
+	for _, file := range files {
+		out = append(out, names[file.Path])
 	}
 	return out
 }

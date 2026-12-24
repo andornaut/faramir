@@ -176,7 +176,7 @@ func (r *runner) refuseUnwritableAgentFiles() error {
 		return err
 	}
 	r.agentTargets = targets
-	paths := agentcfg.HomeEditedPaths(targets)
+	paths := agentcfg.HomeEditedPaths(r.operatorHome, targets)
 	refused := agentcfg.RefuseUnwritable(r.fs, r.operatorHome, r.operatorUID, "", paths)
 	// And the directories those files sit in, which stepAgentConfig creates when
 	// they are missing. The home's own question, not the tree's: a symlinked

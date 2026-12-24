@@ -25,19 +25,19 @@ func TestTheClaimInASharedHomeFileIsTheWeakerOne(t *testing.T) {
 	bare := &agentcfg.Target{Name: "bare", HomeInstructions: path}
 
 	for _, order := range [][]*agentcfg.Target{{guarded, bare}, {bare, guarded}} {
-		files := homeInstructionFiles(order)
+		files := agentcfg.HomeInstructionFiles(t.TempDir(), order)
 		if len(files) != 1 {
 			t.Fatalf("%s then %s: %d files, want the one they share",
 				order[0].Name, order[1].Name, len(files))
 		}
-		if files[0].path != path {
+		if files[0] != path {
 			t.Errorf("%s then %s: the shared file is %q, want %q",
-				order[0].Name, order[1].Name, files[0].path, path)
+				order[0].Name, order[1].Name, files[0], path)
 		}
 	}
 	// And one agent alone still names it once.
-	files := homeInstructionFiles([]*agentcfg.Target{guarded})
-	if len(files) != 1 || files[0].path != path {
-		t.Errorf("homeInstructionFiles = %+v, want the one file", files)
+	files := agentcfg.HomeInstructionFiles(t.TempDir(), []*agentcfg.Target{guarded})
+	if len(files) != 1 || files[0] != path {
+		t.Errorf("HomeInstructionFiles = %+v, want the one file", files)
 	}
 }

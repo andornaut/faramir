@@ -126,7 +126,7 @@ func (r *runner) stepAgentConfig() error {
 
 // agentInstructions writes the account-wide credentials section into the file
 // each enrolled agent reads, once per file rather than once per agent: two of
-// them can name the same one.
+// them can name the same one, or be links to one.
 //
 // The rules written above refuse the file tools; this is what an agent is told
 // about them. Without it a refusal on ~/.ssh/id_ed25519 reaches the model as a
@@ -152,12 +152,12 @@ func (r *runner) agentInstructions(targets []*agentcfg.Target) error {
 func (r *runner) writeSections(targets []*agentcfg.Target) (bool, []string, []string, error) {
 	changed := false
 	var written, stale []string
-	for _, file := range homeInstructionFiles(targets) {
+	for _, file := range agentcfg.HomeInstructionFiles(r.operatorHome, targets) {
 		section, err := agentcfg.HomeSection(r.layout.AllowSudo)
 		if err != nil {
 			return changed, written, stale, err
 		}
-		path := filepath.Join(r.operatorHome, file.path)
+		path := filepath.Join(r.operatorHome, file)
 		// The operator's own group, not keep, and never re-owned: a .pi/agent or
 		// .kilocode/rules that does not exist yet would otherwise be created
 		// operator:root.
@@ -181,44 +181,6 @@ func (r *runner) writeSections(targets []*agentcfg.Target) (bool, []string, []st
 		written = append(written, path)
 	}
 	return changed, written, stale, nil
-}
-
-// homeInstructionFile is one file to write the account-wide section into, and
-// what the section may claim in it.
-type homeInstructionFile struct {
-	// path is relative to the agent account's home.
-	path string
-}
-
-// homeInstructionFiles are the files these agents read, one entry per file.
-//
-// Grouped rather than written per agent: nothing stops two agents reading one
-// file, and written per agent the same span would be rewritten twice in one run
-// with the last agent's claim about the deny rules left standing. No two share
-// one today; the rule stays because the failure it prevents is silent.
-//
-// This is the same path named twice, which is one file written once. Two
-// different paths that a link makes one file are refused before anything is
-// written: see oneFileTwice.
-//
-// One file, once, in the order the targets came in, so a report reads the same
-// twice. Every agent has something account-wide, so the section makes the same
-// claim whichever of them reads it.
-func homeInstructionFiles(targets []*agentcfg.Target) []homeInstructionFile {
-	var out []homeInstructionFile
-	at := map[string]int{}
-	for _, target := range targets {
-		path := target.HomeInstructions
-		if path == "" {
-			continue
-		}
-		if _, seen := at[path]; seen {
-			continue
-		}
-		at[path] = len(out)
-		out = append(out, homeInstructionFile{path: path})
-	}
-	return out
 }
 
 // stepEnrolledTrees re-renders the project files of every tree this install has

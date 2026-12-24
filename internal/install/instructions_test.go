@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -325,48 +326,106 @@ func TestInitWritesEveryOtherAgentBeforeFailingOnOne(t *testing.T) {
 	}
 }
 
-// Two agents whose files are one file are refused, and named as a pair. A link
-// is the ordinary way to get one, an operator keeping a single global
-// instructions file for every agent; written, the second section would replace
-// the first and the run would report success.
-func TestInitRefusesTwoAgentFilesThatAreOneFile(t *testing.T) {
-	home := t.TempDir()
-	claude := filepath.Join(home, ".claude", "CLAUDE.md")
-	gemini := filepath.Join(home, ".gemini", "GEMINI.md")
-	for _, dir := range []string{filepath.Dir(claude), filepath.Dir(gemini)} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+// linkInHome puts a file at target in the home and a link to it at each name.
+func linkInHome(t *testing.T, home, target, body string, names ...string) {
+	t.Helper()
+	target = filepath.Join(home, target)
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		path := filepath.Join(home, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
 			t.Fatal(err)
 		}
 	}
-	const own = "# mine\n"
-	if err := os.WriteFile(claude, []byte(own), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(claude, gemini); err != nil {
-		t.Fatal(err)
-	}
+}
 
-	_, err := initHomeErr(t, home, "antigravity", "claude")
-
-	if err == nil {
-		t.Fatal("a run wrote two agents' sections into one file and reported success")
-	}
-	for _, path := range []string{claude, gemini} {
-		if !strings.Contains(err.Error(), path) {
-			t.Errorf("the error does not name %s, so the pair cannot be found: %v", path, err)
+// One global instructions file for every agent, reached through links, gets the
+// section once, and a second run finds nothing to do.
+func TestInitWritesOneSectionIntoAFileEveryAgentLinksTo(t *testing.T) {
+	home := t.TempDir()
+	names := agentcfg.Known()
+	const shared = ".agents/AGENTS.md"
+	var links []string
+	for _, name := range names {
+		if link := agentcfg.Targets[name].HomeInstructions; !slices.Contains(links, link) {
+			links = append(links, link)
 		}
 	}
-	// The pair, not one half of it being unwritable for some other reason.
-	if !strings.Contains(err.Error(), "are one file") {
-		t.Errorf("the error does not say the two are one file: %v", err)
+	linkInHome(t, home, shared, "# mine\n", links...)
+
+	initHome(t, home, names...)
+
+	body, err := os.ReadFile(filepath.Join(home, shared))
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Blocked before anything was written, which is what makes it recoverable.
-	body, readErr := os.ReadFile(claude)
-	if readErr != nil {
-		t.Fatal(readErr)
+	if n := strings.Count(string(body), agentcfg.SectionBegin); n != 1 {
+		t.Errorf("the shared file carries %d sections, want 1:\n%s", n, body)
 	}
-	if string(body) != own {
-		t.Errorf("the file was written before the pair was refused:\n%s", body)
+	if !strings.HasPrefix(string(body), "# mine\n") {
+		t.Errorf("the operator's own text was disturbed:\n%s", body)
+	}
+	for _, link := range links {
+		info, err := os.Lstat(filepath.Join(home, link))
+		if err != nil {
+			t.Errorf("%s: %v", link, err)
+		} else if info.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("%s is no longer a link", link)
+		}
+	}
+
+	initHome(t, home, names...)
+
+	again, err := os.ReadFile(filepath.Join(home, shared))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(again) != string(body) {
+		t.Errorf("a second run changed the shared file:\n%s", again)
+	}
+}
+
+// Any other pair of files that a link makes one is refused, and named as a
+// pair: a hook file is written for the agent that reads it, and an instructions
+// file is no place for one.
+func TestInitRefusesTwoAgentFilesThatAreOneFile(t *testing.T) {
+	const hooks = ".gemini/config/hooks.json"
+	const own = "{}\n"
+	for _, tc := range []struct{ name, link string }{
+		{"two hook files", agentcfg.CodexHooksFile},
+		{"a hook file and an instructions file", ".codex/AGENTS.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			linkInHome(t, home, hooks, own, tc.link)
+
+			_, err := initHomeErr(t, home, "antigravity", "codex")
+
+			if err == nil {
+				t.Fatal("a run wrote two agents' files into one file and reported success")
+			}
+			for _, want := range []string{hooks, tc.link, "are one file"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("the error does not say %q: %v", want, err)
+				}
+			}
+			// Blocked before anything was written, which is what makes it recoverable.
+			body, readErr := os.ReadFile(filepath.Join(home, hooks))
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if string(body) != own {
+				t.Errorf("the file was written before the pair was refused:\n%s", body)
+			}
+		})
 	}
 }
 

@@ -37,7 +37,7 @@ func TestAFileTwoAgentsReadIsNamedOnce(t *testing.T) {
 	first := &Target{Name: "first", HomeInstructions: shared}
 	second := &Target{Name: "second", HomeInstructions: shared}
 
-	paths := HomeEditedPaths([]*Target{first, second})
+	paths := HomeEditedPaths(t.TempDir(), []*Target{first, second})
 
 	if n := slices.Index(paths, shared); n < 0 {
 		t.Fatalf("paths = %v, want the file they share", paths)

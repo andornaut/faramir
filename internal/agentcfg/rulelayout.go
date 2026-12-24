@@ -342,9 +342,10 @@ func AssetFor(target *Target, file File, configFile string) ([]byte, error) {
 }
 
 // OneSectionPerFile drops a file an earlier one in the list already resolves
-// to, so a tree whose CLAUDE.md is a link to its AGENTS.md is written once.
+// to, so a tree whose CLAUDE.md is a link to its AGENTS.md is written once, as
+// is a home whose agents' files are links to one.
 //
-// Only these files. Every instructions file in a tree carries the same
+// Only these files. Every instructions file at one scope carries the same
 // credentials section, so one standing in for two writes the same bytes to the
 // same place and loses nothing. Two agents' settings files are each written for
 // the agent that reads them, and a link between those is refused rather than
@@ -353,8 +354,8 @@ func AssetFor(target *Target, file File, configFile string) ([]byte, error) {
 // A path that cannot be resolved keeps its own name, so a dangling link stays
 // in the list and is refused by RefuseUnwritable, which says why.
 //
-// The first name wins, which puts the section in the tree's own file and leaves
-// the link pointing at it.
+// The first name wins. A link is followed by the write, so it stays a link
+// whichever name that is.
 func OneSectionPerFile(files []SectionTarget) []SectionTarget {
 	out := make([]SectionTarget, 0, len(files))
 	claimed := map[string]bool{}

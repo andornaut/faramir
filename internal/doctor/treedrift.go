@@ -379,7 +379,7 @@ func reportEditableFiles(report *Report, home string, uid int, opts Options) {
 	if err != nil {
 		targets = nil
 	}
-	refused := agentcfg.RefuseUnwritable(fs, home, uid, "", agentcfg.HomeEditedPaths(targets))
+	refused := agentcfg.RefuseUnwritable(fs, home, uid, "", agentcfg.HomeEditedPaths(home, targets))
 	trees, recordErr := agentcfg.ReadEnrolledWhy(opts.configDir())
 	for _, tree := range trees {
 		if !hostfs.Exists(tree.Dir) {

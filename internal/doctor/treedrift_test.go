@@ -287,6 +287,37 @@ func TestEditableFilesAcceptsATreesLinkedClaudeFile(t *testing.T) {
 	}
 }
 
+// A home whose agents' instructions files are links to one is what `init` writes
+// once, so doctor has nothing to report.
+func TestEditableFilesAcceptsAHomesSharedInstructionsFile(t *testing.T) {
+	home := t.TempDir()
+	shared := filepath.Join(home, "AGENTS.md")
+	if err := os.WriteFile(shared, []byte("# Mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"claude", "codex"} {
+		path := filepath.Join(home, agentcfg.Targets[name].HomeInstructions)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(shared, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	targets, err := agentcfg.Resolve(nil, agentcfg.ScopeHome, home, home)
+	if err != nil || len(targets) < 2 {
+		t.Fatalf("Resolve = %d targets, %v; want both agents found", len(targets), err)
+	}
+
+	var report Report
+	reportEditableFiles(&report, home, os.Getuid(), Options{ConfigFile: filepath.Join(t.TempDir(), "config.toml")})
+
+	got := findings(report, "agent file ownership")
+	if len(got) != 1 || got[0].Status != StatusOK {
+		t.Errorf("findings = %+v, want one OK", got)
+	}
+}
+
 // A record that cannot be read is not one naming nothing: reporting it as an
 // empty enrolment tells an operator with a host of enrolled trees they have
 // none, and drops every enrolled agent to n/a beside it.
