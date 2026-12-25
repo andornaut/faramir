@@ -11,29 +11,25 @@ jobs:
   ai-attributions:
     name: AI attributions
     runs-on: ubuntu-latest
-    # Capped well under the six-hour default: nothing here runs longer than
-    # six minutes, so a job still going at fifteen has hung rather than failed.
+    # A job still going at fifteen minutes has hung rather than failed; the default cap is six hours.
     timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
-          # Nothing in this job uses the token, so it is not left
-          # in .git/config for a later step to read.
+          # Do not leave checkout credentials in .git/config for later steps.
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.sha }}
 
-      # Scans what the push or the pull request added, not the history it
-      # arrived on, and fails with the commands to take an attribution back off.
+      # Scan commits over the pull request base branch or the commit a push
+      # started from, falling back to the default branch. A default-branch push
+      # has no base and scans full history.
       - name: Scan for AI attributions
         uses: andornaut/ai-attributions@v1
         with:
-          # Agent instruction files are local-only, so a branch that ships one
-          # fails here rather than waiting for a nightly sweep to notice.
+          # Fail on local-only agent instruction files at the tip of each ref in scope.
           agents-files: true
-          # An emdash or an endash is house style rather than an ad, so a
-          # message carrying one fails beside the attributions instead of being
-          # left alone.
+          # Fail on em dashes and en dashes in scanned commit messages.
           emdashes: true
