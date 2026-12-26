@@ -28,8 +28,8 @@ func warnMissingAccountRules(p *project, target *agentcfg.Target) {
 	}
 	var missing []string
 	for _, file := range target.AccountFiles {
-		if !hostfs.Exists(filepath.Join(home, file.Path)) {
-			missing = append(missing, "~/"+file.Path)
+		if !hostfs.Exists(file.In(home)) {
+			missing = append(missing, file.Shown())
 		}
 	}
 	if len(missing) == 0 {

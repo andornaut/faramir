@@ -6,6 +6,7 @@ package agentcfg
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
@@ -126,8 +127,11 @@ type treeRules struct {
 }
 
 type File struct {
-	// Path is relative to the tree.
+	// Path is relative to the tree or the home, and absolute for a System file.
 	Path string
+	// System says the file is the machine's rather than the account's: written
+	// under System.Root and owned by root, so the agent cannot change it.
+	System bool
 	// Asset is the embedded file to write, rendered as a text/template whatever
 	// it is named: an AccountFiles entry against the install layout, a Files entry
 	// against the per-target PluginData.
@@ -168,6 +172,29 @@ type File struct {
 	Local bool
 }
 
+// System is where System files go and who owns them. A variable so a test can
+// write them without root.
+var System = struct {
+	Root     string
+	UID, GID int
+}{Root: "/"}
+
+// In is where the file is for the account whose home this is.
+func (f File) In(home string) string {
+	if f.System {
+		return filepath.Join(System.Root, f.Path)
+	}
+	return filepath.Join(home, f.Path)
+}
+
+// Shown is the file as a finding names it.
+func (f File) Shown() string {
+	if f.System {
+		return f.Path
+	}
+	return "~/" + f.Path
+}
+
 // antigravityFamily is the CLI and the IDE, which ship one hook contract and
 // one rule syntax between them. It is the dialect name the guard is registered
 // under in the account-wide hook `faramir init` writes, so the registration does
@@ -183,8 +210,9 @@ const (
 	antigravityHooks = ".agents/hooks.json"
 	// pi's extension, which goes into a home rather than a tree.
 	piExtensionAsset = "agent/pi/extension.ts.tmpl"
-	// The folder Pi Roam loads faramir's plugin from, under a home.
-	piRoamPlugin = ".config/pi/plugins/faramir"
+	// The folder PiRoamPolicy names, and the plugin in it.
+	piRoamSource = hostlayout.DefaultLibexecDir + "/pi-roam"
+	piRoamPlugin = piRoamSource + "/faramir"
 	// The plugin the two plugin hosts load, written into a home by `init`. One
 	// asset: the two copies differ only in what the guard is asked, which is
 	// rendered.
@@ -346,29 +374,31 @@ var Targets = map[string]*Target{
 	},
 
 	// Pi Roam runs pi's agents in a server, and loads neither pi's extensions nor
-	// pi's own instructions file. It loads plugins from a folder shared by every
-	// Pi on the machine.
+	// pi's own instructions file. A plugin in the account's own folder is left out
+	// when it fails to build or load, and sessions then run unguarded. One the
+	// machine's device policy lists is required: without it no server or session
+	// worker starts.
 	"pi-roam": {
 		Name: "pi-roam",
 		AccountFiles: []File{
-			// The manifest last: Pi Roam refuses a folder without one, so a run
-			// that stops part way leaves no half-written plugin to load.
-			{Path: piRoamPlugin + "/README.md", Asset: "agent/pi-roam/README.md.tmpl", Mode: 0o640, NoRules: true},
-			{Path: piRoamPlugin + "/plugin.ts", Asset: "agent/pi-roam/plugin.ts.tmpl", Mode: 0o640, NoRules: true},
-			{Path: piRoamPlugin + "/guard.ts", Asset: "agent/pi-roam/guard.ts.tmpl", Mode: 0o640, NoRules: true},
-			{Path: piRoamPlugin + "/worker.ts", Asset: "agent/pi-roam/worker.ts.tmpl", Mode: 0o640, NoRules: true},
-			{Path: piRoamPlugin + "/plugin.json", Asset: "agent/pi-roam/plugin.json.tmpl", Mode: 0o640, NoRules: true},
+			// The policy last: it is what makes Pi Roam need the others.
+			{Path: piRoamPlugin + "/README.md", Asset: "agent/pi-roam/README.md.tmpl", Mode: 0o644, NoRules: true, System: true},
+			{Path: piRoamPlugin + "/plugin.ts", Asset: "agent/pi-roam/plugin.ts.tmpl", Mode: 0o644, NoRules: true, System: true},
+			{Path: piRoamPlugin + "/guard.ts", Asset: "agent/pi-roam/guard.ts.tmpl", Mode: 0o644, NoRules: true, System: true},
+			{Path: piRoamPlugin + "/worker.ts", Asset: "agent/pi-roam/worker.ts.tmpl", Mode: 0o644, NoRules: true, System: true},
+			{Path: piRoamPlugin + "/plugin.json", Asset: "agent/pi-roam/plugin.json.tmpl", Mode: 0o644, NoRules: true, System: true},
+			{Path: PiRoamPolicy, Asset: "agent/pi-roam/policy.json.tmpl", Mode: 0o644, NoRules: true, System: true},
 		},
 		// A project's .pi is pi's as much as Pi Roam's, and ~/.config/pi can hold
-		// files for either, so neither is evidence. These are the server's data,
-		// its install and this plugin.
-		DetectHome:       []string{".local/share/pi/pis", ".local/share/pi/install/pi-roam", piRoamPlugin},
+		// files for either, so neither is evidence. These are the server's data
+		// and its install.
+		DetectHome:       []string{".local/share/pi/pis", ".local/share/pi/install/pi-roam"},
 		DetectsFromHome:  true,
 		HomeInstructions: ".config/pi/AGENTS.md",
 		TreeInstructions: treeRules{Path: ProjectInstructions},
 		AutoApprovesBash: false,
-		AccountNote: "a running Pi Roam keeps the plugins it started with. Run `pi-roam apply` " +
-			"or restart it to load this one",
+		AccountNote: "a running Pi Roam server is not guarded by this plugin until it restarts. " +
+			"Run `pi-roam restart` for each Pi",
 	},
 
 	"mistral": {

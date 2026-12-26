@@ -1,7 +1,7 @@
 // faramir: installs the hooks in guard.ts for every conversation of a session.
 //
-// `faramir init --agent {{.Agent}}` writes this into {{.Path}}. Pi Roam loads the
-// folder for every Pi on this machine. The decisions are in guard.ts, which
+// `faramir init --agent {{.Agent}}` writes this into {{.Path}}. The machine's
+// device policy requires it in every Pi. The decisions are in guard.ts, which
 // imports nothing from Pi Roam so that the tests can run the shipped file.
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1"
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments"

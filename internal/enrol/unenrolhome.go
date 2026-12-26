@@ -40,10 +40,14 @@ func UnenrolHome(uid int, home string) (UnenrolReport, error) {
 
 // homeUnenrolFiles is every account file and home instructions file any agent
 // has, each path once: the files faramir edits, and the ones that are its own.
+// The machine's files are uninstall's to remove.
 func homeUnenrolFiles() (edited []unenrolFile, owned []string) {
 	byPath := map[string]unenrolFile{}
 	for _, target := range agentcfg.Targets {
 		for _, file := range target.AccountFiles {
+			if file.System {
+				continue
+			}
 			if !file.Merge {
 				owned = append(owned, file.Path)
 				continue
@@ -79,11 +83,6 @@ func removeOwnedHomeFiles(report *UnenrolReport, uid int, home string, owned []s
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			failures = append(failures, err)
 			continue
-		}
-		// Pi Roam's plugin is a folder of faramir's own, and an empty one is listed
-		// there as a broken plugin. One holding anything else stays.
-		if dir := filepath.Dir(path); filepath.Base(dir) == "faramir" {
-			_ = os.Remove(dir)
 		}
 		report.Record("agent configuration", true, path)
 	}

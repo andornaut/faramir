@@ -153,13 +153,13 @@ func reportAgentCode(report *Report, home, configFile string) {
 				continue
 			}
 			seen[file.Path] = true
-			path := filepath.Join(home, file.Path)
+			path := file.In(home)
 			if !hostfs.Exists(path) {
 				continue
 			}
 			onDisk, err := os.ReadFile(path)
 			if err != nil {
-				unread = append(unread, "~/"+file.Path)
+				unread = append(unread, file.Shown())
 				continue
 			}
 			ours, err := agentcfg.RenderData(file.Asset, agentcfg.PluginData{
@@ -171,7 +171,7 @@ func reportAgentCode(report *Report, home, configFile string) {
 				Layout:        layout,
 			})
 			if err != nil {
-				unread = append(unread, "~/"+file.Path)
+				unread = append(unread, file.Shown())
 				continue
 			}
 			checked++
@@ -182,13 +182,22 @@ func reportAgentCode(report *Report, home, configFile string) {
 				}
 			}
 			if !same {
-				drifted = append(drifted, "~/"+file.Path)
+				drifted = append(drifted, file.Shown())
 			}
 		}
 	}
 	sort.Strings(drifted)
 	sort.Strings(unread)
+	// Only with faramir's own policy in place: its absence is `agent rules`'
+	// finding, and without it another file's list is not a conflict.
+	var conflicts []string
+	if hostfs.Exists(filepath.Join(agentcfg.System.Root, agentcfg.PiRoamPolicy)) {
+		conflicts = agentcfg.PiRoamPolicyConflicts()
+	}
 	switch {
+	case len(conflicts) > 0:
+		report.addf(name, StatusFailed, "Pi Roam may run without faramir's plugin\n%s",
+			strings.Join(conflicts, "\n"))
 	case len(unread) > 0:
 		report.addf(name, StatusFailed, "%d file(s) unreadable or not renderable\n%s",
 			len(unread), strings.Join(unread, "\n"))

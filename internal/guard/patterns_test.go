@@ -152,8 +152,8 @@ func TestARefusalExplainsWhyItWasRefused(t *testing.T) {
 		{"sudo -u faramir-keeper systemctl stop faramir-broker", adviceOwn},
 		{"rm ~/.config/opencode/plugin/faramir.js", adviceOwn},
 		{"sed -i s/x/y/ ~/.pi/agent/extensions/faramir.ts", adviceOwn},
-		{"rm -rf ~/.config/pi/plugins/faramir", adviceOwn},
-		{"echo > ~/.config/pi/plugins/faramir/guard.ts", adviceOwn},
+		{"rm /etc/pi/pi.d/faramir.json", adviceOwn},
+		{"echo > /etc/pi/pi.d/faramir.json", adviceOwn},
 		{"pi-roam plugin off faramir", adviceOwn},
 		// The operator's. Every faramir subcommand under sudo, the daemons and the
 		// escalation channel among them: an agent has no root to run one with, and

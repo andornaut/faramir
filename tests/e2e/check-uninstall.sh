@@ -40,7 +40,7 @@ grep -q 'faramir guard' $HOOKS 2>/dev/null \
 # They fail closed, so one left behind refuses every shell command anywhere.
 plugins=""
 for plugin in /home/op/.config/opencode/plugin/faramir.js /home/op/.config/kilo/plugin/faramir.js \
-              /home/op/.pi/agent/extensions/faramir.ts /home/op/.config/pi/plugins/faramir; do
+              /home/op/.pi/agent/extensions/faramir.ts /etc/pi; do
   [ -e "$plugin" ] && plugins="$plugins $plugin"
 done
 # Kilo's rules file is faramir's own and goes whole; Antigravity's hook file is

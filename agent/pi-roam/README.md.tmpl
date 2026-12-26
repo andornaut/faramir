@@ -2,4 +2,5 @@
 
 Asks faramir's guard before each tool call and redacts stored credentials from
 each result. `faramir init --agent {{.Agent}}` writes this plugin and
-`faramir uninstall` removes it. Without it, agents on this Pi run unguarded.
+`faramir uninstall` removes it. The machine's device policy requires it: without
+it, no Pi Roam server or session starts.

@@ -46,6 +46,15 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 		return false, nil, err
 	}
 	for _, file := range files {
+		if file.System {
+			made, err := writeSystemFile(fs, file, render)
+			if err != nil {
+				return changed, written, err
+			}
+			changed = changed || made
+			written = append(written, file.In(root))
+			continue
+		}
 		path := filepath.Join(root, file.Path)
 		if err := ensureParent(fs, root, path, dirMode, uid, gid, inTree); err != nil {
 			return changed, written, err
@@ -96,6 +105,20 @@ func WriteFiles(fs hostfs.FS, warn func(string, ...any), root, configDir string,
 		written = append(written, path)
 	}
 	return changed, written, nil
+}
+
+// writeSystemFile writes one of the machine's files, which is faramir's own and
+// replaced whole.
+func writeSystemFile(fs hostfs.FS, file File, render func(File) ([]byte, error)) (bool, error) {
+	data, err := render(file)
+	if err != nil {
+		return false, err
+	}
+	path := file.In("")
+	if _, err := fs.EnsureDir(filepath.Dir(path), 0o755, System.UID, System.GID, false); err != nil {
+		return false, err
+	}
+	return fs.WriteFile(path, data, file.Mode, System.UID, System.GID)
 }
 
 // ensureParent makes the directory a file lands in. Only created, never
@@ -234,7 +257,8 @@ func oneFileTwice(first string) string {
 }
 
 // EditedPaths are the files one agent's enrolment edits at this scope, relative
-// to the root, which is what RefuseUnwritable is asked about.
+// to the root, which is what RefuseUnwritable is asked about. A System file is
+// not one: no account but root's can have changed it.
 func EditedPaths(target *Target, inTree bool, instructions string) []string {
 	var out []string
 	files := target.AccountFiles
@@ -242,7 +266,9 @@ func EditedPaths(target *Target, inTree bool, instructions string) []string {
 		files = target.Files
 	}
 	for _, file := range files {
-		out = append(out, file.Path)
+		if !file.System {
+			out = append(out, file.Path)
+		}
 	}
 	if instructions != "" {
 		out = append(out, instructions)

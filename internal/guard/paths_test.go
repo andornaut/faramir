@@ -248,7 +248,6 @@ func TestAFileToolIsRefusedTheFileThatRefusesIt(t *testing.T) {
 	}
 	for _, rel := range []string{
 		".pi/agent/extensions/faramir.ts",
-		".config/pi/plugins/faramir/guard.ts",
 		".config/opencode/plugin/faramir.js",
 		".config/kilo/plugin/faramir.js",
 		".codex/hooks.json",
@@ -257,6 +256,9 @@ func TestAFileToolIsRefusedTheFileThatRefusesIt(t *testing.T) {
 		if _, _, refused := refusedPath("", map[string]any{"p": path}); !refused {
 			t.Errorf("%s is not refused, so a file tool can edit away its own guard", path)
 		}
+	}
+	if _, _, refused := refusedPath("", map[string]any{"p": "/etc/pi/pi.d/faramir.json"}); !refused {
+		t.Error("the policy that requires Pi Roam's plugin is not refused")
 	}
 	// Codex's is a tree's own file as well as a home's, and the hook is the whole
 	// of what refuses it a path, so the spelling has to reach both.

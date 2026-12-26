@@ -37,6 +37,9 @@ func uninstallPaths() []string {
 		hostlayout.LogrotateConfig,
 		hostlayout.SudoersFile,
 		hostlayout.PamServiceFile,
+		// With the folder it names, which goes with libexec: a policy naming one
+		// that is gone stops every Pi Roam server from starting.
+		agentcfg.PiRoamPolicy,
 		hostlayout.DefaultRunDir,
 	}
 }
@@ -131,10 +134,22 @@ func uninstall(ops uninstallOps, configFile string) (UninstallReport, error) {
 			failures = append(failures, err)
 		}
 	}
+	if hostfs.Exists(agentcfg.PiRoamPolicy) {
+		report.Warnings = append(report.Warnings, "a running Pi Roam server still has faramir's plugin, "+
+			"which now blocks every call\n  run `pi-roam restart` for each Pi")
+	}
+	for _, path := range agentcfg.PiRoamPoliciesNamingFaramir() {
+		report.Warnings = append(report.Warnings, path+" lists faramir's plugin folder, which is gone: "+
+			"Pi Roam does not start until the entry is removed")
+	}
 	for _, path := range uninstallPaths() {
 		if err := ops.removeAll(path); err != nil {
 			failures = append(failures, err)
 		}
+	}
+	// Not RemoveAll: another policy file keeps its directory.
+	for _, dir := range agentcfg.PiRoamPolicyDirs() {
+		_ = ops.remove(dir)
 	}
 	// The block a sudo-rs host's grant put in the stacks every account's sudo
 	// reads. Not a file to remove: everything around them is the distribution's,

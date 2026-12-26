@@ -138,8 +138,14 @@ else
     cat "$__fro"
   else
     # The command ran, so what it set in this shell is intact; only the output
-    # is withheld. A missing or too-old faramir lands here too.
-    echo "faramir: output withheld: it could not be redacted" >&2
+    # is withheld. A missing or too-old faramir lands here too. 69 and 75 are a
+    # broker that did not answer and one that was busy.
+    case $? in
+      69 | 75) echo "faramir: output withheld: the broker did not answer, which may be temporary." \
+        "The command has already run: repeat it only if running it twice is safe" >&2 ;;
+      *) echo "faramir: output withheld: it could not be redacted." \
+        "The command has already run: tell the operator" >&2 ;;
+    esac
     # A withheld output must not read as a clean success.
     [ "$__frc" -eq 0 ] && __frc=1
   fi

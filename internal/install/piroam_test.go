@@ -35,12 +35,14 @@ console.log(JSON.stringify(answers))
 const piRoamCLI = `#!/bin/sh
 dir=$(dirname "$0")
 if [ "$1" = redact ]; then
+  [ -e "$dir/redact-killed" ] && kill -KILL $$
   [ -e "$dir/redact-status" ] && exit "$(cat "$dir/redact-status")"
   [ -e "$dir/redact-short" ] && exec head -c 5
   exec sed 's/hunter2/TOKEN/g'
 fi
 payload=$(cat)
 printf '%s %s\n' "$*" "$payload" >>"$dir/asked"
+[ -e "$dir/guard-killed" ] && kill -KILL $$
 [ -e "$dir/guard-status" ] && exit "$(cat "$dir/guard-status")"
 if [ -e "$dir/reply" ]; then cat "$dir/reply"; exit 0; fi
 case $payload in *forbidden*) printf '{"decision":"deny","reason":"key material"}' ;; esac
@@ -62,7 +64,7 @@ func newPiRoamRig(t *testing.T) *piRoamRig {
 	}
 	dir := t.TempDir()
 	body, err := agentcfg.RenderData("agent/pi-roam/guard.ts.tmpl", agentcfg.PluginData{
-		BinDir: dir, Agent: "pi-roam", Path: ".config/pi/plugins/faramir/guard.ts",
+		BinDir: dir, Agent: "pi-roam", Path: "/usr/local/libexec/faramir/pi-roam/faramir/guard.ts",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +117,12 @@ func jsonOf(t *testing.T, value any) string {
 	return string(body)
 }
 
+// The two advices a call blocked without a decision ends with.
+const (
+	retryAdvice = "This may be temporary: make the call again."
+	stopAdvice  = "Do not make the call again: tell the operator."
+)
+
 func blockOf(answer map[string]any) string {
 	reason, _ := answer["block"].(string)
 	return reason
@@ -165,6 +173,7 @@ func TestPiRoamFailsClosedBeforeACall(t *testing.T) {
 		"a rewrite names no command":          {"reply": `{"decision":"rewrite"}`},
 		"a rewrite's tool_input is a string":  {"reply": `{"decision":"rewrite","tool_input":"oops"}`},
 		"the guard refuses without a reason":  {"reply": `{"decision":"deny"}`},
+		"the guard is killed":                 {"guard-killed": ""},
 		"the guard's binary is not installed": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -178,8 +187,19 @@ func TestPiRoamFailsClosedBeforeACall(t *testing.T) {
 				}
 			}
 			got := rig.run(t, piRoamStep{Tool: "bash", Input: map[string]any{"command": "echo hello"}})
-			if blockOf(got[0]) == "" {
+			reason := blockOf(got[0])
+			if reason == "" {
 				t.Fatalf("the call was not blocked: %v", got[0])
+			}
+			want := stopAdvice
+			switch name {
+			case "the guard is killed":
+				want = retryAdvice
+			case "the guard refuses without a reason":
+				want = ""
+			}
+			if !strings.Contains(reason, want) {
+				t.Errorf("reason = %q, want it to end with %q", reason, want)
 			}
 		})
 	}
@@ -278,6 +298,9 @@ func TestPiRoamRedactsEveryPartOfAResult(t *testing.T) {
 func TestPiRoamWithholdsAResultItCannotRedact(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"redact exits non-zero":            {"redact-status": "1"},
+		"the broker did not answer":        {"redact-status": "69"},
+		"the broker was busy":              {"redact-status": "75"},
+		"redact is killed":                 {"redact-killed": ""},
 		"redact answers with less text":    {"redact-short": ""},
 		"redact's binary is not installed": nil,
 	} {
@@ -298,6 +321,14 @@ func TestPiRoamWithholdsAResultItCannotRedact(t *testing.T) {
 			body := jsonOf(t, got[0])
 			if strings.Contains(body, "hunter2") || !strings.Contains(body, "result withheld") || got[0]["isError"] != true {
 				t.Errorf("result = %s, want it withheld as an error", body)
+			}
+			want := "Tell the operator."
+			switch name {
+			case "the broker did not answer", "the broker was busy", "redact is killed":
+				want = "repeat it only if running it twice is safe"
+			}
+			if !strings.Contains(body, "The call has already run.") || !strings.Contains(body, want) {
+				t.Errorf("result = %s, want it to say the call ran and %q", body, want)
 			}
 		})
 	}

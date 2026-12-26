@@ -242,7 +242,8 @@ head_ "Pi Roam"
 # The installed guard.ts against the real binary and broker. The Go tests hold
 # the matrix with a stand-in, and worker.ts needs Pi Roam itself.
 
-ROAM=$HOME_OP/.config/pi/plugins/faramir
+ROAM=/usr/local/libexec/faramir/pi-roam/faramir
+ROAM_POLICY=/etc/pi/pi.d/faramir.json
 /usr/local/bin/faramir init --agent-user op --agent pi-roam >/tmp/roam-init.log 2>&1
 missing=""
 for f in README.md guard.ts plugin.json plugin.ts worker.ts; do [ -f "$ROAM/$f" ] || missing="$missing $f"; done
@@ -250,18 +251,31 @@ if [ -n "$missing" ]; then
   bad "pi-roam: init did not write$missing: $(tail -2 /tmp/roam-init.log)"
 else
   ok "pi-roam: the plugin is installed at $ROAM"
-  grep -q 'pi-roam apply' /tmp/roam-init.log && ok "pi-roam: init says how a running server loads it" \
+  grep -q 'pi-roam restart' /tmp/roam-init.log && ok "pi-roam: init says how a running server loads it" \
     || bad "pi-roam: init did not say the server has to load it"
   if ! out=$(/usr/local/bin/faramir init --agent-user op --agent pi-roam 2>&1); then
     bad "pi-roam: the second init failed: $(tail -2 <<<"$out")"
-  elif grep -q 'pi-roam apply' <<<"$out"; then
+  elif grep -q 'pi-roam restart' <<<"$out"; then
     bad "pi-roam: a run that changed nothing said it again"
   else
     ok "pi-roam: and only when it wrote something"
   fi
   # Pi Roam refuses a plugin folder that others, or a shared group, may write to.
-  loose=$(find "$HOME_OP/.config/pi" \( ! -user op -o ! -group "$(id -gn op)" -o -perm /022 \) 2>/dev/null)
+  loose=$(find "${ROAM%/*}" "${ROAM_POLICY%/*/*}" \( ! -user root -o ! -group root -o -perm /022 \) 2>&1)
   [ -z "$loose" ] && ok "pi-roam: Pi Roam can trust the folder" || bad "pi-roam: loose ownership or mode: $loose"
+  [ "$(jq -r '.plugins.sources[0]' $ROAM_POLICY)" = "${ROAM%/*}" ] && ok "pi-roam: the device policy requires it" \
+    || bad "pi-roam: $ROAM_POLICY does not name the plugin's folder"
+  runuser -u op -- test -r "$ROAM/guard.ts" -a -r $ROAM_POLICY && ok "pi-roam: the account can read both" \
+    || bad "pi-roam: the account cannot read the plugin or its policy"
+  echo '{"plugins":{"sources":["/srv/other"]}}' >/etc/pi/pi.json
+  if out=$(/usr/local/bin/faramir init --agent-user op --agent pi-roam 2>&1); then
+    bad "pi-roam: init accepted a policy file that replaces the plugin list"
+  elif grep -q '/etc/pi/pi.json: sets plugins.sources' <<<"$out"; then
+    ok "pi-roam: init refuses a policy file that replaces the plugin list"
+  else
+    bad "pi-roam: init failed without naming the policy file: $(tail -2 <<<"$out")"
+  fi
+  rm /etc/pi/pi.json
   grep -q 'faramir run' "$HOME_OP/.config/pi/AGENTS.md" && ok "pi-roam: the credentials section is in place" \
     || bad "pi-roam: no credentials section in ~/.config/pi/AGENTS.md"
 
@@ -281,6 +295,7 @@ ROAMEOF
   roamBlocks "a relative path to it" read '{"path":"faramir/age.key"}' /etc
   roamBlocks "typing it into a terminal" pi__terminals__tools__send '{"window":1,"keys":["cat /etc/faramir/age.key","Enter"]}'
   roamBlocks "an MCP server's command" mcp__rig__run_command '{"command":"cat /etc/faramir/age.key"}'
+  roamBlocks "writing to the policy" write "{\"path\":\"$ROAM_POLICY\",\"content\":\"{}\"}"
   roamBlocks "writing to the plugin" write "{\"path\":\"$ROAM/guard.ts\",\"content\":\"x\"}"
   out=$(roam read '{"path":"faramir/age.key"}' /tmp)
   [ "$out" = '{}' ] && ok "pi-roam: the same name under another directory is not" || bad "pi-roam: refused elsewhere: ${out:0:90}"

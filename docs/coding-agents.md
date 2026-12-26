@@ -272,11 +272,24 @@ applies a decision the guard made; none decides anything itself.
 Pi Roam runs Pi's agents in a server. It does not load Pi's extensions or read
 `~/.pi/agent/AGENTS.md`, so covering Pi does not cover it: name `pi-roam`, or let
 `auto` find it. `faramir init` installs a plugin in
-`~/.config/pi/plugins/faramir/`, which the account's Pi Roam servers
-load at their next start or `pi-roam apply`.
+`/usr/local/libexec/faramir/pi-roam/faramir/`, and the device policy
+`/etc/pi/pi.d/faramir.json`, which requires it. Root owns both.
 
-A server started with `--dir`, or with an `XDG_CONFIG_HOME` other than
-`~/.config`, does not read that folder and runs unguarded.
+The policy applies to every Pi Roam server on the machine, whatever account or
+`--dir` it runs with, from its next start (`pi-roam restart`):
+
+| The plugin                   | What Pi Roam does                                            |
+| ---------------------------- | ------------------------------------------------------------ |
+| Loads                        | Runs it in every session                                     |
+| Fails to build or load       | Starts the server, but no session's worker, so no agent runs |
+| Is missing                   | Refuses to start, naming the policy file                     |
+| Is turned off by the account | Refuses the switch                                           |
+
+`faramir doctor` compares both with what `init` writes. Pi Roam takes
+`plugins.sources` from one policy file only, so `init` refuses, and `doctor`
+reports, another file that sets it. To require plugins of your own, list their
+folder and `/usr/local/libexec/faramir/pi-roam` in a file in `/etc/pi/pi.d` that
+sorts after `faramir.json`.
 
 The plugin asks the guard before each tool call, in the format above, and passes
 each result through `faramir redact` before the model or a script reads it:
@@ -291,7 +304,9 @@ each result through `faramir redact` before the model or a script reads it:
 | Tools called from a script | As above, each call on its own                                      | Redacted |
 
 A guard that does not answer blocks the call, and a result that cannot be
-redacted is withheld. An agent cannot turn the plugin off through Pi Roam's
+redacted is withheld. The message says whether to try again: a guard that was
+killed or timed out may answer next time, and one that is missing or failed will
+not. A withheld result says that the call has already run. An agent cannot turn the plugin off through Pi Roam's
 plugin tool or `pi-roam plugin off`.
 
 What it does not cover:
@@ -303,8 +318,7 @@ What it does not cover:
 - **A call whose worker crashed repeatedly** ends without running plugin hooks. The
   wrapper has already redacted a local command's output, but partial output from
   other tools is kept as it was.
-- **A plugin that is not loaded** guards nothing. Pi Roam's Plugins page shows
-  whether Faramir is on.
+- **A server that was running before `init`** is not guarded until it restarts.
 
 ## Claude Code
 

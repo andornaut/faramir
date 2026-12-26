@@ -58,6 +58,8 @@ var renderFuncs = template.FuncMap{
 	// files get it from PluginData; an account file renders against the layout
 	// alone, and the path is the same compiled one either way.
 	"binDir": func() string { return hostlayout.DefaultBinDir },
+	// The folder Pi Roam's policy names.
+	"piRoamSource": func() string { return piRoamSource },
 	// The rules both credentials sections state. See credentialRules.
 	"credentialRules": credentialRules,
 	// The list emitters, so no template counts commas.

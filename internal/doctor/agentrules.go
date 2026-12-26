@@ -61,8 +61,8 @@ func reportAgentRules(report *Report, home string, enrolled []string) {
 		target := agentcfg.Targets[name]
 		var missing []string
 		for _, file := range target.AccountFiles {
-			if !hostfs.Exists(filepath.Join(home, file.Path)) {
-				missing = append(missing, "~/"+file.Path)
+			if !hostfs.Exists(file.In(home)) {
+				missing = append(missing, file.Shown())
 			}
 		}
 		switch {
@@ -221,7 +221,7 @@ func agentInUse(home string, target *agentcfg.Target) bool {
 		}
 	}
 	for _, file := range target.AccountFiles {
-		if hostfs.Exists(filepath.Join(home, file.Path)) {
+		if hostfs.Exists(file.In(home)) {
 			return true
 		}
 	}
@@ -232,7 +232,7 @@ func agentInUse(home string, target *agentcfg.Target) bool {
 func accountPaths(target *agentcfg.Target) []string {
 	out := make([]string, 0, len(target.AccountFiles))
 	for _, file := range target.AccountFiles {
-		out = append(out, "~/"+file.Path)
+		out = append(out, file.Shown())
 	}
 	return out
 }

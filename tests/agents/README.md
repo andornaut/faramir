@@ -110,7 +110,7 @@ pi-roam stop --pi faramir-agent-suite
 Each round leaves a session in that Pi. To remove the Pi, stop it and delete the
 `config`, `data`, `state` and `cache` directories that
 `pi-roam paths --pi faramir-agent-suite` names. Leave `~/.config/pi/plugins`,
-which every Pi shares and which holds Faramir's own plugin.
+which every Pi of the account shares.
 
 `all` launches all eight at once against one tree. `headless.md` is what tells
 them to expect that: it makes the tree read-only, namespaces each agent's scratch

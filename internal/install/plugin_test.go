@@ -234,6 +234,21 @@ func TestPluginFailsClosed(t *testing.T) {
 				if got.Ran {
 					t.Error("the command ran after the guard refused to answer")
 				}
+				if !strings.Contains(got.Error, stopAdvice) {
+					t.Errorf("error = %q, want it not to be retried", got.Error)
+				}
+			})
+			t.Run("the guard is killed", func(t *testing.T) {
+				script, err := os.ReadFile(rig.cli)
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(t, rig.cli, "#!/bin/sh\nkill -KILL $$\n", 0o755)
+				defer write(t, rig.cli, string(script), 0o755)
+				got := rig.call(t, "bash", map[string]any{"command": "ls"})
+				if got.Ran || !strings.Contains(got.Error, retryAdvice) {
+					t.Errorf("result = %+v, want a refusal that may be retried", got)
+				}
 			})
 			t.Run("the answer is not JSON", func(t *testing.T) {
 				write(t, rig.statusFile, "0", 0o644)
@@ -405,6 +420,21 @@ func newPiRig(t *testing.T) (*pluginRig, piCall) {
 		return got
 	}
 	return rig, call
+}
+
+func TestPiExtensionSaysWhetherToRetry(t *testing.T) {
+	rig, call := newPiRig(t)
+	for _, tc := range []struct{ name, script, want string }{
+		{"exits non-zero", "exit 2", stopAdvice},
+		{"answers with no JSON", "echo no", stopAdvice},
+		{"is killed", "kill -KILL $$", retryAdvice},
+	} {
+		write(t, rig.cli, "#!/bin/sh\n"+tc.script+"\n", 0o755)
+		got := call(t, "bash", map[string]any{"command": "ls"})
+		if got.Verdict == nil || !strings.Contains(got.Verdict.Reason, tc.want) {
+			t.Errorf("a guard that %s: verdict = %+v, want %q", tc.name, got.Verdict, tc.want)
+		}
+	}
 }
 
 func TestPiExtensionRewritesAndBlocks(t *testing.T) {

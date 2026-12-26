@@ -59,6 +59,17 @@ function whyNot(result) {
   return `: it exited ${result.status}`
 }
 
+// again says whether the same call is worth repeating. A guard that was killed,
+// by the timeout too, or could not start for want of a resource may answer next
+// time. One that is missing, or that ran and failed, will not.
+const TEMPORARY = new Set(["EAGAIN", "EMFILE", "ENFILE", "ENOMEM", "ETIMEDOUT", "ETXTBSY"])
+const RETRY = "\n  This may be temporary: make the call again."
+const STOP = "\n  Do not make the call again: tell the operator."
+
+function again(result) {
+  return result.signal || (result.error && TEMPORARY.has(result.error.code)) ? RETRY : STOP
+}
+
 const refuse = (reason) => ({ block: `faramir: ${reason}` })
 
 // ask puts one call to the guard. It answers {block}, {rewrite} or {}, and every
@@ -67,7 +78,7 @@ async function ask(tool, input, cwd) {
   const result = await run(["guard", "--host", HOST],
     JSON.stringify({ tool_name: tool, cwd, tool_input: input }))
   if (result.status !== 0) {
-    return refuse(`call not made: the guard did not answer (${CLI} guard --host ${HOST})${whyNot(result)}`)
+    return refuse(`call not made: the guard did not answer (${CLI} guard --host ${HOST})${whyNot(result)}${again(result)}`)
   }
   const text = result.stdout.trim()
   if (!text) return {}
@@ -75,7 +86,7 @@ async function ask(tool, input, cwd) {
   try {
     decision = JSON.parse(text)
   } catch {
-    return refuse("call not made: the guard's answer was not JSON")
+    return refuse("call not made: the guard's answer was not JSON" + STOP)
   }
   switch (decision && decision.decision) {
     case "deny":
@@ -83,12 +94,12 @@ async function ask(tool, input, cwd) {
     case "rewrite": {
       const rewritten = decision.tool_input
       if (!rewritten || typeof rewritten !== "object" || typeof rewritten.command !== "string") {
-        return refuse("call not made: the guard asked for a rewrite and named no command")
+        return refuse("call not made: the guard asked for a rewrite and named no command" + STOP)
       }
       return { rewrite: rewritten }
     }
     default:
-      return refuse("call not made: the guard returned a decision this plugin does not understand")
+      return refuse("call not made: the guard returned a decision this plugin does not understand" + STOP)
   }
 }
 
@@ -180,15 +191,26 @@ function mapStrings(value, replace) {
     [mapStrings(key, replace), mapStrings(item, replace)]))
 }
 
+// The statuses `faramir redact` gives for a broker that did not answer or was
+// busy.
+const BROKER_AWAY = new Set([69, 75])
+
+// The call has already run, so a retry is a second run of it.
+const RAN = "\n  The call has already run."
+const RERUN = `${RAN} This may be temporary: repeat it only if running it twice is safe.`
+
 // redactAll redacts every string in one run of the CLI. A random line ends each
 // one, so an answer that is short or altered is noticed.
 async function redactAll(texts) {
   const end = `\n--${randomUUID()}--\n`
   const result = await run(["redact"], texts.map((text) => text + end).join(""))
-  if (result.status !== 0) throw new Error(`${CLI} redact failed${whyNot(result)}`)
+  if (result.status !== 0) {
+    const temporary = BROKER_AWAY.has(result.status) || again(result) === RETRY
+    throw new Error(`${CLI} redact failed${whyNot(result)}${temporary ? RERUN : `${RAN} Tell the operator.`}`)
+  }
   const redacted = result.stdout.split(end)
   if (redacted.length !== texts.length + 1 || redacted.pop() !== "") {
-    throw new Error(`${CLI} redact returned an incomplete answer`)
+    throw new Error(`${CLI} redact returned an incomplete answer${RAN} Tell the operator.`)
   }
   return redacted
 }

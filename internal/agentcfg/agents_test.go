@@ -424,7 +424,6 @@ func TestPiRoamIsFoundByItsOwnData(t *testing.T) {
 		{".config/pi", nil},
 		{".local/share/pi/pis", []string{"pi-roam"}},
 		{".local/share/pi/install/pi-roam", []string{"pi-roam"}},
-		{".config/pi/plugins/faramir", []string{"pi-roam"}},
 	} {
 		home := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(home, tc.marker), 0o750); err != nil {

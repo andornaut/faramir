@@ -269,3 +269,38 @@ func TestAgentCodeReportsAGuttedPlugin(t *testing.T) {
 		t.Errorf("status = %v, want OK for the rendered plugin: %s", finding.Status, finding.Detail)
 	}
 }
+
+// The plugin and its policy are outside the home, and a second policy file that
+// takes the plugin list over is a failure of its own.
+func TestAgentCodeCoversPiRoamsPolicy(t *testing.T) {
+	saved := agentcfg.System
+	t.Cleanup(func() { agentcfg.System = saved })
+	agentcfg.System.Root = t.TempDir()
+	policy := filepath.Join(agentcfg.System.Root, agentcfg.PiRoamPolicy)
+	other := filepath.Join(filepath.Dir(policy), "zz.json")
+	if err := os.MkdirAll(filepath.Dir(policy), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	ours, err := agentcfg.RenderData("agent/pi-roam/policy.json.tmpl", agentcfg.PluginData{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path, body, want string
+		status           Status
+	}{
+		{policy, "{}", agentcfg.PiRoamPolicy, StatusFailed},
+		{policy, string(ours), "current", StatusOK},
+		{other, `{"plugins":{"sources":["/srv/plugins"]}}`, other, StatusFailed},
+	} {
+		if err := os.WriteFile(tc.path, []byte(tc.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var report Report
+		reportAgentCode(&report, t.TempDir(), filepath.Join(t.TempDir(), "config.toml"))
+		got := findingFor(t, report, "agent code")
+		if got.Status != tc.status || !strings.Contains(got.Detail, tc.want) {
+			t.Errorf("finding = %v %q, want %v naming %q", got.Status, got.Detail, tc.status, tc.want)
+		}
+	}
+}

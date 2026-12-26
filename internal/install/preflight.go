@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
@@ -184,6 +185,9 @@ func (r *runner) refuseUnwritableAgentFiles() error {
 	// through it on purpose. 0700 is the mode it makes them with.
 	refused = append(refused, hostfs.RefuseUncreatableDirs(
 		r.operatorHome, 0o700, r.operatorUID, r.operatorGID, paths)...)
+	if slices.Contains(targets, agentcfg.Targets["pi-roam"]) {
+		refused = append(refused, agentcfg.PiRoamPolicyConflicts()...)
+	}
 	if len(refused) > 0 {
 		return errors.New(strings.Join(refused, "\n"))
 	}
