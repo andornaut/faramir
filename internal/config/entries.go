@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/andornaut/faramir/internal/secretlink"
 	"github.com/andornaut/faramir/internal/secretref"
@@ -319,14 +320,14 @@ func validateBlocked(blocked BlockedPath, at string) error {
 // non-empty one, and an entry naming nothing at all is refused there as naming
 // no form.
 //
-// A single letter would match every command carrying it as a word, which is
+// A single character would match every command carrying it as a word, which is
 // most of them, and is the same failure "/" is as a path.
 func validateBlockedCommand(command, at string) error {
 	if strings.TrimSpace(command) != command {
 		return fmt.Errorf("%s: command %q is padded with whitespace", at, Shown(command))
 	}
 	for word := range strings.FieldsSeq(command) {
-		if len(word) < 2 {
+		if utf8.RuneCountInString(word) < 2 {
 			return fmt.Errorf("%s: command %q contains the single-character word %q. "+
 				"Use words of two or more characters", at, Shown(command), Shown(word))
 		}

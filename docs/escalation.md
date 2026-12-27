@@ -91,7 +91,7 @@ sudo faramir sudo watch
    | `expires`  | Time left before the question is refused. This is the clock an answer is typed against                                                                                                                                                                                                                                                                                                           |
    | `waited`   | How long the command has been blocked, counted from the moment `sudo` asked. Shown only when it rounds to a second or more. The line is printed once and never updated, so this is the wait at the moment of printing. It measures the command's wait, not the watcher's, so a watcher that was running the whole time still shows a second or two of startup, password entry or poll round trip |
 
-   **Colour**, when stdout is a terminal. The first sentence is bold, the labels are coloured, and the two ids are dimmed. The values are never coloured: everything right of a label came from the account that asked, and colour stops where faramir's own words stop, so a value cannot look like part of the prompt. The endings the watcher prints use the green and red of the `faramir logs` outcome column. `--color=never` or [`NO_COLOR`](https://no-color.org) turns colour off; `--color=always` keeps it through a pipe.
+   **Colour**, when stdout is a terminal. The first sentence is bold, the labels are coloured, and the two ids are dimmed. Other values are not coloured, so colour stops where faramir's own words stop and cannot make a caller's value look like part of the prompt. The endings the watcher prints use the green and red of the `faramir logs` outcome column. `--color=never` or [`NO_COLOR`](https://no-color.org) turns colour off; `--color=always` keeps it through a pipe.
 
    The question is per run, not per `sudo`: a yes covers every `sudo` that command makes until it exits. `[sudo] notify_command` gets the sentence with the command after it in backquotes, because it has no second line for the command.
 
@@ -121,11 +121,11 @@ sudo faramir sudo watch
      w5vq7dbf000119 exited 0 in 1.0s (40.0s waiting to be approved, 41.0s total)
    ```
 
-   Every line names its run, because the ending arrives after other output. The line starts with the time the command ran, excluding the wait, then the wait and the wall-time total. The total is shown because `[command] max_timeout_sec` is enforced against it. A wait under a second is left off. Other endings: `exited 2 in 3.1s, timed out` when that timeout ended the run, `failed: <reason>` when the broker got no exit status, and `ended, no exit status` when it got neither. The line arrives when the run ends, not when the poll runs out.
+   Every line names its run, because the ending arrives after other output. The line starts with the time the command ran, excluding the wait, then the wait and the wall-time total. The total is shown because `[command] max_timeout_sec` is enforced against it. A wait under a second is left off. Other endings: `exited 2 in 3.1s, timed out` when that timeout ended the run, `failed: <reason>` when the outcome carries an error, `ended, no exit status` when it carries neither an error nor a status, and `exit status unknown` after a stand-in code when the executor did not report the real status. The line arrives when the run ends, not when the poll runs out.
 
    A refusal prints `<log_id> rejected:` with the line it read, quoted, and nothing further. Once answered, a refused run blocks nothing, so another command may start and raise the next question. Its `run` record is written when it ends, like any other command's.
 
-There is no password anywhere. What satisfies `sudo` is a decision, so nothing is created, stored, injected or typed. The answer must come from root, checked with `SO_PEERCRED`.
+What satisfies `sudo` is a decision, not a password: no password is created, stored, injected or typed. The answer must come from root, checked with `SO_PEERCRED`.
 
 **Only what you type against the question counts.** Before each prompt `sudo watch` flushes the terminal's input queue, and it drops any line its reader had already taken off that queue before the question was shown. Keys pressed while nothing was pending never become an answer, however fast the next question arrives; type it again at the prompt.
 

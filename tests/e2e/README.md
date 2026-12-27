@@ -20,9 +20,9 @@ Three binaries must be beside `e2e.sh` before the first `up`. The image copies t
 | `age`        | <https://github.com/FiloSottile/age/releases> |
 | `age-keygen` | the same age release                          |
 
-`fetch` takes upstream's own builds, which are static, so the image needs no libc to match. Both the version and the sha256 are pinned in `e2e.sh`: these are what the suites decrypt and generate keys with, so a run that says a release is fit to ship says it about a tool named there. A digest that does not match is refused and nothing is written. Bumping a version means changing its digest too, which the refusal prints.
+`fetch` takes upstream's own builds, which are static, so the image needs no libc to match. Both the version and the sha256 are pinned in `e2e.sh`: these are what the suites decrypt and generate keys with, so a run that says a release is fit to ship says it about a tool named there. A digest that does not match is refused before the destination is written. Bumping a version means changing its digest too, which the refusal prints.
 
-`fetch` checks what is already there against the pin rather than downloading it again, so it is safe before every `up`; delete a file to replace it. It pins x86_64 and arm64 digests. On other architectures, supply the three binaries by hand.
+When all three are present, `fetch` checks them against the pins rather than downloading them again, so it is safe before every `up`; delete a file to replace it. It pins x86_64 and arm64 digests. On other architectures, supply the three binaries by hand.
 
 `e2e.sh up` prepares two more in an isolated Go container: `faramir` from tracked source and `faramir-skew` reporting `9.9.9-skew`. The producer verifies their versions inside the container. The skew version differs from every supported normal version, including a `9.9.9` release.
 
@@ -49,7 +49,7 @@ Ubuntu ships two behind one `sudo` alternatives group, and `faramir init --allow
 SUDO=sudo-rs ./e2e.sh up && SUDO=sudo-rs ./e2e.sh run   # under sudo-rs
 ```
 
-Every container, image and network name takes a suffix from `SUDO`, so the two stacks share nothing and can be up together. `./e2e.sh both` is that pair run concurrently, two logs per arrangement (`up` and `run`) and per uid under `$TMPDIR`. Each container's systemd roots under its own `docker-<id>.scope`, so the cgroup trees do not meet and each has a private cgroup namespace.
+By default, every container, image and network name takes a suffix from `SUDO`, so the two stacks share nothing and can be up together. `./e2e.sh both` is that pair run concurrently, two logs per arrangement (`up` and `run`) and per uid under `$TMPDIR`. Each container's systemd roots under its own `docker-<id>.scope`, so the cgroup trees do not meet and each has a private cgroup namespace.
 
 `SUDO` is `sudo` or `sudo-rs`, the implementations' own names rather than labels for them, so what a CI job is called, what you type and what the docs say are one word. Unset is `sudo`, which is what the image pins, and it takes the unsuffixed names.
 
@@ -57,17 +57,17 @@ Every container, image and network name takes a suffix from `SUDO`, so the two s
 
 `up` is idempotent and rebuilds the binaries from the current tree unless `E2E_PREBUILT=1` selects a verified bundle. Run it to pick up a source change. `run` copies each script in fresh, so editing a suite needs no rebuild.
 
-**`run` is single-shot.** The suites share one install and mutate it: a sudo grant is installed, agent configuration is written into the operator's home, and the last suite uninstalls the host. A second `run` without an `up` measures those leftovers and reports failures that are not regressions. `up` stamps a marker that `run` consumes, so a run against an already-used box warns and says what the failures below may be. `up` is the clean baseline.
+**`run` is single-shot.** The suites share one install and mutate it: a sudo grant is installed, agent configuration is written into the operator's home, and the last suite exercises uninstall and restoration. A second `run` without an `up` measures those leftovers and reports failures that are not regressions. `up` stamps a marker that `run` consumes, so a run against an already-used box warns and says what the failures below may be. `up` is the clean baseline.
 
-**Naming suites is the same hazard from the other side.** Each leaves what the later ones examine (`check-project` runs `init --agent claude`, which writes the account-wide settings `check-doctor` then reports missing), so a set that is not a prefix of the run order is measured against a box its predecessors never set up. `run` warns about that too, and `./e2e.sh run logs doctor` above is one: useful while changing those two suites, and not a verdict on the build.
+**Naming suites is the same hazard from the other side.** Each leaves what the later ones examine (`check-project` enrols a Codex tree whose untrusted hook `check-doctor` then reports), so a set that is not a prefix of the run order is measured against a box its predecessors never set up. `run` warns about that too, and `./e2e.sh run logs doctor` above is one: useful while changing those two suites, and not a verdict on the build.
 
-`check-secrets.sh`, `check-link.sh` and `check-block.sh` are the exceptions. The first rotates the shared `db/password` that most of the other suites redact against; the second adds refs to the running install and regroups two files in the operator's home; the third writes entries into the config and renders rules into the operator's settings. Each snapshots what it changes on the way in and restores it on the way out.
+`check-secrets.sh`, `check-link.sh` and `check-block.sh` are the exceptions. The first rotates the shared `db/password` that most of the other suites redact against; the second adds refs to the running install and regroups two files in the operator's home; the third writes entries into the config and renders rules into the operator's settings. Each has an exit trap for restoring the shared baseline rather than leaving those changes for the next suite.
 
 Each suite prints one line per check and exits non-zero if any failed.
 
 ## The containers
 
-`faramir-e2e` runs systemd in a private cgroup namespace. The bootstrap remounts only its own subtree writable with `SYS_ADMIN`; neither host cgroups nor host devices are exposed. `NET_ADMIN` configures loopback for the keeper's private network namespace. `SYS_PTRACE` lets the root PAM helper read cross-UID ancestry under `ProtectProc=invisible`, inside the container's PID namespace. Docker's AppArmor and seccomp profiles are disabled for this container so the installed systemd units can apply their own namespaces and syscall filters, including `clone3`. The container retains normal setuid behavior for the real sudo and PAM checks. `managed-host` is a second container running sshd, on a network of their own, so the SSH relay suite reaches a real server rather than a stub.
+`faramir-e2e` runs systemd in a private cgroup namespace. `cgroup.sh` remounts only the container's own subtree writable with `SYS_ADMIN` before starting systemd; neither host cgroups nor host devices are exposed. `NET_ADMIN` configures loopback for the keeper's private network namespace. `SYS_PTRACE` lets the root PAM helper read cross-UID ancestry under `ProtectProc=invisible`, inside the container's PID namespace. Docker's AppArmor and seccomp profiles are disabled for this container so the installed systemd units can apply their own namespaces and syscall filters, including `clone3`. The container retains normal setuid behavior for the real sudo and PAM checks. `managed-host` is a second container running sshd, on a network of their own, so the SSH relay suite reaches a real server rather than a stub.
 
 `bootstrap.sh` runs inside `faramir-e2e` and makes the install: an age key, a secrets store with known values, `faramir init`, and an operator account with an enrolled project tree.
 
@@ -94,7 +94,7 @@ In run order, which is what the prefix rule above is about: a set named to `run`
 | `check-secrets.sh`    | the secret lifecycle: edit, reseal, the `.sops.yaml` shapes that seal a store to the wrong people, and a store that will not open                                                                                            |
 | `check-link.sh`       | `[[secret.link]]`: a value read out of a file another tool maintains, and the grant that lets the broker read it and nobody else                                                                                             |
 | `check-block.sh`      | `[[secret.block]]`: a path or command blocked from the agent, the listing that shows the built-in rules beside them, and the two costs of never reading it: the mode is left alone and the value is absent from the redactor |
-| `check-uninstall.sh`  | `faramir uninstall`, and what it is right to leave behind                                                                                                                                                                    |
+| `check-uninstall.sh`  | `faramir uninstall`, what it leaves behind, and restoration from the config archive                                                                                                                                          |
 
 ## Writing a check
 

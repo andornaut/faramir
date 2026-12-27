@@ -8,7 +8,7 @@ New installs generate a hybrid age identity and require SOPS 3.12.1 or newer. An
 
 ## A re-run keeps what the install already uses
 
-A flag you leave out is read from the install, not from the compiled-in default:
+For the settings below, a flag left out is read from the install, not from the compiled-in default:
 
 | Flag left out                                                                                                                                                                     | Read from                                                                                                                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

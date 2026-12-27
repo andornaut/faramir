@@ -223,6 +223,32 @@ path = "/etc/luks/volume.key"
 	}
 }
 
+func TestBlockedCommandWordLengthCountsCharacters(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		wantErr bool
+	}{
+		{command: "x read", wantErr: true},
+		{command: "é read", wantErr: true},
+		{command: "🙂 read", wantErr: true},
+		{command: "éé read", wantErr: false},
+		{command: "op read", wantErr: false},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			err := ValidateBlocked(BlockedPath{Command: tc.command})
+			if tc.wantErr && err == nil {
+				t.Fatal("a single-character word was accepted")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("an ordinary command was refused: %v", err)
+			}
+			if tc.wantErr && !strings.Contains(err.Error(), "single-character word") {
+				t.Errorf("refusal is %q, want it to name the single-character word", err)
+			}
+		})
+	}
+}
+
 // Every entry form, written into a config.toml and read back out of it.
 //
 // The boundary the rest of the suite does not cross. Tests that build a

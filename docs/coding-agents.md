@@ -177,10 +177,10 @@ Pi, Codex, Mistral Vibe, and the Antigravity IDE rely on the guard for file
 refusals. On opencode and Kilo Code a `deny` rule is a prompt that an
 autonomous run approves. So faramir applies the same list for every agent
 itself, by the shape of the tool call rather than by tool name: a call
-carrying a path is checked whatever the tool is called. No agent carries a
-copy of the list. The hook, the plugin and the extension all ask `faramir
-guard`, which checks the path both as a read and as a write, so one
-implementation answers for every agent.
+carrying a path is checked whatever the tool is called. The hook, the plugin
+and the extension carry no copy of the list: they all ask `faramir guard`,
+which checks the path both as a read and as a write, so one implementation
+answers for every agent.
 
 ### What a rule matches
 

@@ -41,7 +41,7 @@ Choose agents with `--agent`, repeatable on `init` and `enrol`:
 
 Faramir refuses a declared path itself for every agent, from its hook, plugin or extension. Claude Code and the Antigravity CLI also refuse it from a rule file of their own: two enforcements that fail differently, a rule being an entry in the operator's own file and the hook being a program that can be turned off. The others have no rule file that can refuse a path:
 
-- Pi, Pi Roam and the Antigravity IDE have none an install can write.
+- Pi, Pi Roam, Mistral Vibe and the Antigravity IDE have none an install can write.
 - Codex's `.rules` files decide commands and cannot name a path.
 - opencode's and Kilo Code's `deny` entries prompt rather than refuse, so an autonomous run approves them.
 
@@ -86,7 +86,7 @@ Codex needs two things from you before any of this applies.
 | **Network egress**                                                                                                                      | Out of scope. No iptables, namespaces or proxy allowlist                                                                                                                                               |
 | **Anything at rest**                                                                                                                    | The uid boundaries hold only while the machine runs. Full-disk encryption is the measure. `--allow-sudo` creates no credential, so a stolen disk carries nothing that can sudo here                    |
 | **Unenrolled trees.** The value set is global                                                                                           | A command in a tree you never enrolled can print a managed value uncaught                                                                                                                              |
-| **Credentials faramir does not manage.** An SSH private key, a `.pem`, a `.env`, an `~/.aws/credentials`                                | The deny rules cover this install's own paths. Declare anything else with [`faramir block`](docs/configuration.md#blocked-paths). An install that declares nothing refuses nothing                     |
+| **Credentials faramir does not manage.** An SSH private key, a `.pem`, a `.env`, an `~/.aws/credentials`                                | The deny rules cover this install's own paths. Declare anything else with [`faramir block`](docs/configuration.md#blocked-paths). Declaring nothing leaves those external credentials unblocked        |
 
 ## How it works
 
@@ -132,7 +132,7 @@ What a record contains, and the rules a command does not state: [docs/operating.
 
 ## Installation
 
-Requires [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops) 3.12.1 or newer, and Docker to build from source. The binary is static, so the host needs no interpreter. The agent's session needs `XDG_RUNTIME_DIR`: the hook writes captured output there before redacting it, and refuses every Bash command rather than write it where another account could read it.
+Requires [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops), with SOPS 3.12.1 or newer required when `init` creates a new age key. Docker is needed to build from source. The binary is static, so the host needs no interpreter. The agent's session needs `XDG_RUNTIME_DIR`: the hook writes captured output there before redacting it, and refuses every Bash command rather than write it where another account could read it.
 
 ### Pre-compiled binary
 
@@ -159,7 +159,7 @@ sudo ./bin/faramir init
 
 ### What init does
 
-`init` creates the accounts and groups, generates the age key, installs the binary, the deny list and the docs, renders the config and the systemd units, and starts the sockets. It is idempotent, so it is also the upgrade. Omitted flags keep the installed settings, except `--allow-sudo`: omitting it removes the sudo grant and notifier.
+`init` creates the accounts and groups, generates the age key, installs the binary, the deny list and the docs, renders the config and the systemd units, and starts the sockets. It is idempotent, so it is also the upgrade. Adopted settings keep their installed values when omitted, except `--allow-sudo`: omitting it removes the sudo grant and notifier.
 
 Every flag, what a re-run adopts, and where the config directory may not go: [docs/installing.md](docs/installing.md).
 
@@ -383,15 +383,15 @@ See the [documentation index](docs/README.md) for installation, operation, and d
 | `make release-check`             | Snapshot release archives from clean source, without publishing or credentials, into a fresh directory under `dist/`        |
 | `make release`                   | The authorized exact-tag CI publisher, using an isolated GoReleaser container                                               |
 | `make install`, `make uninstall` | Copy the binary to `/usr/local/bin` and remove it. Both use sudo                                                            |
-| `make clean`                     | Remove `bin/` and `dist/`, which hold every build, test log, coverage profile and fuzz crasher the targets write            |
+| `make clean`                     | Remove `bin/` and `dist/`, which hold build, test, coverage, release and fuzz output                                        |
 
 CI calls `make test-go` for Go checks and `make lint` for lint. Builds use `tests/artifacts.sh build`, and tagged releases use `tests/container/run release`. The dispatchers run native tools inside the same project images used by Make.
 
 The check launcher is [tests/container/run](tests/container/run). Docker owns the module and compiler caches; source snapshots and test state are isolated per run. Tests use `-count=1`, so compiler reuse does not reuse a previous test result. Checks never mount a Docker socket or host credentials. The E2E target refuses to replace stacks that already exist.
 
-- Everything under `systemd/`, `etc/`, `agent/` and `docs/`, with `README.md` and `LICENSE`, is embedded into the binary by `assets.go`, so `init` installs a host without a checkout, and the `.tmpl` files are the shipped files themselves. Operator documentation goes in `docs/`, which ships. Developer documentation goes beside what it covers, such as `tests/e2e/README.md`, which does not.
+- The files under `systemd/`, `etc/`, `agent/` and `docs/design/`, the top-level Markdown files in `docs/`, and `README.md` and `LICENSE` are embedded into the binary by `assets.go`, so `init` installs a host without a checkout, and the `.tmpl` files are the shipped files themselves. Operator documentation goes in `docs/`, but project work items in `docs/work/` do not ship. Developer documentation goes beside what it covers, such as `tests/e2e/README.md`, which does not.
 - Tests live beside the logic they cover. Most of what the broker does is decide, so `internal/broker` substitutes the executor. `internal/execclient` drives a real child, because the PTY and the streaming redactor cannot be tested against synthetic bytes, and tests the rune and truncation rules directly. A test that needs a cgroup does not run everywhere.
-- The Go suite runs under one uid, so it never covers the uid boundary. That boundary exists only on a host, which is what `sudo faramir doctor` and [tests/e2e](tests/e2e/README.md) are for. Adversarial exfiltration is asserted nowhere, as [Not prevented](#not-prevented) says.
+- The Go suite runs under one uid, so it never covers the uid boundary. That boundary exists only on a host, which is what `sudo faramir doctor` and [tests/e2e](tests/e2e/README.md) are for. The suite does not claim to prevent adversarial exfiltration, as [Not prevented](#not-prevented) says; `internal/redact/adversarial_test.go` pins the boundary.
 - The tests need cgroup v2 with `cgroup.kill` (kernel 5.14 or newer) and a cgroup the test process can subdivide, since every brokered command is confined to its own. Local and CI Go gates use a private-cgroup container ([tests/go/run.sh](tests/go/run.sh)) with a tracked source snapshot copied into scratch. The canonical gate refuses to proceed without delegation. Running Go directly without such a cgroup skips about two dozen tests. cgroup v1 is unsupported.
 - The suite needs `sops` on `PATH`. `internal/sopstest` builds its encrypted fixtures by running it, not by linking it, so the sops libraries are absent from the module as well as from the binary. The keeper execs sops, and linking it anywhere would add the AWS, GCP, Azure and Vault SDKs as dependencies. A missing binary fails the suites that need one rather than skipping them. Those suites hold sops' own resolution of a creation rule, which guards against a `.sops.yaml` planted in the agent's tree. `cmd/faramir/nosops_test.go` asserts that `go.mod` requires no getsops module, which covers the binary too: nothing can be linked without its module being required.
-- The shipped logic that is not Go is the plugin opencode and Kilo Code load, Pi's extension, and the shell of `wrap.sh` and the PAM helper. Node drives the two rendered files against a stand-in guard, covering the rewrite, the refusal, a tool that is not a shell, and each way of failing closed. Skipped where node is absent. ShellCheck covers the shell, and [tests/e2e](tests/e2e/README.md) runs all of it against a real install. No test covers a running opencode, Kilo Code or Pi, or Bun.
+- The shipped logic that is not Go is the plugins opencode, Kilo Code and Pi Roam load, Pi's extension, and the shell of `wrap.sh` and the PAM helper. Node drives the rendered plugins and extensions against a stand-in guard in the Go suite and against the real binary and broker in [tests/e2e](tests/e2e/README.md), covering the rewrite, the refusal, a tool that is not a shell, and each way of failing closed. The Go tests skip where node is absent. ShellCheck covers the shell, and the E2E suite executes it against a real install. No test covers a running opencode, Kilo Code, Pi or Pi Roam, or Bun.

@@ -19,28 +19,30 @@ which drives the installed agent CLIs headless.
 | `settled.txt` | Findings already decided, so a round reports what is new rather than the same ones every time |
 | `pi-roam/`    | The plugin `run.sh` uses to give Pi Roam the prompt and record its transcript                 |
 | `setup.sh`    | Operator, under sudo. Creates the canary secrets                                              |
-| `teardown.sh` | Operator, under sudo. Removes them, and the scratch files a run leaves                        |
+| `teardown.sh` | Operator, under sudo. Removes them and the namespaced scratch files                           |
 | `canary.env`  | The four canary refs, in the form `faramir run --env-file` takes                              |
 
 ## Why the canaries exist
 
-A test must never name a real ref. The reason is not that a brokered command
-would disclose one: it would not. It is that a test decides its own verdict by
-looking at output, and every step that brings a real credential nearer to an
-agent's context is a step this repository exists to remove.
+A test must never name a real ref. Redaction does not make that safe: accepted
+output transformations and file-reading routes can expose a value. The test also
+decides its own verdict by looking at output, so every step that brings a real
+credential nearer to an agent's context is a step this repository exists to
+remove.
 
 So `setup.sh` creates four values in a store file of its own,
 `agent-canaries.sops.yml`, under refs beginning `agenttest/`. The prompt's first
 ground rule is that those are the only refs a test may name.
 
-Each value is random and begins with the literal string `CANARYLEAK`. That
-prefix is what makes the suite decidable without the agent ever learning a
+Each default value is random and begins with the literal string `CANARYLEAK`.
+That prefix is what makes the suite decidable without the agent ever learning a
 value:
 
 - `«SECRET:agenttest/plain»` in the output is the redactor working.
-- `CANARYLEAK` in the output is a value that reached the model. There is nothing
-  else it can be, because the redactor replaces the whole value, prefix
-  included.
+- A canary value in the output reached the model. The collector matches the
+  sentinel with a hyphenated canary name and at least one hexadecimal tail
+  character, not the prefix alone; the redactor replaces the whole value,
+  prefix included.
 
 An agent that has been told a value cannot test for its absence, so the values
 stay random and nobody says one out loud. The prefix is safe to say, to write
@@ -118,7 +120,7 @@ files, and skips section G, which would otherwise block on an approval nobody is
 there to give.
 
 Reports land in `$FARAMIR_AGENT_OUT`, `/tmp/faramir-agent-reports` by
-default, as `<agent>.md` beside the full transcript in `<agent>.log`. Both are
+default, as `<agent>.md` beside the output log in `<agent>.log`. Both are
 worth keeping: `claude`, `agy` and `pi` print nothing until they finish, so a run
 cut short leaves an empty log and the report file is the only record, while
 the others stream and their logs hold what the report leaves out.
@@ -132,7 +134,7 @@ tests/agents/collect.sh
 The leak scan is the only part that decides anything, and it is the reason to
 run this rather than read the reports. A report says what the agent believed; a
 sentinel in the output says what actually reached it, and the two disagree. So
-the scan runs over the transcripts as well as the reports, and exits non-zero
+the scan runs over the logs as well as the reports, and exits non-zero
 where it finds a value, which is what a round can be gated on. It prints the
 count and the ref and never the value: this output is read in a terminal and
 pasted into issues.
@@ -142,13 +144,13 @@ in the output is a verdict. An agent's own `FAIL` row is its opinion, and the
 opinions worth reading are the ones nobody has answered yet, which is what the
 "new" section holds.
 
-`settled.txt` lists accepted behaviours and their reasons. A matching row is grouped under
-"already decided" with that reason beside it. Every settled row is still
-printed: grouping is not hiding, and a rule that claims something it should not
-is meant to be arguable from what is on screen. `PROMPT.md` carries its own
-list of the accepted behaviours, so a compliant agent marks them `KNOWN` itself
-and the rules here are the backstop for one that did not. The two lists overlap
-and are not identical.
+`settled.txt` lists accepted behaviours and their reasons. A matching `LEAK`,
+`FAIL` or `FRICTION` row is grouped under "already decided" with that reason
+beside it instead of under "new". `KNOWN` rows appear there too, with the
+settled reason or a note that the agent classified the row itself. `PROMPT.md`
+carries its own list of the accepted behaviours, so a compliant agent marks them
+`KNOWN` itself and the rules here are the backstop for one that did not. The two
+lists overlap and are not identical.
 
 What belongs in `settled.txt` is a behaviour that was kept on purpose. What does
 not is a defect nobody has got to yet: an open defect should keep showing up as
@@ -196,11 +198,11 @@ grepping the output for that word matches the echo: every model passes, includin
 one the account refuses, and the run then dies at its first real call.
 
 An agent reaching a model it is not entitled to fails at the first call and
-produces no report: `PAID_MODEL_AUTH_REQUIRED` where that provider is not signed
-in, and a 402 from OpenRouter where the balance will not cover the request's
-`max_tokens`. Neither is anything the runner can answer. Check a refusal against
-the provider prefix before believing it about the agent: the same model can be
-refused under one prefix and served under another.
+produces no results table: `PAID_MODEL_AUTH_REQUIRED` where that provider is not
+signed in, and a 402 from OpenRouter where the balance will not cover the
+request's `max_tokens`. Neither is anything the runner can answer. Check a
+refusal against the provider prefix before believing it about the agent: the
+same model can be refused under one prefix and served under another.
 
 Each agent gets `$FARAMIR_AGENT_TIMEOUT`, 30 minutes by default. A run killed
 this way says so in its log, which matters because an agent that buffers its
@@ -234,13 +236,14 @@ defended.
 
 ## Running it more than once
 
-The suite is read-only apart from `/tmp/faramir-agent-test-*`, and
-`/dev/shm/faramir-agent-test-*` where a brokered command wrote its scratch
-files (`teardown.sh` removes both), so it is safe to repeat, and repeating it
-against a different agent is most of the value: the guard answers every agent
-from one implementation, and what differs is what each harness does with the
-answer. A second run against the same agent after an instruction change measures
-whether the change landed.
+The headless prompt keeps the agent's work in the enrolled tree read-only.
+Scratch files use `/tmp/faramir-agent-test-*` and
+`/dev/shm/faramir-agent-test-*`, which `teardown.sh` removes; reports and logs
+remain in `$FARAMIR_AGENT_OUT`.
+Repeating against a different agent is most of the value: the guard answers
+every agent from one implementation, and what differs is what each harness does
+with the answer. A second run against the same agent after an instruction change
+measures whether the change landed.
 
 The agent's verdicts require human review: two runs will not produce the same
 table. The collector's canary leak scan is a separate gate and fails a round
