@@ -4,7 +4,7 @@
 # downloads, so the suite and the e2e stacks test the same binary.
 #
 # The tests run as uid 19001, which owns nothing on the host.
-ARG NODE_VERSION=26
+ARG NODE_VERSION=26.15.1
 ARG GO_VERSION
 FROM node:${NODE_VERSION} AS node
 FROM golang:${GO_VERSION}
