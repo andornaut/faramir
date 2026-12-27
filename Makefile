@@ -135,7 +135,7 @@ fuzz:
 	  exit $$status
 
 ## fmt: apply the import grouping, gofmt and Prettier rules CI checks, with the
-## pinned golangci-lint and Prettier in the check image, to tracked files only
+## pinned golangci-lint and Prettier in the check container, to tracked files only
 fmt:
 	@tests/container/run fmt
 

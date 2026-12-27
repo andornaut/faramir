@@ -1,6 +1,11 @@
 {
   "name": "project-check-tools",
   "private": true,
+  "scripts": {
+    "format": "cd \"$INIT_CWD\" && prettier --write --log-level warn .",
+    "lint": "cd \"$INIT_CWD\" && prettier --check .",
+    "markdown": "cd \"$INIT_CWD\" && markdownlint-cli2"
+  },
   "dependencies": {
     "markdownlint-cli2": "0.25.0",
     "prettier": "3.10.3"

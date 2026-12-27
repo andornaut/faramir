@@ -50,6 +50,27 @@ func readWorkflow(t *testing.T, name string) workflow {
 	return result
 }
 
+func makeRecipe(t *testing.T, target string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	for index, line := range lines {
+		if line != target+":" {
+			continue
+		}
+		end := index + 1
+		for end < len(lines) && strings.HasPrefix(lines[end], "\t") {
+			end++
+		}
+		return strings.Join(lines[index+1:end], "\n")
+	}
+	t.Fatalf("Makefile has no %s target", target)
+	return ""
+}
+
 func dependencies(t *testing.T, subject job) []string {
 	t.Helper()
 	if subject.Needs.Kind == yaml.ScalarNode {
@@ -130,13 +151,16 @@ func TestValidationHasOneEventEntrypointWithEveryRequiredCheck(t *testing.T) {
 func TestChecksAndTagPublishingUseIsolatedNativeCommands(t *testing.T) {
 	validation := readWorkflow(t, "test.yml")
 	for _, check := range []struct {
-		id, command string
+		id, command, dispatcher string
 	}{
-		{"test-go", "tests/e2e/e2e.sh fetch\nCGO_ENABLED=1 FARAMIR_TEST_OUT=bin tests/go/run.sh \\\n  bash tests/container/check test-go"},
-		{"lint", "tests/container/run lint"},
+		{"test-go", "make test-go", "tests/container/run test-go"},
+		{"lint", "make lint", "tests/container/run lint"},
 	} {
 		if got := strings.TrimSpace(script(validation.Jobs[check.id])); got != check.command {
 			t.Errorf("%s does not run the isolated native checks: %q", check.id, got)
+		}
+		if recipe := makeRecipe(t, check.id); !strings.Contains(recipe, check.dispatcher) {
+			t.Errorf("%s Make target does not use the isolated native dispatcher: %q", check.id, recipe)
 		}
 	}
 	foundBuild := false

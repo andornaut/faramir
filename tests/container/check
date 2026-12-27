@@ -5,16 +5,23 @@ shell_checks() {
   shellcheck -x -P SCRIPTDIR tests/*.sh tests/agents/*.sh tests/e2e/*.sh tests/go/*.sh \
     tests/container/run tests/container/check agent/hooks/wrap.sh
 }
+install_node_tools() {
+  # WORKAROUND: The tests/container/package.json override patches a CLI dependency for this advisory.
+  # https://github.com/advisories/GHSA-238p-pmpm-9mq7
+  # Remove the override when the upstream CLI resolves a patched version unaided.
+  npm ci --prefix tests/container --ignore-scripts --no-audit --no-fund
+}
 case "${1:?check category required}" in
   lint)
     [ "$(node --version)" = "$(cat .nvmrc)" ] || { echo 'tests: Node version does not match .nvmrc' >&2; exit 1; }
+    install_node_tools
     golangci-lint config verify
     golangci-lint run --concurrency=4
     formatted=$(golangci-lint fmt --diff)
     [ -z "$formatted" ] || { printf '%s\n' "$formatted"; exit 1; }
     shell_checks
-    prettier --check .
-    markdownlint-cli2
+    npm --prefix tests/container run lint
+    npm --prefix tests/container run markdown
     # Configuration validation needs Git metadata, not host release history.
     git init --quiet
     git add -- .
@@ -25,10 +32,12 @@ case "${1:?check category required}" in
     ;;
   shellcheck) shell_checks;;
   fmt)
+    install_node_tools
     golangci-lint fmt
-    prettier --write --log-level warn .
+    npm --prefix tests/container run format
     # The source archive dates every file at the epoch, so a later one was rewritten.
-    find . -type f -newermt 1970-01-02 -print0 |
+    # Exclude the installed npm tree from that output.
+    find . -path ./tests/container/node_modules -prune -o -type f -newermt 1970-01-02 -print0 |
       tar --null --no-recursion --files-from=- -cf /out/fmt.tar
     ;;
   test-go)

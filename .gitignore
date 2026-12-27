@@ -3,6 +3,7 @@ dist/
 coverage.txt
 /.coordination-kit/
 /node_modules/
+/tests/container/node_modules/
 
 # `go build ./cmd/faramir` by hand writes here.  make build writes to bin/.
 /faramir

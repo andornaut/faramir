@@ -60,10 +60,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Verify, build and test Go
-        run: |
-          tests/e2e/e2e.sh fetch
-          CGO_ENABLED=1 FARAMIR_TEST_OUT=bin tests/go/run.sh \
-            bash tests/container/check test-go
+        run: make test-go
 
       - name: Upload coverage
         uses: actions/upload-artifact@v7.0.2
@@ -94,7 +91,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Check source and documentation
-        run: tests/container/run lint
+        run: make lint
 
   # The functional suites, against a real install in a container: systemd units,
   # three uids, a sops store and an agent working in a project tree. Go covers

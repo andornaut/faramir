@@ -1,17 +1,9 @@
 ARG NODE_VERSION=26
 ARG GO_VERSION
 FROM node:${NODE_VERSION} AS node
-WORKDIR /opt/markdown
-COPY tests/container/package.json tests/container/package-lock.json ./
-# WORKAROUND: A scoped override patches a CLI dependency for this advisory.
-# https://github.com/advisories/GHSA-238p-pmpm-9mq7
-# Remove the override when the upstream CLI resolves a patched version unaided.
-RUN npm ci --ignore-scripts --no-audit --no-fund
 FROM golang:${GO_VERSION}
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
-COPY --from=node /opt/markdown /opt/markdown
-ENV PATH="/opt/markdown/node_modules/.bin:${PATH}"
 COPY --from=golangci/golangci-lint:v2.16.0 /usr/bin/golangci-lint /usr/local/bin/golangci-lint
 COPY --from=koalaman/shellcheck:v0.12.0 /bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=goreleaser/goreleaser:v2.20.6 /usr/bin/goreleaser /usr/local/bin/goreleaser
