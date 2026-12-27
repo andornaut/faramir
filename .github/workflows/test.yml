@@ -33,6 +33,7 @@ jobs:
     needs: attribution-scan
     if: always()
     runs-on: ubuntu-latest
+    # A job that reaches its cap has hung rather than failed; the default cap is six hours.
     timeout-minutes: 15
     steps:
       - name: Check the attribution scan
@@ -225,7 +226,7 @@ jobs:
   build-platform:
     runs-on: ubuntu-latest
     # Capped well under the six-hour default: nothing here runs longer than
-    # six minutes, so a job still going at fifteen has hung rather than failed.
+    # six minutes, so the cap is fifteen minutes.
     timeout-minutes: 15
 
     # The platforms .goreleaser.yaml builds for a tag. Linux only: the broker
