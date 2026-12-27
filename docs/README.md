@@ -1,11 +1,11 @@
 # Faramir documentation
 
-For the broker's purpose, security boundary, and quick start, see the [project README](../README.md).
+The [project README](../README.md) explains what the broker does, what it protects against, and how to get started.
 
 ## Install and operate
 
 - [Installation](installing.md) covers `init` flags, repeat installs, and configuration directory requirements.
-- [Configuration](configuration.md) lists settings, their flags, and `--check` conditions.
+- [Configuration](configuration.md) lists the settings, the flags that control them, and the conditions `--check` verifies.
 - [Installed layout](layout.md) lists the paths Faramir creates, with their modes and owners.
 - [Operations](operating.md) covers install checks, operator commands, and adding an age recipient. See also the [rules a command does not state](operating.md#rules-a-command-does-not-state).
 - [Coding agents](coding-agents.md) explains enrolment, rule enforcement, and agent-specific behavior.
@@ -14,7 +14,7 @@ For the broker's purpose, security boundary, and quick start, see the [project R
 
 ## Design and reference
 
-- [Design overview](design.md) explains the account boundaries and shell rewrite.
-- [Output handling](design/output-handling/redaction-failures.md) describes the rule for redaction failures and where it is enforced.
+- [Design overview](design.md) explains how Faramir separates accounts and rewrites shell commands.
+- [Output handling](design/output-handling/redaction-failures.md) explains what happens when redaction fails and where Faramir enforces that policy.
 - [Redaction](redaction.md) documents the matching pipeline and its coverage.
 - [Protocol](protocol.md) specifies messages on the broker, keeper and executor sockets.

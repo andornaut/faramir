@@ -1,28 +1,28 @@
 # Integrating a tool
 
-Every program gets its credentials the same way: the caller names refs, the broker injects the values as environment variables, and the program reads them. Tools differ only in where the value comes from and in how the program is told to read the environment.
+To give a program credentials, name the refs it needs. The broker injects their values as environment variables. Only two things vary by tool: where the credentials come from and how you configure the program to read the environment.
 
 Two rules apply to every tool:
 
-- **Only the keeper decrypts sops.** Decrypting needs the age private key, and no process the broker starts receives it. A brokered command runs arbitrary code, so a command that held the master key could decrypt every managed file. A sops vars plugin, a `lookup('pipe', 'sops -d …')` or a tool's own sops support fails for this reason.
-- **A brokered command inherits nothing from the caller's or the broker's environment.** A variable the program needs beyond those Faramir supplies, such as `ANSIBLE_CONFIG`, must be set with `sudo faramir init --command-env NAME=VALUE`. Otherwise it is absent.
+- **Only the keeper decrypts sops files.** No process the broker starts receives the age private key. Brokered commands can run arbitrary code, so giving them the key would let them decrypt every managed file. Without it, a sops vars plugin, `lookup('pipe', 'sops -d …')` and a tool's own sops support all fail.
+- **A brokered command inherits nothing from the caller's or the broker's environment.** If your program needs a variable that Faramir doesn't supply, such as `ANSIBLE_CONFIG`, you must set it with `sudo faramir init --command-env NAME=VALUE`.
 
 ## Where the value lives
 
-The choice depends on who owns the credential, not on the tool:
+Choose where to keep each credential based on who manages it:
 
-| Case                                                        | Where                                                | Why                                                                                                                                                               |
-| ----------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| You own the credential                                      | The managed store (`sudo faramir vault add NAME`)    | Faramir encrypts the value. The operator updates it when it rotates.                                                                                              |
-| Another tool already owns the file                          | A `[[secret.link]]` entry: `sudo faramir link add`   | The file stays where that tool expects it, so that tool still rotates it and the value faramir holds stays current                                                |
-| No command needs the value; the agent must only not read it | A `[[secret.block]]` entry: `sudo faramir block add` | For a LUKS keyfile or an SSH identity. The path is refused and never opened, so it is never redacted either: [what that gives up](configuration.md#blocked-paths) |
-| A credential inside a container                             | An entry naming the path the agent uses              | The agent names the container's mount point, so declare that path. A rule naming the host path matches nothing the agent runs                                     |
-| Neither; only the output needs redacting                    | Nothing                                              | `faramir redact -- ./script.sh`, or use `faramir redact` as a filter                                                                                              |
+| Case                                                       | Where                                                | Why                                                                                                                                                                |
+| ---------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| You own the credential                                     | The managed store (`sudo faramir vault add NAME`)    | Faramir encrypts the value. The operator updates it when it rotates.                                                                                               |
+| Another tool already owns the file                         | A `[[secret.link]]` entry: `sudo faramir link add`   | The tool can still rotate the credential in place, and Faramir reads the current value.                                                                            |
+| No command needs the value, and the agent must not read it | A `[[secret.block]]` entry: `sudo faramir block add` | Use a block for a LUKS keyfile or SSH identity. Faramir blocks the path but never opens the file, so [it cannot redact the value](configuration.md#blocked-paths). |
+| A credential inside a container                            | An entry naming the path the agent uses              | Declare the mount point inside the container. A rule for the host path won't match the agent's commands.                                                           |
+| You only need to redact output                             | Nothing                                              | Run `faramir redact -- ./script.sh` or use `faramir redact` as a filter.                                                                                           |
 
 ## Onboarding, in three steps
 
-1. **Put the value where the broker can reach it**, per the table above.
-2. **Have the program read an environment variable**, not a file or a vault of its own. Most tools already do.
+1. **Make the value available to the broker** using the table above.
+2. **Configure the program to read an environment variable** instead of its own file or vault. Most tools already support this.
 3. **Name the refs on each run**, or write them once into a file:
 
 ```bash
@@ -30,7 +30,7 @@ faramir run --env TOKEN=faramir://svc/token -- ./deploy.sh
 faramir run --env-file faramir.env -- ansible-playbook site.yml
 ```
 
-A line in the file takes one of two forms, and one file can mix them. A bare name asks for the ref of that name. The mapping form is for a ref named something else.
+Use a bare variable name when the ref has the same name. If the names differ, map the variable to the ref. You can mix both forms in one file.
 
 ```text
 # faramir.env
@@ -39,27 +39,27 @@ deploy_token                            # -> faramir://deploy_token
 ROUTER_PW=faramir://home/router/admin   # a ref named something else
 ```
 
-`#` starts a comment at the start of a line or after whitespace. The whitespace requirement matters: `faramir://api#token` is a malformed ref. It stays whole and is refused, rather than being cut to `faramir://api`, which may be an existing ref that holds another credential.
+`#` starts a comment only at the beginning of a line or after whitespace. Faramir rejects `faramir://api#token` as a malformed ref. Cutting it off at the comment marker could select `faramir://api`, which might hold a different credential.
 
-Name a credential after its variable and the file is the list of what a run needs. The file holds refs and never values. A bare line follows the same rule as a mapped one: a name that cannot be an environment variable is refused, with the file and line, rather than becoming a ref that nothing serves.
+The file lists the refs a run needs and never contains their values. Both forms require a valid environment variable name. Faramir rejects invalid names and reports the file and line number.
 
 Only step 2 varies by tool:
 
-| What you are running                                | Step 2                                                                                                                                                                        |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A deploy or release script                          | Already reads `$TOKEN`. Nothing to change                                                                                                                                     |
-| A cloud or infra CLI (`aws`, `terraform`, `flyctl`) | Use its documented environment variables and remove the credentials file                                                                                                      |
-| A database task                                     | `PGPASSWORD`, `MYSQL_PWD`. The connection string goes in `argv`; the password never does                                                                                      |
-| A registry push                                     | `bash -lc 'printf %s "$TOKEN" \| docker login -u me --password-stdin'`                                                                                                        |
-| An HTTP call                                        | `bash -lc 'printf "header = \"Authorization: Bearer $TOKEN\"" \| curl -K - https://…'`. The header goes to curl on stdin: on the command line it would be in the process list |
-| A tool that needs a credentials _file_              | Have the command write the file, use it, and remove it. Injection is environment-only                                                                                         |
-| Ansible                                             | `lookup('env', 'NAME')` in a committed vars file, or a vars plugin that reads `faramir.env`. [Worked example below](#worked-example-ansible)                                  |
-| Something over SSH                                  | Nothing for the value: `init` renders `[ssh] key` and the child gets `SSH_AUTH_SOCK`. [Below](#ssh-keys-and-host-verification)                                                |
+| What you are running                                         | Step 2                                                                                                                                                               |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A deploy or release script                                   | If the script already reads `$TOKEN`, no changes are needed.                                                                                                         |
+| A cloud or infrastructure CLI (`aws`, `terraform`, `flyctl`) | Use its documented environment variables and remove the credentials file.                                                                                            |
+| A database task                                              | Use `PGPASSWORD` or `MYSQL_PWD`. Put the connection string in `argv`, but never include the password.                                                                |
+| A registry push                                              | `bash -lc 'printf %s "$TOKEN" \| docker login -u me --password-stdin'`                                                                                               |
+| An HTTP call                                                 | `bash -lc 'printf "header = \"Authorization: Bearer $TOKEN\"" \| curl -K - https://…'`. Pass the header to curl on stdin so it stays out of the process list.        |
+| A tool that needs a credentials _file_                       | Faramir injects credentials only through the environment. Have the command write the file, use it and remove it.                                                     |
+| Ansible                                                      | Use `lookup('env', 'NAME')` in a committed vars file or a vars plugin that reads `faramir.env`. See the [worked example](#worked-example-ansible).                   |
+| Something over SSH                                           | You don't need to inject the key. `init` sets `[ssh] key` and the child gets `SSH_AUTH_SOCK`. See [SSH keys and host verification](#ssh-keys-and-host-verification). |
 
 - Request a pipeline explicitly as `["bash", "-lc", "…"]`. The broker never hands a string to a shell.
-- A bare command name is looked up on `[command.env] PATH`. Add venv, pipx and shim directories there.
-- A tool that decrypts sops itself cannot be onboarded. Give it named values instead.
-- Use `sudo faramir enrol <tree>` to share the tree and configure the agents it detects (Codex from your home). If only broker execution needs access, use `sudo faramir share --group NAME <tree>` instead: it changes no agent configuration and writes no enrolment record. Neither injection nor ref listing requires enrolment.
+- The broker looks up bare command names on `[command.env] PATH`. Add venv, pipx and shim directories there.
+- If a tool decrypts sops files itself, you must configure it to read named values instead.
+- Use `sudo faramir enrol <tree>` to share the tree and configure the agents Faramir detects. It checks your home directory for Codex. If only brokered commands need access, use `sudo faramir share --group NAME <tree>` instead. It leaves agent settings unchanged and creates no enrolment record. You can inject credentials and list refs without enrolment.
 
 Agent routing and permission behavior are described in
 [coding-agents.md](coding-agents.md#what-each-agent-gets). Automatic output
@@ -67,13 +67,13 @@ redaction does not inject credentials. Use `faramir run` for the recipes here.
 
 ## Linking a credential another tool owns
 
-`link add` checks everything before it writes anything, and changes nothing about the file to make a check pass: [the order of checks](configuration.md#link-add-asks-everything-before-it-writes). It produces three things: the entry, the value in the redactor, and a rule refusing the path to the agent's file tools.
+`link add` runs [all checks](configuration.md#link-add-asks-everything-before-it-writes) before writing anything. It never modifies the file to make a check pass. A successful link adds a configuration entry, puts the value in the redactor and blocks the agent's file tools from opening the path.
 
-Adding an entry the install already carries applies it again rather than refusing it, so a converge can name every link on every run: [what a re-add re-applies](configuration.md#linked-secrets).
+Your configuration manager can add every link on each run because Faramir [reapplies existing entries](configuration.md#linked-secrets).
 
-**A dotfile that is a symlink is covered at both names.** Several of the files below are commonly symlinks into a dotfiles checkout. The entry has to name the target: that is the file whose group has to be the broker's and the file the broker reads. So `link add` resolves the path and blocks the path you typed instead of refusing it. Both names are then refused, and `link rm` removes both unless another entry still names the target.
+**Faramir normally blocks both names of a symlinked dotfile.** Several files below are often symlinks into a dotfiles checkout. The broker reads the target, which must belong to its group. `link add` records the target and blocks the path you typed unless that path is or contains an enrolled tree. `link rm` removes both rules unless another entry still names the target.
 
-The file is read twice, and the order matters. The first read runs as root and confirms the content can be parsed: a wrong `--type` or a `--key` that names nothing fails here, before any file mode has to change. The second read runs as the broker's own account and confirms that account can reach the value.
+Faramir reads the file twice. It first reads as root to check the format and selector. This catches an incorrect `--type` or a `--key` that matches nothing before you change any permissions. The second read confirms that the broker's account can access the value.
 
 ```bash
 sudo faramir link add gh/token ~/.config/gh/hosts.yml --type yaml --key github.com/oauth_token
@@ -90,20 +90,23 @@ sudo faramir link add gh/token ~/.config/gh/hosts.yml --type yaml --key github.c
 | A keyfile or single-line token | any                         | `text`   | none                               |
 | A file that is not text        | any                         | `base64` | none                               |
 
-Each row is where that tool keeps a credential when it keeps one in a file. Some of these tools now use the login keyring instead. `gh` writes to the keyring where one is available, leaving `hosts.yml` with only `git_protocol` and the account name. `docker login` writes to the keyring wherever `credsStore` is set, leaving `auths.<registry>` an empty object. A link reads files, so in either case there is nothing to link, and `link add` says so by listing what the file does offer. `gh auth status` names its store; `jq -r '.credsStore' ~/.docker/config.json` names docker's.
+These examples apply only when the tool stores credentials in a file. If it uses the login keyring, there's no credential to link. `link add` lists the selectors available in the file.
 
-`json`, `yaml` and `toml` walk the selector by `/` and index a list by number, as in `users/0/user/token`. `ini` matches the whole key, or `section/key` where the file has sections, so npm's sectionless `//registry...` key is given whole.
+- `gh` uses the keyring when available, leaving only `git_protocol` and the account name in `hosts.yml`. Check the store with `gh auth status`.
+- `docker login` uses the keyring when `credsStore` is set, leaving an empty object at `auths.<registry>`. Check Docker's store with `jq -r '.credsStore' ~/.docker/config.json`.
 
-**A slash inside a key is escaped**: `/` as `\/` and a literal backslash as `\\`. Docker Hub's entry is keyed by URL, so it is named like this:
+For `json`, `yaml` and `toml`, separate levels with `/` and use a number to index a list, as in `users/0/user/token`. For `ini`, use the whole key or `section/key` if the file has sections. Supply npm's `//registry...` key in full because it has no section.
+
+**Escape slashes within a key** by writing `/` as `\/` and a literal backslash as `\\`. For example, Docker Hub uses a URL as its key:
 
 ```bash
 sudo faramir link add hub/auth ~/.docker/config.json --type json \
     --key 'auths/https:\/\/index.docker.io\/v1\//auth'
 ```
 
-A selector that names nothing is refused by `link add`, not by a later command. The refusal lists what the file does offer, names only, spelled the way a selector reads so it can be copied back into `--key`.
+`link add` immediately rejects a selector that matches nothing. The error lists only names, formatted so you can copy them into `--key`.
 
-**`ini` is the exception: it matches a key whole and escapes nothing.** That is what lets npm's key be given as written. The format has two levels, so there is no path to walk. The consequence is that a slash in a section or key name can make two entries compose to the same selector:
+**`ini` matches whole keys without escaping.** You can use npm's key as written. The format has only two levels, section and key. A slash in either name can give several entries the same selector:
 
 ```ini
 a/b/c = one          # these three compose to the
@@ -113,36 +116,38 @@ b/c   = two
 c     = three
 ```
 
-That is refused, and the refusal names all of them. Choosing one would choose which credential to inject, and the others would be absent from the redactor and printed in the clear. Rename a section, or link the file as `text`. A file holding the _same_ key twice is a different case, and is refused as well: faramir will not choose which one wins, so remove the duplicates.
+Faramir rejects ambiguous selectors and lists all matching entries. Choosing one would determine which credential to inject and leave the others unredacted in output. Rename a section or link the file as `text`. Faramir also rejects duplicate keys, so remove any duplicates.
 
-**A linked file is limited to 1 MiB.** A link to a larger file fails rather than reading it into the value set. Credential files are small.
+**A linked file is limited to 1 MiB.** Credential files are small, so Faramir rejects larger files before adding their contents to the value set.
 
-**Link only what the agent can already read.** A link to a file the agent cannot read makes that value obtainable through `env_refs` and closes no disclosure path in return. A root-owned keyfile belongs outside the store. [Why](design.md#linked-secrets-are-read-by-the-broker).
+**Link only what the agent can already read.** Otherwise you make the value available through `env_refs` without preventing any existing disclosure. [Keep root-owned keyfiles outside the store](design.md#linked-secrets-are-read-by-the-broker).
 
-What an entry looks like, and what happens when a grant is lost: [configuration.md](configuration.md#linked-secrets).
+See [configuration.md](configuration.md#linked-secrets) for a sample entry and what happens if the broker loses access.
 
 ## SSH keys and host verification
 
-Brokered commands run as `faramir-exec`. That account must be able to _use_ the key that reaches managed hosts without being able to read it: a password can be rotated, but a copied fleet key cannot be un-copied.
+Brokered commands run as `faramir-exec`. That account must be able to authenticate to managed hosts without reading the private key. You can rotate a password, but you can't retrieve every copy of a leaked fleet key.
 
-`faramir init` generates a key beside the age key and renders `[ssh] key`. Put the public half it prints into `authorized_keys` on each managed host. The broker keeps both halves under its own uid, loads the private half into an `ssh-agent` it owns, and passes the child only `SSH_AUTH_SOCK`.
+`faramir init` generates a key beside the age key and sets `[ssh] key`. Add the public key it prints to `authorized_keys` on each managed host. The broker owns both keys, loads the private key into its own `ssh-agent` and passes the child only `SSH_AUTH_SOCK`.
 
 - The `ssh-agent` starts and stops with the broker, so the key is in memory only while the broker runs.
-- A key the broker cannot load is logged, not fatal. `--check` and `doctor` report it, and only commands that reach a host fail, with ssh's own error.
-- The executor's account cannot read the key, so debug `ssh` problems through `faramir run`, or from the audit log using the reported `log_id`.
+- If the key fails to load, the broker logs the error and keeps running. `--check` and `doctor` report the problem. Only commands that need the key fail, with SSH's own error.
+- The executor's account cannot read the key. To debug `ssh` problems, use `faramir run` or look up the reported `log_id` in the audit log.
 
-Two settings that are not set by default:
+Faramir leaves these two settings unset by default:
 
-| Setting                                                          | Why                                                                                                                                                                                                       |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sudo faramir init --command-env ANSIBLE_HOST_KEY_CHECKING=True` | Host key checking for Ansible, whatever a project's `ansible.cfg` says. Not in the shipped `[command.env]`. With checking off, the broker offers its credentials to whatever host answers at that address |
-| `sudo faramir init --known-hosts ~/.ssh/known_hosts`             | `faramir-exec` has its own `known_hosts`, and it starts empty. A play whose hosts are trusted only in the operator's file fails verification before the key is offered                                    |
+| Setting                                                          | Why                                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sudo faramir init --command-env ANSIBLE_HOST_KEY_CHECKING=True` | Enable host key checking regardless of the project's `ansible.cfg`. The default `[command.env]` omits this variable. Without checking, the broker offers credentials to any host that answers at that address. |
+| `sudo faramir init --known-hosts ~/.ssh/known_hosts`             | `faramir-exec` starts with an empty `known_hosts` file. If only the operator's file lists a host as trusted, verification fails before SSH offers the key.                                                     |
 
-`faramir doctor` counts validated host-key entries. Future key formats receive envelope validation only, so the count does not establish OpenSSH compatibility or connectivity. `--command-env`: [configuration.md](configuration.md#what-a-flag-sets). `--known-hosts`: [installing.md](installing.md#what-each-flag-sets). Which login a bare `ssh host` uses, which files it verifies against, and how to pin host keys across a fleet: [operating.md](operating.md#rules-a-command-does-not-state).
+`faramir doctor` counts validated host-key entries. For future key formats it checks only the envelope, so the count doesn't prove OpenSSH compatibility or connectivity.
+
+See [configuration.md](configuration.md#what-a-flag-sets) for `--command-env` and [installing.md](installing.md#what-each-flag-sets) for `--known-hosts`. [Operating Faramir](operating.md#rules-a-command-does-not-state) explains which login and verification files a bare `ssh host` uses and how to pin host keys across a fleet.
 
 ## Worked example: Ansible
 
-Ansible needs more than a variable name, because a playbook also configures the controller it runs on. [ansible-ctrl](https://github.com/andornaut/ansible-ctrl) is a fleet run this way, with a working copy of each piece below: the [role that installs a host](https://github.com/andornaut/ansible-ctrl/tree/main/roles/faramir) and the [vars plugin](https://github.com/andornaut/ansible-ctrl/blob/main/vars_plugins/faramir_env.py).
+An Ansible playbook can configure its own controller as well as the managed hosts. This example covers both credential injection and controller access. For a working fleet configuration, see [ansible-ctrl](https://github.com/andornaut/ansible-ctrl), including its [host installation role](https://github.com/andornaut/ansible-ctrl/tree/main/roles/faramir) and [vars plugin](https://github.com/andornaut/ansible-ctrl/blob/main/vars_plugins/faramir_env.py).
 
 ```text
 /etc/faramir/secrets/ansible.sops.yml        the values, outside every checkout
@@ -154,14 +159,14 @@ group_vars/all/vars.yml                      committed: var -> lookup('env', 'NA
 
 ### Where the encrypted file goes
 
-The secrets directory: `/etc/faramir/secrets`, unless `--config-dir` moved it. The operator is not in the group that owns it, so write and edit with `sudo faramir vault add` and `sudo faramir vault edit`.
+Keep the encrypted file in `/etc/faramir/secrets` unless you changed the location with `--config-dir`. The operator doesn't belong to the group that owns the directory, so use `sudo faramir vault add` and `sudo faramir vault edit` to create and edit files.
 
-| Place                         | What happens                                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A checkout                    | Absent at boot if the checkout is in an encrypted home                                                                                                                                                                                                                                                                                                                                                      |
-| `group_vars/` or `host_vars/` | Ansible auto-loads vars files named for a host or group and those under matching directories, including `all/`. A sops file is valid YAML, so vars bind to `ENC[AES256_GCM,...]` ciphertext, and a later-sorting file overrides `vars.yml`. Nothing errors: hosts get ciphertext instead of the credential. `faramir init` refuses a managed file under either directory and names the file and destination |
+| Place                         | What happens                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A checkout                    | A checkout in an encrypted home is unavailable at boot.                                                                                                                                                                                                                                                                                                                                                             |
+| `group_vars/` or `host_vars/` | Ansible automatically loads vars files named for a host or group and files in matching directories, including `all/`. A sops file is valid YAML, so Ansible assigns `ENC[AES256_GCM,...]` ciphertext to variables without an error. A file that sorts after `vars.yml` overrides it, sending ciphertext to hosts. `faramir init` rejects managed files in either directory and names each file and its destination. |
 
-Key _names_ stay readable, so diffs are per key and the agent sees the file's shape without any value. Nesting maps to `/` in a ref:
+Key _names_ remain readable, so diffs show which keys changed and the agent can see the structure without seeing the values. In a ref, `/` separates nesting levels:
 
 ```yaml
 home:
@@ -170,20 +175,20 @@ home:
 api_token: … # faramir://api_token
 ```
 
-**Do not encrypt a file by hand.** It succeeds, and if the name is wrong it produces a file the broker never reads. Nothing reports that until someone looks for the ref. `vault add` cannot make that mistake. It also passes sops `--config` and `--filename-override`, which are needed because **sops resolves which `.sops.yaml` to read from the working directory upward**: encrypting into the secrets directory from a checkout otherwise fails with `config file not found, or has no creation rules`.
+**Do not encrypt a file by hand.** Encryption can succeed even if the filename is wrong. The broker will never read the file, and you won't see an error until you request the ref. `vault add` uses the correct filename and passes `--config` and `--filename-override` to sops. These flags matter because **sops searches for `.sops.yaml` starting in the working directory and continuing up through its parents**. Without them, encrypting into the secrets directory from a checkout fails with `config file not found, or has no creation rules`.
 
 ### Reading the environment
 
-There are two ways to turn an injected environment variable into an Ansible variable. Neither holds a secret. They differ in how many lists have to agree.
+You can expose injected environment variables to Ansible in two ways. Both keep secrets out of the configuration. The choice depends on whether you want to maintain a second list of names.
 
-| Approach                | Costs                                                                                                       | Buys                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| A committed lookup file | Every credential named a second time, in a file that must agree with `faramir.env`                          | No code, and every credential visible in the repo                           |
-| A vars plugin           | About twenty lines of Python, and `faramir.env` becomes required for every route, not only the brokered one | One list, and no mapping where a role already reads a variable of that name |
+| Approach                | Costs                                                                                           | Buys                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| A committed lookup file | You must list each credential twice and keep the file in sync with `faramir.env`.               | You need no code, and the repository lists every credential by name.  |
+| A vars plugin           | You need about twenty lines of Python and `faramir.env` for every run, even outside the broker. | You maintain one list. Roles that use the same names need no mapping. |
 
 #### A committed lookup file
 
-A committed, **unencrypted** vars file maps each var to the environment variable the broker injects. It holds no secrets:
+Commit an **unencrypted** vars file that maps each Ansible variable to the environment variable the broker injects. The file contains no secrets:
 
 ```yaml
 # group_vars/all/vars.yml
@@ -193,7 +198,7 @@ api_token: "{{ lookup('env', 'API_TOKEN') }}"
 
 #### A vars plugin
 
-The plugin reads the names in `faramir.env` and exposes each as a variable of that name, so the lookup file above is not needed. Abridged here; the full plugin, `declared_names` included, is [in ansible-ctrl](https://github.com/andornaut/ansible-ctrl/blob/main/vars_plugins/faramir_env.py):
+The plugin reads `faramir.env` and creates Ansible variables with the same names as the environment variables. This replaces the lookup file above. The example is abridged. See [ansible-ctrl](https://github.com/andornaut/ansible-ctrl/blob/main/vars_plugins/faramir_env.py) for the full plugin, including `declared_names`:
 
 ```python
 # vars_plugins/faramir_env.py, enabled by name in ansible.cfg
@@ -205,9 +210,9 @@ class VarsModule(BaseVarsPlugin):
                 if os.environ.get(name)}
 ```
 
-`declared_names` takes the left side of each `NAME=faramir://ref` line, and the whole of a bare-name line. Only the names: a ref is not a value, and the file holds none.
+`declared_names` reads the left side of each `NAME=faramir://ref` line or the entire bare name. The file contains only names and refs. Values come from the environment.
 
-Name a credential for what it is (`msmtp_password`). Where a role already reads a variable of that name, no mapping is needed. Where the destination variable is named differently, or one host needs two values from the same store, `host_vars/` holds one line per mapping:
+Give each credential a descriptive name such as `msmtp_password`. If a role already uses that variable name, you don't need a mapping. If the role expects another name or one host needs two values from the same store, add one line per mapping in `host_vars/`:
 
 ```yaml
 app_sensor_password: "{{ sensor_password_west }}"
@@ -215,10 +220,12 @@ app_sensor_password: "{{ sensor_password_west }}"
 
 Two things to know before choosing the plugin:
 
-- `vars_plugins_enabled` in `ansible.cfg` **replaces** the default list rather than adding to it, so it must keep naming `host_group_vars` or `host_vars/` stops loading.
-- A store key that `faramir.env` does not name is invisible to Ansible. That follows from one list saying what a run needs.
+- `vars_plugins_enabled` in `ansible.cfg` **replaces** the default list. You must include `host_group_vars` or Ansible stops loading `host_vars/`.
+- Ansible sees only the store keys you list in `faramir.env`.
 
-Have a missing or unreadable env file raise `AnsibleParserError` naming the file rather than yield no names: every credential coming back undefined would read as a broker that is not serving. A file that is there and declares nothing is not an error. A credential the environment lacks, or holds empty, is omitted, so the first task to read one fails and names it. An ad-hoc `ansible` command looks for the file in the working directory, so run those from the repository root.
+If the env file is missing or unreadable, have the plugin raise `AnsibleParserError` with the filename. Returning an empty list would leave every credential undefined, making the broker appear unavailable. A readable file that declares no names is valid.
+
+The plugin omits missing or empty environment variables. The first task to use one fails and names it. Run ad hoc `ansible` commands from the repository root because they look for the file in the working directory.
 
 #### Running it, either way
 
@@ -229,7 +236,7 @@ faramir run \
     ansible-playbook site.yml --limit routers
 ```
 
-Verify once. This proves the var resolved _and_ that printing it produces a token. The variable name is whatever the chosen approach named it: the lookup file's name, or the ref's:
+Run this check once to verify that Ansible resolves the variable and Faramir replaces its value with a token in the output. Use the name from the lookup file or, with the plugin, the environment variable name:
 
 ```bash
 faramir run --env ROUTER_PW=faramir://home/router/admin -- \
@@ -237,30 +244,30 @@ faramir run --env ROUTER_PW=faramir://home/router/admin -- \
 # -> «SECRET:home/router/admin»
 ```
 
-| Symptom                                               | Cause                                                                                                                                                           |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ENC[AES256_GCM,...]`                                 | The encrypted file is somewhere Ansible auto-loads it, per the table above                                                                                      |
-| An empty string, usually a task failing further along | The ref was not injected. Check `env_refs` first when a playbook behaves as if a credential were blank                                                          |
-| `undefined variable`, with the name                   | Working as intended under either approach: nothing was injected, or the lookup file and `faramir.env` disagree, or the plugin's env file does not name that key |
+| Symptom                                           | Cause                                                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENC[AES256_GCM,...]`                             | Ansible automatically loads the encrypted file from one of the locations above.                                                                                  |
+| An empty string, often followed by a task failure | The broker didn't inject the ref. Check `env_refs` first if a credential appears blank.                                                                          |
+| `undefined variable`, with the name               | Either approach can report this. Check for missing injection, a mismatch between the lookup file and `faramir.env`, or a key missing from the plugin's env file. |
 
 ### Becoming root on the controller
 
-`become` on a _managed_ host is the operator's own arrangement: the account Ansible connects as has passwordless sudo there, and faramir has no part in it.
+On a _managed_ host, you configure `become` yourself. In this example, the account Ansible uses to connect has passwordless sudo there. Faramir isn't involved.
 
-The controller is different. A brokered command runs as `faramir-exec`, which has no sudo, so by default the controller has to be left out:
+On the controller, brokered commands run as `faramir-exec`. By default that account has no sudo access, so you must exclude the controller from plays that need it:
 
 ```bash
 faramir run --env-file faramir.env -- ansible-playbook msmtp.yml --limit '!controller'
 ```
 
-A playbook that touches every host then splits in two: the fleet through the broker, and the controller as root some other way. `sudo faramir init --allow-sudo` removes that split. A brokered command's `sudo` asks a human, who answers per run with `sudo faramir sudo approve ID`. No password is involved. How to run it: [escalation.md](escalation.md). Why it is designed this way: [design.md](design.md#allowing-sudo-on-the-controller).
+To cover every host, run the playbook through the broker for the fleet and separately as root for the controller. To include the controller in the same run, enable brokered sudo with `sudo faramir init --allow-sudo`. Brokered `sudo` then requires human approval for each run with `sudo faramir sudo approve ID`. No password is involved. See [escalation.md](escalation.md) for instructions and [design.md](design.md#allowing-sudo-on-the-controller) for the rationale.
 
-The Ansible side needs nothing. `become` passes `-n` by default, which tells `sudo` to fail rather than authenticate. The grant sets `noninteractive_auth` for the executor alone, which lets the PAM stack run under `-n` and ask the question. Nothing prompts, so there is no `SUDO_ASKPASS` and no `-A`.
+You don't need to change Ansible. By default, `become` passes `-n`, which tells `sudo` to fail if authentication is required. The grant sets `noninteractive_auth` for the executor alone so PAM can request approval under `-n`. There's no interactive prompt, so you don't need `SUDO_ASKPASS` or `-A`. With no become password, you can omit `--ask-become-pass`, a vault and a password variable.
 
-Nothing else changes: no `--ask-become-pass`, no vault, and no become password in a var, because there is no become password. Leave a watcher running as root, in a terminal the coding agent cannot type into. The first task that runs sudo asks its question there, naming the playbook:
+Leave a watcher running as root in a terminal the coding agent cannot type into. The first task that runs sudo sends an approval request there, naming the playbook:
 
 ```bash
 sudo faramir sudo watch
 ```
 
-One approval covers the whole playbook run, not one task. [What it does and does not bound](escalation.md#one-question-per-run-and-what-to-expect), including which other commands are refused meanwhile.
+One approval covers the entire playbook run. See [what the approval covers](escalation.md#one-question-per-run-and-what-to-expect) for its limits and which other commands Faramir refuses during that time.
