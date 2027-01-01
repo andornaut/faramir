@@ -1,6 +1,6 @@
 # How the redactor works
 
-The code is in [internal/redact](../internal/redact). Each stage below explains the case it handles.
+If a ref is missing, check [when the broker reloads values](#the-value-set-is-everything-the-keeper-manages) and [which values it refuses](#length-limits). If output is slow to appear, see [how much text the redactor buffers](#streaming-buffer). The implementation is in [internal/redact](../internal/redact).
 
 ## The value set is everything the keeper manages
 
@@ -33,7 +33,7 @@ Stdin defaults to `/dev/null` so the child sees EOF immediately. Reading from th
 
 ## The pipeline, in order
 
-Stage 1 prepares the text. Stages 2 to 4 describe how one matcher checks three views of it. Each pass handles distinct matches. The implementation checks escapes first, then wrapped lines, then plain text. The last three sections describe properties of the matcher.
+The numbers below group related cases. After stripping ANSI escapes (stage 1), the matcher checks for values hidden by escapes (stage 4), then values split across lines (stage 3), then plain text (stage 2). Stages 5 to 7 cover streaming, length limits and tokens.
 
 **1. Strip ANSI escapes.** A colour code inside a value can prevent a literal match without changing the visible text (`hunte\x1b[32mr2-correct-horse`). The response contains the stripped text.
 
@@ -113,6 +113,8 @@ This pass accepts only matches unique to that view. In the output, the token rep
 
 This can happen by accident. `run` merges stdout and stderr onto one PTY, so a partial colour sequence on one stream can immediately precede a credential on the other.
 
+<a id="streaming-buffer"></a>
+
 **5. Stream with an overlap buffer.** Each `Feed` buffers a tail of raw, unredacted text. `Flush` releases it. The buffer allows for the longest rendering plus 16 extra runes in case quoting expands the text at a chunk boundary. Newlines don't count towards that length, so even a base64 value wrapped across many lines stays in the buffer until all its characters arrive.
 
 The redactor chooses the boundary in the raw text, never inside or immediately after an escape sequence. If a sequence includes part of a value, the redactor strips it again with the rest of the value on the next chunk. Only matches in the emitted prefix count, so rescanning the tail cannot count a match twice.
@@ -138,6 +140,8 @@ When streaming, `faramir redact` sends a chunk as soon as it fills or after a sh
 The same lag applies to background commands using `wrap.sh --stream`. It also limits the `redact` guarantee that losing the broker mid-stream only truncates the output. If all the output still fits in the buffer, nothing has reached the caller yet.
 
 One long value affects every stream on the host. When you can store it another way, keep a multi-line key, a PEM or a `[[secret.link]]` read as `text` out of the managed set.
+
+<a id="length-limits"></a>
 
 **6. Minimum length gate.** Short passwords can match unrelated output. If `cat` is a secret, the redactor changes "concatenate". The broker **refuses values below [`[secret] min_length`](configuration.md#what-a-flag-sets) at load time**. It never stores, lists or injects them.
 

@@ -76,7 +76,10 @@ Linking a file the agent _cannot_ read gives it new access without preventing an
 
 **Each link defines one ref with an explicit selector.** Faramir does not flatten the whole file. Most configuration values are not secrets, and the redactor searches output for every value it loads. For example, `https://registry.npmjs.org/` exceeds `min_length` and would turn into a token in unrelated output. `min_length` limits which values are safe to search for. It cannot tell which ones are secret.
 
-**Refs share a flat namespace.** At load time, faramir rejects duplicate names and identifies both sources. Including the source in the name (`faramir://sops/...`) would force you to rename a secret when moving it between the store and a link. That would break every `faramir.env` and playbook that uses the ref.
+**Refs share a flat namespace.** You can move a credential between the store and a link without changing its ref in every `faramir.env` and playbook. A source prefix such as `faramir://sops/...` would make that impossible.
+
+- If a link and a managed file define the same ref, the broker [refuses to run commands or redact output](configuration.md#when-a-link-breaks).
+- If two managed files define the same ref with different values, the keeper uses the last value it reads. **The other value is unredacted.** `faramir broker --check` and `sudo faramir doctor` report the conflict. The [`shadowed_refs` field](protocol.md#the-keeper-socket) identifies the files. Identical values do not trigger a conflict.
 
 **If a linked file exists but is unreadable, only its ref is disabled.** The value remains on disk but the redactor lacks it. The broker knows which ref to refuse and can keep serving the rest. A managed file that fails to decrypt also leaves values missing from the redactor. In that case the broker must stop serving because it cannot identify the affected refs until the file decrypts.
 

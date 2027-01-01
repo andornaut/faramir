@@ -77,7 +77,7 @@ The broker verifies root with `SO_PEERCRED` for the last four ops. The coding ag
 
 **Keep the write side open until you receive the response.** The broker reads the connection throughout the run. If a read fails, the broker treats the caller as disconnected, kills the run and records `abandoned`. A half-close looks like a disconnect, so closing the write side after sending the request kills the command as soon as it starts.
 
-Incoming bytes indicate that the caller is still connected. The broker discards them, so a second request on the same connection gets no answer. Only a run needs this monitoring: it holds a `[command] concurrency` slot and can outlive its caller by an hour.
+Incoming bytes indicate that the caller is still connected. The broker discards them, so a second request on the same connection gets no answer. Only a run needs this monitoring. It holds a `[command] concurrency` slot and could otherwise continue until its [timeout](configuration.md#what-a-flag-sets) expires.
 
 The broker reserves the following `env_refs` names so an injected value cannot redirect the loader, the interpreter, sops or the agent relay. It accepts every other valid name:
 
@@ -215,7 +215,7 @@ In addition to socket permissions, the keeper checks the peer's uid against `[ke
  "errors": [], "unresolved_patterns": []}
 ```
 
-The broker polls `get_state` for changes. The keeper expands the managed store's globs on each check, so new files appear without a restart. Directory permissions (`2750 root:faramir-keeper`) prevent the broker from checking the files itself. The keeper can do this without the key or a call to sops, so the check is cheap enough to serve on every request.
+Requests trigger `get_state` checks [at most once a second](redaction.md#the-value-set-is-everything-the-keeper-manages). The keeper expands the managed store's globs on each check, so new files appear without a restart. Directory permissions (`2750 root:faramir-keeper`) prevent the broker from checking the files itself. The keeper can do this without the key or a call to sops.
 
 - If the keeper cannot stat or decrypt a file, it lists the failure in `errors` and still returns the other results. It strips key material from the messages before sending them over the socket.
 - `unresolved_patterns` lists entries that matched no file. This is normal on a first install before anyone has written to the secrets directory. An existing file that fails to open is different: the redactor cannot tell which values are missing. The daemon keeps running in both cases. An unreadable file fails both `faramir broker --check` and `faramir doctor`. For an unmatched entry, `--check` logs it and `doctor` warns, failing only if the directory could not be searched.
