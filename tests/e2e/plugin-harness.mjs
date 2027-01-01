@@ -14,7 +14,7 @@ if (typeof factory !== "function") {
   console.log(`FAIL ${name} the plugin's default export has no ${api}`);
   process.exit(1);
 }
-// The directory of the session, which version 2 hands the plugin.
+// The directory of the session, which both versions hand the plugin.
 const location = { directory: process.cwd() };
 let before;
 if (api === "setup") {
@@ -32,7 +32,7 @@ if (api === "setup") {
       output.args = event.input;
     });
 } else {
-  before = (await factory())["tool.execute.before"];
+  before = (await factory(location))["tool.execute.before"];
 }
 if (typeof before !== "function") {
   console.log(`FAIL ${name} the plugin registers no before hook`);
@@ -101,7 +101,7 @@ switch (name) {
     break;
   }
   case "relative-path-resolved-in-the-session": {
-    // Version 2 only: its process is not in the session's directory.
+    // The host's process need not be in the session's directory.
     location.directory = "/etc";
     const args = { path: "faramir/age.key" };
     const r = await call({ tool: "read" }, { args });

@@ -30,7 +30,7 @@ const { args } = JSON.parse(process.env.HOOK_OUTPUT)
 
 async function throughServer() {
   const output = { args }
-  const hooks = await plugin.server({})
+  const hooks = await plugin.server({ directory: "/srv/session" })
   await hooks["tool.execute.before"]({ tool }, output)
   return output.args
 }
@@ -359,15 +359,11 @@ func TestPluginPutsEveryToolToTheGuard(t *testing.T) {
 	}
 }
 
-// Version 2 runs every directory's sessions in one server process, so the guard
+// One server process can run the sessions of several directories, so the guard
 // cannot take the process's directory for the session's and has to be told it.
-// Version 1 sends none, its process running in the session's directory.
 func TestPluginTellsTheGuardTheSessionsDirectory(t *testing.T) {
-	for _, tc := range []struct {
-		api  string
-		want any
-	}{{"server", nil}, {"setup", "/srv/session"}} {
-		rig := newPluginRig(t, "opencode", tc.api)
+	for _, plugin := range plugins {
+		rig := newPluginRig(t, plugin.agent, plugin.api)
 		rig.call(t, "read", map[string]any{"path": "a.txt"})
 		payload, err := os.ReadFile(rig.payloadFile)
 		if err != nil {
@@ -377,8 +373,8 @@ func TestPluginTellsTheGuardTheSessionsDirectory(t *testing.T) {
 		if err := json.Unmarshal(payload, &sent); err != nil {
 			t.Fatalf("the guard was sent %q: %v", payload, err)
 		}
-		if sent["cwd"] != tc.want {
-			t.Errorf("%s: cwd = %v, want %v", tc.api, sent["cwd"], tc.want)
+		if sent["cwd"] != "/srv/session" {
+			t.Errorf("%s, %s: cwd = %v, want the session's", plugin.agent, plugin.api, sent["cwd"])
 		}
 	}
 }

@@ -122,7 +122,7 @@ for host in opencode:server opencode:setup kilocode:server; do
   # map being a prompt rather than a refusal on both of these agents.
   run "$plugin" other-tool-refused-key-material
   run "$plugin" other-tool-refused-by-shape
-  [ "$API" = setup ] && run "$plugin" relative-path-resolved-in-the-session
+  run "$plugin" relative-path-resolved-in-the-session
   run "$plugin" known-shell-without-command-throws
   run "$plugin" unlisted-tool-with-command-guarded
 
@@ -324,14 +324,24 @@ head_ "what the rewrite actually runs"
 
 PLUGIN_UNDER_TEST=$(asModule "$HOME_OP/.config/opencode/plugin/faramir.js")
 export PLUGIN_UNDER_TEST
+for API in server setup; do
+export API
 rewritten=$(cd $PROJECT && node --input-type=module -e '
-const m = await import(process.env.PLUGIN_UNDER_TEST)
-const hooks = await m.default.server()
-const args = { command: "echo hunter2-correct-horse-battery" }
-await hooks["tool.execute.before"]({ tool: "bash" }, { args })
-process.stdout.write(args.command)
+const { server, setup } = (await import(process.env.PLUGIN_UNDER_TEST)).default
+const directory = process.cwd()
+const input = { command: "echo hunter2-correct-horse-battery" }
+const event = { tool: "shell", input }
+if (process.env.API === "setup") {
+  let before
+  await setup({ location: { directory }, tool: { hook: async (_, fn) => { before = fn } } })
+  await before(event)
+} else {
+  const hooks = await server({ directory })
+  await hooks["tool.execute.before"]({ tool: "bash" }, { args: input })
+}
+process.stdout.write(event.input.command)
 ' 2>/dev/null)
-[ -n "$rewritten" ] && ok "the plugin produced a command to run" || bad "no rewritten command"
+[ -n "$rewritten" ] && ok "$API: the plugin produced a command to run" || bad "$API: no rewritten command"
 
 # The command prints a managed value. What the host runs is the rewrite, so
 # the redaction has to happen there rather than in anything faramir invoked.
@@ -342,12 +352,13 @@ process.stdout.write(args.command)
 out=$(runuser -u op -- env XDG_RUNTIME_DIR="/run/user/$(id -u op)" \
   bash -c "cd $PROJECT && $rewritten" 2>&1)
 if grep -qF 'hunter2-correct-horse-battery' <<<"$out"; then
-  bad "running the rewrite printed the value in plaintext"
+  bad "$API: running the rewrite printed the value in plaintext"
 else
-  ok "running the rewrite does not print the value"
+  ok "$API: running the rewrite does not print the value"
 fi
-grep -q '«SECRET:db/password»' <<<"$out" && ok "it comes back as its token" \
-  || bad "no token in the rewritten command's output: $(head -c 100 <<<"$out")"
+grep -q '«SECRET:db/password»' <<<"$out" && ok "$API: it comes back as its token" \
+  || bad "$API: no token in the rewritten command's output: $(head -c 100 <<<"$out")"
+done
 
 # --------------------------------------------------------------------------
 summary

@@ -143,18 +143,20 @@ function decide(tool, args, cwd) {
 }
 
 // Version 1 of opencode's plugin API, which Kilo Code also uses.
-const server = async () => ({
+//
+// One server process can run the sessions of several directories, so its own
+// working directory need not be the one a call's relative path is in. In both
+// versions the guard is told the directory this instance was loaded for.
+const server = async (ctx) => ({
   "tool.execute.before": async (input, output) => {
-    const rewritten = decide(input.tool, output.args)
+    const rewritten = decide(input.tool, output.args, ctx.directory)
     // Assigned into the object the host handed in, which is how this hook
     // changes a call. Every field, not only the command.
     if (rewritten) Object.assign(output.args, rewritten)
   },
 })
 
-// Version 2. One server process runs the sessions of every directory, so its own
-// working directory is not the one a call's relative path is in, and the guard
-// is told the directory this instance was loaded for.
+// Version 2.
 const setup = async (ctx) => {
   await ctx.tool.hook("execute.before", (event) => {
     const rewritten = decide(event.tool, event.input, ctx.location.directory)
