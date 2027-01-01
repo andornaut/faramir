@@ -54,8 +54,7 @@ type response struct {
 	// missing.
 	UnresolvedPatterns []string `json:"unresolved_patterns"`
 	// ShadowedRefs is the refs more than one managed file defines with different
-	// values, by ref and by which files. One value wins and the other is in no
-	// redactor, so this is a repair list rather than a diagnostic.
+	// values, by ref and by which files.
 	ShadowedRefs map[string]string `json:"shadowed_refs"`
 	Error        *struct {
 		Code    string `json:"code"`
@@ -118,10 +117,9 @@ type valueSet struct {
 	Errors             []string
 	UnresolvedPatterns []string
 	// ShadowedRefs is the refs more than one managed file defines with different
-	// values. One value wins and the other reaches no redactor, which is the same
-	// missing as a value too short to cover rather than a file that would not
-	// open, so it is carried apart from Errors and does not stop the broker
-	// serving.
+	// values. One of the values reaches no redactor, so the broker refuses run and
+	// redact. Apart from Errors because every file loaded: the repair is to take
+	// the ref out of one.
 	ShadowedRefs map[string]string
 }
 

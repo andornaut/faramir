@@ -34,7 +34,8 @@ func (s *Server) refuseUnreadable(op, outcome, logID string, peer *sockutil.Peer
 		"peer": peer,
 	})
 	// The remedies are for the states that reach here, which are a managed file
-	// that was found and did not load, and a keeper that never answered. A store
+	// that was found and did not load, a ref two managed files define differently,
+	// and a keeper that never answered. A store
 	// nobody has written yet is not one of them: Store.Unreadable serves that
 	// case rather than refusing it. A [[secret.link]] named in the reason is a
 	// link claiming a ref the managed store already defines, and that reason

@@ -21,6 +21,7 @@ func TestServesAsksWhatWasReadRatherThanHowMuchLoaded(t *testing.T) {
 		count         int
 		links         int
 		notRedactable map[string]string
+		shadowed      map[string]string
 		want          bool
 	}{
 		// The count varies across these three and the answer does not, which is
@@ -53,10 +54,14 @@ func TestServesAsksWhatWasReadRatherThanHowMuchLoaded(t *testing.T) {
 		{name: "a file that did not load",
 			files: []string{"a.sops.yml"}, count: 3,
 			errors: []string{"a.sops.yml: bad mac"}, want: false},
+		{name: "a ref two files define differently",
+			files: []string{"a.sops.yml", "b.sops.yml"}, count: 3,
+			shadowed: map[string]string{"api/token": "a and b"}, want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var report brokercheck.CheckReport
 			report.Secrets.Files = tc.files
+			report.Secrets.ShadowedRefs = tc.shadowed
 			report.Secrets.Errors = tc.errors
 			report.Secrets.UnresolvedPatterns = tc.unresolved
 			report.Secrets.Count = tc.count

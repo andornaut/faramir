@@ -239,5 +239,28 @@ recovered() { [ "$(jq -r '.secrets.errors | length' <<<"$(asop status)" 2>/dev/n
 waitfor 40 recovered && ok "the host recovers when the file is removed" \
   || bad "the host still reports the file 20s after it went away"
 
+# Two managed files that disagree about a ref leave one value in no redactor.
+for n in one two; do
+  printf 'e2e_conflict: synthetic-conflict-%s\n' "$n" > /tmp/conflict.yml
+  faramir vault add --from /tmp/conflict.yml "conflict-$n" >/dev/null 2>&1 \
+    || bad "vault add conflict-$n failed"
+done
+rm -f /tmp/conflict.yml
+conflictRefused() {
+  out=$(asop run --quiet -t 15 -C $PROJECT -- /bin/echo hi 2>&1)
+  grep -q 'defined differently' <<<"$out"
+}
+waitfor 40 conflictRefused \
+  && ok "two managed files that disagree about a ref stop brokered commands" \
+  || bad "a command ran while two managed files disagreed about a ref: ${out:0:90}"
+carries "the conflict refusal" "$out"
+rm -f /etc/faramir/secrets/conflict-two.sops.yml
+conflictGone() {
+  [ "$(asop run --quiet -t 15 -C $PROJECT -- /bin/echo hi 2>/dev/null)" = hi ]
+}
+waitfor 40 conflictGone && ok "and they run again once one file drops the ref" \
+  || bad "commands are still refused after the conflict was removed"
+rm -f /etc/faramir/secrets/conflict-one.sops.yml
+
 # --------------------------------------------------------------------------
 summary

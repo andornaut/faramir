@@ -92,9 +92,10 @@ func RefsWithReasons(refs map[string]string) string {
 }
 
 // Serves reports whether the broker accepts exec and redact. An unreadable
-// managed file blocks those operations. An empty store can still serve them.
+// managed file blocks those operations, and so does a ref two managed files
+// define differently. An empty store can still serve them.
 func (c CheckReport) Serves() bool {
-	return len(c.Secrets.Errors) == 0
+	return len(c.Secrets.Errors) == 0 && len(c.Secrets.ShadowedRefs) == 0
 }
 
 // StoreHolds describes the values available when a managed pattern matches

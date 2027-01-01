@@ -13,7 +13,7 @@ import (
 
 // sshAgentRefused is reported both before the probe runs and after the broker
 // refuses it.
-const sshAgentRefused = "not asked: a managed file did not load"
+const sshAgentRefused = "not asked: the broker refuses commands until the managed store is repaired"
 
 // sshAgentUnanswered is the other reason the probe cannot be put: a broker that
 // answered nothing when the install was looked up answers a brokered command no

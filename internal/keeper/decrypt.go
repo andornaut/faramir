@@ -16,9 +16,9 @@ import (
 )
 
 // DecryptAll loads managed values and reports failures per file. When two files
-// define different values for the same ref, the last value wins and the third
-// return lists the conflicting files. Identical values do not count as a conflict.
-// The dropped value can no longer be injected or redacted.
+// define different values for the same ref, the third return lists the conflicting
+// files and the broker refuses to serve, because only the last value is in the
+// returned set. Identical values do not count as a conflict.
 func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string, []string, map[string]string) {
 	values := map[string]string{}
 	// Every file that defined each ref, and whether any two of them disagreed
@@ -89,7 +89,7 @@ func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string
 			// ref, and reporting it would fail a converge on a host with nothing
 			// wrong with it.
 			if existing, ok := values[ref]; ok && existing != value {
-				log.Printf("secret ref %s defined more than once; last wins", ref)
+				log.Printf("secret ref %s defined differently in more than one managed file", ref)
 				disagreed[ref] = true
 			}
 			definedIn[ref] = append(definedIn[ref], path)
@@ -102,8 +102,7 @@ func DecryptAll(secrets config.SecretConfig, keys *KeyHolder) (map[string]string
 	for ref := range disagreed {
 		// Every file that defines it, not only the two that differed: the repair is
 		// to take the ref out of one of them, so the operator needs the whole list.
-		shadowed[ref] = "defined differently in " + strings.Join(definedIn[ref], " and ") +
-			"; the last one read wins and the other value is not redacted"
+		shadowed[ref] = "defined differently in " + strings.Join(definedIn[ref], " and ")
 	}
 	return values, errors, shadowed
 }

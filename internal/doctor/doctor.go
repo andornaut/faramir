@@ -340,15 +340,12 @@ func judgeBrokerCheck(report *Report, brokerUser string, check brokercheck.Check
 			len(check.Secrets.NotRedactable), check.RefusedRefs())
 		explained = true
 	}
-	// A ref two managed files both defined. Reported beside the refused refs because
-	// the consequence is the same one: a value this host manages that is injected
-	// by nothing and covered by nothing, so a command printing it prints it. The
-	// difference is that a short value is knowingly outside the redactor and this
-	// one is not, which is why it is named rather than left to a daemon log line.
+	// A ref two managed files define differently. One of the values is in no
+	// redactor, so the broker refuses run and redact until one file drops the ref.
 	if len(check.Secrets.ShadowedRefs) > 0 {
 		report.addf("shadowed refs", StatusFailed, "%d ref(s) are defined differently "+
-			"in more than one managed file, one value not redacted; remove each from one "+
-			"file with `sudo faramir vault edit`\n%s",
+			"in more than one managed file, so the broker refuses run and redact; remove "+
+			"each from one file with `sudo faramir vault edit`\n%s",
 			len(check.Secrets.ShadowedRefs), brokercheck.RefsWithReasons(check.Secrets.ShadowedRefs))
 		explained = true
 	}

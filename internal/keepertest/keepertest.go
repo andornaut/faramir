@@ -26,10 +26,11 @@ type Keeper struct {
 	// Listener is exposed so a test can close it mid-run.
 	Listener net.Listener
 
-	mu     sync.Mutex
-	values map[string]string
-	errors []string
-	files  []string
+	mu       sync.Mutex
+	values   map[string]string
+	errors   []string
+	shadowed map[string]string
+	files    []string
 }
 
 // New serves values on a socket of its own. files is the managed inventory
@@ -74,6 +75,7 @@ func (k *Keeper) accept() {
 		if request.Op != "get_state" {
 			payload["values"] = k.values
 			payload["errors"] = append(errors, k.errors...)
+			payload["shadowed_refs"] = k.shadowed
 		}
 		k.mu.Unlock()
 		_ = sockutil.Send(conn, payload)
@@ -95,6 +97,14 @@ func (k *Keeper) SetErrors(errors []string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.errors = errors
+}
+
+// SetShadowed sets the refs the next get_values reports as defined differently
+// in more than one managed file.
+func (k *Keeper) SetShadowed(refs map[string]string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.shadowed = refs
 }
 
 // SetFiles replaces the managed inventory, for a caller that configures the

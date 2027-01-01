@@ -139,13 +139,12 @@ func (s *Store) Degraded() string {
 		why = append(why, fmt.Sprintf("%d ref(s) cannot be redacted and are not served: %s",
 			len(s.refused), strings.Join(sortedKeys(s.refused), ", ")))
 	}
-	// A ref two managed files define differently: the loser is on disk, in no
-	// redactor, and a command that prints it prints it. The same consequence as
-	// a refused ref, so it is counted the same way. Named, never the files that
-	// define it, which is what --check adds for the operator.
+	// A ref two managed files define differently: one value is in no redactor,
+	// so the broker refuses run and redact. Named, never the files that define
+	// it, which is what --check adds for the operator.
 	if len(s.shadowedRefs) > 0 {
 		why = append(why, fmt.Sprintf("%d ref(s) are defined differently in more than "+
-			"one managed file, one value not redacted: %s",
+			"one managed file, so the broker refuses run and redact: %s",
 			len(s.shadowedRefs), strings.Join(sortedKeys(s.shadowedRefs), ", ")))
 	}
 	if len(s.loadErrors) > 0 {
@@ -182,7 +181,7 @@ func (s *Store) DegradedCounts() string {
 	}
 	if len(s.shadowedRefs) > 0 {
 		why = append(why, fmt.Sprintf("%d ref(s) are defined differently in more than "+
-			"one managed file, one value not redacted", len(s.shadowedRefs)))
+			"one managed file, so the broker refuses run and redact", len(s.shadowedRefs)))
 	}
 	if len(s.loadErrors) > 0 {
 		why = append(why, fmt.Sprintf("%d managed file(s) did not load", len(s.loadErrors)))
@@ -202,8 +201,8 @@ func (s *Store) LoadErrors() []string {
 }
 
 // ShadowedRefs is the refs more than one managed file defines with different
-// values, by ref and by which files define them. The loser is in no redactor,
-// so this names a value on this host that a command could print in the clear.
+// values, by ref and by which files define them. One of the values is in no
+// redactor, so the broker refuses run and redact while this is not empty.
 func (s *Store) ShadowedRefs() map[string]string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -249,6 +248,9 @@ func (s *Store) Count() int {
 // second value the linked file holds for the same name, which no redactor has
 // and which is a managed value's kind of missing rather than a link's.
 //
+// A ref two managed files define with different values is refused for the same
+// reason as that link: one of the values is in no redactor.
+//
 // A keeper that could not be reached is the exception, but only once a set has
 // loaded: what is kept then is unconfirmed rather than short.
 func (s *Store) Unreadable() string {
@@ -259,6 +261,11 @@ func (s *Store) Unreadable() string {
 
 func (s *Store) unreadableLocked() string {
 	switch {
+	// Before the unconfirmed case: a set kept while the keeper is unreachable
+	// keeps its conflicts. Counted, because this reaches the agent.
+	case len(s.shadowedRefs) > 0:
+		return fmt.Sprintf("%d ref(s) are defined differently in more than one managed file",
+			len(s.shadowedRefs))
 	// linkState as well as state: an install whose only secrets are linked holds
 	// its whole value set without the keeper contributing anything.
 	case s.unconfirmed && (len(s.state) > 0 || len(s.linkState) > 0):

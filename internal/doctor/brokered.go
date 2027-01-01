@@ -31,7 +31,7 @@ func diagnoseBrokered(report *Report, opts Options, cfg *config.Config, serves b
 	// back as a boundary that does not hold.
 	switch serves {
 	case servesNothing:
-		report.unaskedf("brokered command", 1, "not asked: a managed file did not load")
+		report.unaskedf("brokered command", 1, "not asked: the broker refuses commands until the managed store is repaired")
 		return
 	case servesUnknown:
 		report.unaskedf("brokered command", 1, "not asked: --check did not report")

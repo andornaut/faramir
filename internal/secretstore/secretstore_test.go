@@ -418,3 +418,36 @@ func TestRefreshIfStaleReloadsOnAChangedFile(t *testing.T) {
 		t.Errorf("value = %q; the edit was not picked up", got)
 	}
 }
+
+// A ref two managed files define differently leaves one value in no redactor, so
+// the store refuses, keeps refusing while the keeper is unreachable, and serves
+// again once the conflict is gone.
+func TestARefTwoManagedFilesDefineDifferentlyIsRefused(t *testing.T) {
+	k := keepertest.New(t, map[string]string{"svc/token": "synthetic-second-value"})
+	s := newStore(t, k, managedFile(t))
+	conflict := map[string]string{"svc/token": "defined differently in a.sops.yml and b.sops.yml"}
+	k.SetShadowed(conflict)
+	s.Reload()
+
+	reason := s.Unreadable()
+	if !strings.Contains(reason, "defined differently") {
+		t.Fatalf("reason = %q, want the conflict", reason)
+	}
+	if strings.Contains(reason, "svc/token") || strings.Contains(reason, "sops.yml") {
+		t.Errorf("the refusal the agent reads names the ref or a file: %s", reason)
+	}
+
+	k.SetShadowed(nil)
+	s.Reload()
+	if reason := s.Unreadable(); reason != "" {
+		t.Errorf("still refused after the conflict was repaired: %s", reason)
+	}
+
+	k.SetShadowed(conflict)
+	s.Reload()
+	_ = k.Listener.Close()
+	s.Reload()
+	if s.Unreadable() == "" {
+		t.Error("an unreachable keeper cleared the conflict")
+	}
+}

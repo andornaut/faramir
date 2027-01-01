@@ -440,10 +440,11 @@ Running the check as root can hide permission problems because root can read fil
 
 ### When the broker refuses to run anything
 
-**The broker serves `run` and `redact` only if it successfully loaded every managed file it found.** This applies to `run` because the broker uses the same set of values to redact command output.
+**The broker serves `run` and `redact` only if it successfully loaded every managed file it found and no two files give one ref different values.** This applies to `run` because the broker uses the same set of values to redact command output.
 
 - **An empty value set is valid.** The broker can run commands if you configured no secrets, haven't written the store yet, have no matching files or have lost all linked files. There's no value to redact in these cases. The broker logs the empty set at startup, `status` reports `count: 0` alongside any unmatched pattern and `doctor` warns.
 - **A managed file load failure returns `no_secrets`** with the reason. The broker still starts and answers `status` and `refs` requests.
+- **A ref with different values in two managed files returns `no_secrets`.** Only one of the values would be redacted. `sudo faramir doctor` names the ref and the files. Remove the ref from one file with `sudo faramir vault edit`.
 - **An undefined ref returns `unknown_secret`.** The absence of a particular ref doesn't affect whether the broker serves other requests.
 - **If the keeper becomes unreachable, the broker can reuse the last set.** It marks the set unconfirmed and retries on the first request after the refresh interval. On a cold start, it has no previous set, so it refuses to run commands or redact output and returns `no_secrets`.
 

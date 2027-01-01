@@ -65,12 +65,11 @@ func (s *Server) CheckOutput() ([]byte, int) {
 	if absent := s.Store.UnresolvedPatterns(); len(absent) > 0 {
 		log.Printf("%d configured entry(ies) named no file: %v", len(absent), absent)
 	}
-	// A ref two managed files define differently. The loser is on disk and in no
-	// redactor, so a command that prints it prints it in the clear: the same
-	// consequence as a ref too short to cover, and counted the same way.
+	// A ref two managed files define differently. One of the values is in no
+	// redactor, so the broker refuses run and redact.
 	if shadowed := s.Store.ShadowedRefs(); len(shadowed) > 0 {
-		log.Printf("%d ref(s) defined in more than one managed file; only one value "+
-			"is redacted: %v", len(shadowed), shadowed)
+		log.Printf("%d ref(s) defined differently in more than one managed file, so run "+
+			"and redact are refused: %v", len(shadowed), shadowed)
 		code = 1
 	}
 	// Every value the broker failed to load is one it cannot redact.
