@@ -235,17 +235,29 @@ func refusedSpelling(cwd, candidate string) (string, bool) {
 // Codex's apply_patch carries the whole patch in the tool input's command, so
 // the files it writes are named on these lines and nowhere else.
 //
-// Anchored per line, and the whole of the rest of the line is the path: a name
-// may carry spaces, so the run-of-non-space test refusedPath uses is the wrong
-// one here and a header line needs none of it. The grammar has already decided
-// this is a path.
-//
-// The trailing class takes a carriage return as well. Go's `$` in multi-line
-// mode matches before the newline and leaves a CRLF's "\r" on the capture, and
-// a path rule is bounded at its right edge, so a CRLF envelope would name the
-// age key and match no rule about it.
+// Matched against one trimmed line, and the whole of the rest of the line is the
+// path: a name may carry spaces, so the run-of-non-space test refusedPath uses
+// is the wrong one here and a header line needs none of it. The grammar has
+// already decided this is a path.
 var patchHeaders = regexp.MustCompile(
-	`(?m)^\*\*\*[ \t]+(?:Add File|Update File|Delete File|Move to):[ \t]*(.+?)[ \t\r]*$`)
+	`^\*\*\*[ \t]+(?:Add File|Update File|Delete File|Move to):[ \t]*(.+)$`)
+
+// patchPaths is every file the headers of a patch envelope name.
+//
+// Lines end at "\n" and are trimmed of Unicode whitespace, as Codex's parser
+// does before it matches a header. Inside an update Codex trims only the end of
+// a line, so an indented header there is a context line. It is read as a header
+// all the same: telling the two apart means tracking the parser's state, and an
+// error in that would leave a file unchecked.
+func patchPaths(patch string) []string {
+	var paths []string
+	for line := range strings.SplitSeq(patch, "\n") {
+		if header := patchHeaders.FindStringSubmatch(strings.TrimSpace(line)); header != nil {
+			paths = append(paths, header[1])
+		}
+	}
+	return paths
+}
 
 // refusedPatchCommand is refusedPatchPath asked of a shell command rather than
 // of the patch tool's own call. The tool is invocable from a shell, and the
@@ -267,12 +279,15 @@ func refusedPatchCommand(h *host, cwd, command string) (string, string, bool) {
 	return refusedPatchPath(cwd, command)
 }
 
+// patchToolAlias is the other spelling Codex intercepts in a shell command.
+const patchToolAlias = "applypatch"
+
 // runsPatchTool reports whether any command on this line is the patch tool. The
 // first word of a segment, by base name, so an absolute invocation counts and
 // the tool named as an argument to something else does not.
 func runsPatchTool(tool, command string) bool {
 	for _, segment := range denyrules.Segments(command) {
-		if filepath.Base(firstWord(segment)) == tool {
+		if name := filepath.Base(firstWord(segment)); name == tool || name == patchToolAlias {
 			return true
 		}
 	}
@@ -301,11 +316,7 @@ func firstWord(segment string) string {
 // Every header, not the first: a patch is a list of edits, and one that adds a
 // README and replaces an age key is refused for the second.
 func refusedPatchPath(cwd, patch string) (string, string, bool) {
-	for _, header := range patchHeaders.FindAllStringSubmatch(patch, -1) {
-		candidate := header[1]
-		if candidate == "" {
-			continue
-		}
+	for _, candidate := range patchPaths(patch) {
 		if pattern, denied := refusedSpelling(cwd, candidate); denied {
 			return candidate, pattern, true
 		}

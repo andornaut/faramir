@@ -173,16 +173,19 @@ func TestCodexRunsCommandsThroughOneTool(t *testing.T) {
 	}
 }
 
-// THE REFUSAL: an envelope that is not where the guard reads it is denied
-// rather than allowed. This is the only tool Codex writes files with and this
-// branch is the only thing refusing it a path, so a key that moved would leave
-// every patch unexamined and say nothing.
+// THE REFUSAL: an envelope that is not where the guard reads it, or that names
+// no file the guard can read, is denied rather than allowed. This is the only
+// tool Codex writes files with and this branch is the only thing refusing it a
+// path, so a key or a header that changed would leave every patch unexamined
+// and say nothing.
 func TestAPatchWithNoReadableEnvelopeIsRefused(t *testing.T) {
-	for _, name := range []string{"an empty command", "whitespace only"} {
-		command := ""
-		if name == "whitespace only" {
-			command = "  \n\t "
-		}
+	for name, command := range map[string]string{
+		"an empty command":        "",
+		"whitespace only":         "  \n\t ",
+		"no header":               "*** Begin Patch\n*** End Patch",
+		"an unknown header":       "*** Begin Patch\n*** Replace File: a.md\n+x\n*** End Patch",
+		"a header only in a body": "*** Begin Patch\n+*** Add File: a.md\n*** End Patch",
+	} {
 		got := guardOutput(t, []string{"--host", "codex"},
 			codexCall(t, applyPatchTool, "/srv/app", command))
 		out, ok := got["hookSpecificOutput"].(map[string]any)
@@ -202,10 +205,9 @@ func TestAPatchWithNoReadableEnvelopeIsRefused(t *testing.T) {
 	}
 }
 
-// A patch written with CRLF names the same file, and Go's `$` in multi-line
-// mode matches before the newline without consuming the carriage return. Left
-// on the capture it is part of the path, and a path rule is bounded at its
-// right edge, so the header would name the age key and match no rule about it.
+// A patch written with CRLF names the same file. A carriage return left on the
+// capture is part of the path, and a path rule is bounded at its right edge, so
+// the header would name the age key and match no rule about it.
 func TestAPatchHeaderIsReadWithEitherLineEnding(t *testing.T) {
 	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
 	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
@@ -217,6 +219,76 @@ func TestAPatchHeaderIsReadWithEitherLineEnding(t *testing.T) {
 	}
 	if strings.ContainsAny(path, "\r\n") {
 		t.Errorf("the path carries its line ending: %q", path)
+	}
+}
+
+// Codex trims Unicode whitespace from a line before it matches a header, so a
+// header is read whatever whitespace surrounds it.
+func TestAPatchHeaderIsReadInsideAnyWhitespace(t *testing.T) {
+	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
+	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
+
+	const key = "/etc/faramir/age.key"
+	for _, space := range []string{
+		" ", "\t", "\r", "\v", "\f", "\u0085", "\u00a0", "\u2003", "\u2028", "\u3000",
+	} {
+		for _, verb := range []string{"Add File", "Update File", "Delete File", "Move to"} {
+			header := "*** " + verb + ": " + key
+			for _, line := range []string{space + header, header + space} {
+				path, _, refused := refusedPatchPath("",
+					"*** Begin Patch\n*** Update File: README.md\n"+line+"\n*** End Patch")
+				if !refused {
+					t.Errorf("a patch with the header %q was not refused", line)
+				} else if path != key {
+					t.Errorf("header %q names %q, want %q", line, path, key)
+				}
+			}
+		}
+	}
+
+	// Codex also accepts the envelope inside a heredoc wrapper.
+	if _, _, refused := refusedPatchPath("", "<<'EOF'\n *** Begin Patch\n"+
+		" *** Delete File: "+key+"\n *** End Patch\nEOF\n"); !refused {
+		t.Error("an indented header inside a heredoc wrapper was not refused")
+	}
+}
+
+// An added or removed line is file content, whatever it quotes.
+func TestAChangedLineThatQuotesAHeaderIsNotAHeader(t *testing.T) {
+	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
+	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
+
+	const patch = "*** Begin Patch\n*** Update File: notes.md\n@@\n" +
+		"-*** Add File: /etc/faramir/age.key\n" +
+		"+ *** Delete File: /etc/faramir/age.key\n*** End Patch"
+	if path, _, refused := refusedPatchPath("", patch); refused {
+		t.Errorf("a changed line was read as a header naming %q", path)
+	}
+}
+
+// The header check is shared with a patch run from a shell. The refusal of a
+// patch without a header is not: `apply_patch --help` names no file either.
+func TestAShellPatchCommandIsRefusedOnlyForAHeader(t *testing.T) {
+	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
+	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
+
+	// Relative, so only the header check resolves it to a declared path.
+	indented := applyPatchTool + " <<'PATCH'\n*** Begin Patch\n" +
+		" *** Delete File: faramir/age.key\n*** End Patch\nPATCH"
+	if _, _, refused := refusedPatchCommand(hosts["codex"], "/etc", indented); !refused {
+		t.Error("an indented header in a shell patch was not refused")
+	}
+	// Codex intercepts the tool under both spellings.
+	alias := strings.Replace(indented, applyPatchTool, patchToolAlias, 1)
+	if _, _, refused := refusedPatchCommand(hosts["codex"], "/etc", alias); !refused {
+		t.Error("a patch run under the tool's other spelling was not checked")
+	}
+
+	got := guardOutput(t, []string{"--host", "codex"},
+		codexCall(t, bashTool, "/srv/app", applyPatchTool+" --help"))
+	out, _ := got["hookSpecificOutput"].(map[string]any)
+	if out["permissionDecision"] != "allow" {
+		t.Errorf("a shell command without a header was not allowed: %v", got)
 	}
 }
 

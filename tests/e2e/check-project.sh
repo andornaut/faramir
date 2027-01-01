@@ -269,6 +269,23 @@ else
   bad "no PreToolUse command in the codex hooks"
 fi
 
+# Antigravity runs a call whose hook fails, so its hook answers for a guard that
+# is not there as well as for one that is.
+hook=$(jq -r '.faramir.PreToolUse[0].hooks[0].command' "$HOME_OP/.gemini/config/hooks.json" 2>/dev/null)
+if [ -n "$hook" ] && [ "$hook" != null ]; then
+  agy_call='{"toolCall":{"name":"run_command","args":{"CommandLine":"echo hello","Cwd":"/home/op"}}}'
+  out=$(runuser -u $OP -- sh -c "$hook" <<<"$agy_call" 2>/dev/null)
+  jq -e '.decision == "allow" and (.overwrite.CommandLine | contains("wrap.sh"))' <<<"$out" >/dev/null 2>&1 \
+    && ok "antigravity: the registered hook rewrites an ordinary command through the wrapper" \
+    || bad "the registered antigravity hook did not rewrite the command: ${out:0:120}"
+  out=$(runuser -u $OP -- sh -c "${hook//\/usr\/local\/bin\/faramir//nonexistent/faramir}" <<<"$agy_call" 2>/dev/null); code=$?
+  [ $code -eq 0 ] && jq -e '.decision == "deny" and .reason != ""' <<<"$out" >/dev/null 2>&1 \
+    && ok "antigravity: and denies the call when the guard is missing" \
+    || bad "the antigravity hook lets a call run with no guard (exit $code): ${out:0:120}"
+else
+  bad "no PreToolUse command in the antigravity hooks"
+fi
+
 # The route the refusal names is a subcommand, not a server: nothing is
 # registered for it, and it answers from any directory.
 out=$(runuser -u $OP -- sh -c "cd /home/op/p-claude && timeout 10 /usr/local/bin/faramir refs" 2>&1 | head -2)

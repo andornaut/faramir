@@ -4,6 +4,11 @@ package agentcfg
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -93,6 +98,150 @@ func TestTheHookRegistrationNamesTheGuardAndTheDialect(t *testing.T) {
 	}
 	if entry.PreToolUse[0].Hooks[0].Timeout == 0 {
 		t.Error("the hook has no timeout, so a guard that stops answering hangs the agent")
+	}
+}
+
+// sharedHook renders the account-wide hook file against a binary in binDir, and
+// returns the file's bytes with its one handler.
+func sharedHook(t *testing.T, binDir string) (body []byte, command string, timeout int) {
+	t.Helper()
+	target := Targets[antigravityFamily]
+	for _, file := range target.AccountFiles {
+		if file.Path != antigravityAccountHooks {
+			continue
+		}
+		body, err := RenderData(file.Asset, PluginData{BinDir: binDir, Family: target.FamilyName()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		handlers := sharedHookHandlers(t, body)
+		if len(handlers) != 1 {
+			t.Fatalf("want one handler:\n%s", body)
+		}
+		return body, handlers[0].Command, handlers[0].Timeout
+	}
+	t.Fatalf("nothing writes %s", antigravityAccountHooks)
+	return nil, "", 0
+}
+
+type hookHandler struct {
+	Command string `json:"command"`
+	Timeout int    `json:"timeout"`
+}
+
+// sharedHookHandlers is every handler under faramir's own key.
+func sharedHookHandlers(t *testing.T, body []byte) []hookHandler {
+	t.Helper()
+	var doc map[string]struct {
+		PreToolUse []struct {
+			Hooks []hookHandler `json:"hooks"`
+		} `json:"PreToolUse"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatalf("%v\n%s", err, body)
+	}
+	var out []hookHandler
+	for _, group := range doc[antigravityHookKey].PreToolUse {
+		out = append(out, group.Hooks...)
+	}
+	return out
+}
+
+// guardLimit is the time the hook gives the guard, in seconds.
+var guardLimit = regexp.MustCompile(`timeout -s KILL (\d+) `)
+
+// Antigravity runs the call when a hook fails, so the command has to answer with
+// a deny and exit 0 whatever the guard does, and before the host's own timeout.
+func TestTheHookDeniesWhenTheGuardFails(t *testing.T) {
+	const payload = `{"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}`
+	// Backslashes, quotes, a percent sign and multibyte text reach the host as
+	// the guard wrote them.
+	const answer = `{"decision":"allow","overwrite":{"CommandLine":"printf '%s\\n' \"$HOME\" \u0001 Ёé"}}`
+	for _, tc := range []struct {
+		name, guard string
+		want        string // empty for a deny
+		silent      bool
+	}{
+		{name: "missing"},
+		{name: "exits nonzero", guard: "exit 2"},
+		{name: "partial answer then failure", guard: `printf '{"decision":"al'; exit 1`},
+		{name: "whole answer then failure", guard: `printf '{"decision":"allow"}'; exit 1`},
+		{name: "killed", guard: `kill -KILL $$`},
+		{name: "hangs", guard: `trap '' TERM; printf '{"decision":"al'; sleep 20`},
+		{name: "succeeds", guard: "cat <<'EOF'\n" + answer + "\nEOF", want: answer},
+		{name: "reads the payload", guard: "cat", want: payload},
+		{name: "succeeds with no answer", guard: "exit 0", silent: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			binDir := t.TempDir()
+			if tc.guard != "" {
+				stub := "#!/bin/sh\n[ \"$*\" = 'guard --host antigravity' ] || exit 64\n" + tc.guard + "\n"
+				if err := os.WriteFile(filepath.Join(binDir, BinaryName), []byte(stub), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, command, _ := sharedHook(t, binDir)
+			cmd := exec.Command("sh", "-c", guardLimit.ReplaceAllString(command, "timeout -s KILL 1 "))
+			cmd.Stdin = strings.NewReader(payload)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Errorf("the hook failed, so the call runs: %v", err)
+			}
+			if tc.want != "" || tc.silent {
+				if string(out) != tc.want {
+					t.Errorf("answer = %q, want the guard's own %q", out, tc.want)
+				}
+				return
+			}
+			var got struct {
+				Decision string `json:"decision"`
+				Reason   string `json:"reason"`
+			}
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatalf("answer = %q, want one JSON document: %v", out, err)
+			}
+			if got.Decision != "deny" || got.Reason == "" {
+				t.Errorf("answer = %s, want a deny with a reason", out)
+			}
+		})
+	}
+}
+
+func TestTheHookAnswersBeforeTheHostsTimeout(t *testing.T) {
+	_, command, timeout := sharedHook(t, "/usr/local/bin")
+	match := guardLimit.FindStringSubmatch(command)
+	if match == nil {
+		t.Fatalf("nothing limits the guard: %s", command)
+	}
+	if limit, err := strconv.Atoi(match[1]); err != nil || limit >= timeout {
+		t.Errorf("the guard may take %ss of the host's %ds, so a hang runs the call", match[1], timeout)
+	}
+}
+
+// A second init replaces the hook, whichever command the file carries, and
+// keeps a handler the operator added beside it.
+func TestInitReplacesTheSharedHook(t *testing.T) {
+	ours, command, _ := sharedHook(t, "/usr/local/bin")
+	for name, existing := range map[string]string{
+		"the guard run directly": "/usr/local/bin/faramir guard --host antigravity",
+		"the same command":       command,
+		"another limit and path": strings.Replace(guardLimit.ReplaceAllString(command,
+			"timeout -s KILL 3 "), "/usr/local/bin/", "/opt/bin/", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			merged, err := MergeJSON([]byte(`{"faramir":{"PreToolUse":[{"matcher":"*","hooks":[`+
+				`{"command":`+jsonString(existing)+`},{"command":"/opt/mine"}]}]}}`), ours, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, handler := range sharedHookHandlers(t, merged) {
+				got = append(got, handler.Command)
+			}
+			if len(got) != 2 || got[0] != "/opt/mine" || got[1] != command {
+				t.Errorf("handlers = %q, want the operator's and one of faramir's", got)
+			}
+		})
 	}
 }
 

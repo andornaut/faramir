@@ -26,7 +26,7 @@ func VersionNote(visudo string) string {
 		return ""
 	}
 	banner := strings.TrimSpace(firstLine(string(out)))
-	floor, older := "sudo 1.9.11", olderThanFloor(banner)
+	floor, older := "sudo 1.9.10", olderThanFloor(banner)
 	// bannerIsRs, not a substring: sudo-rs 0.2.2 answers visudo -V with
 	// "visudo version 0.2.2" and names no implementation, and that is exactly the
 	// release this note is most likely to be printed for.
@@ -46,7 +46,7 @@ func VersionNote(visudo string) string {
 }
 
 // olderThanFloor reports whether a version banner names a release without
-// noninteractive_auth: sudo before 1.9.11, sudo-rs before 0.2.9. A banner it
+// noninteractive_auth: sudo before 1.9.10, sudo-rs before 0.2.9. A banner it
 // cannot parse answers false, so an unrecognised sudo draws no note.
 func olderThanFloor(banner string) bool {
 	digits := func(s string) []int {
@@ -74,7 +74,7 @@ func olderThanFloor(banner string) bool {
 	if len(parts) < 3 {
 		return false
 	}
-	floor := []int{1, 9, 11}
+	floor := []int{1, 9, 10}
 	if bannerIsRs(banner) {
 		floor = []int{0, 2, 9}
 	}

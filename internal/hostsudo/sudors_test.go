@@ -25,15 +25,15 @@ func fakeVisudo(t *testing.T, version string) string {
 }
 
 // The note is about a version floor, so it belongs only where the version could
-// be the cause. noninteractive_auth arrived in sudo 1.9.11 and sudo-rs 0.2.9;
+// be the cause. noninteractive_auth arrived in sudo 1.9.10 and sudo-rs 0.2.9;
 // on anything newer a rejection is about the file, which visudo has already
 // explained, and a note would send an operator after an upgrade they do not need.
 func TestTheVersionNoteFiresOnlyWhereTheVersionIsTheCause(t *testing.T) {
 	for version, want := range map[string]string{
 		"sudo-rs 0.2.2":         "sudo-rs 0.2.9",
 		"sudo-rs 0.1.0":         "sudo-rs 0.2.9",
-		"Sudo version 1.9.5p2":  "sudo 1.9.11",
-		"Sudo version 1.8.31":   "sudo 1.9.11",
+		"Sudo version 1.9.5p2":  "sudo 1.9.10",
+		"Sudo version 1.8.31":   "sudo 1.9.10",
 		"sudo-rs 0.2.13":        "",
 		"visudo-rs 0.2.14":      "",
 		"Sudo version 1.9.15p5": "",
@@ -237,7 +237,7 @@ func TestTheProbeAgainstEveryRealBanner(t *testing.T) {
 
 // The version floor, against those same real banners: only a release below the
 // floor draws a note, and it names the right product's floor. noninteractive_auth
-// landed in sudo 1.9.11 and sudo-rs 0.2.9, so 0.2.9 itself is not below it.
+// landed in sudo 1.9.10 and sudo-rs 0.2.9, so 0.2.9 itself is not below it.
 func TestTheFloorAgainstEveryRealBanner(t *testing.T) {
 	for banner, wantFloor := range map[string]string{
 		"sudo-rs 0.2.2":         "sudo-rs 0.2.9", // below: noninteractive_auth not yet there
@@ -245,8 +245,9 @@ func TestTheFloorAgainstEveryRealBanner(t *testing.T) {
 		"sudo-rs 0.2.9":         "", // the floor itself: fine
 		"sudo-rs 0.2.14":        "",
 		"visudo version 0.2.10": "",
-		"Sudo version 1.9.5p2":  "sudo 1.9.11",
-		"Sudo version 1.9.11":   "",
+		"Sudo version 1.9.5p2":  "sudo 1.9.10",
+		"Sudo version 1.9.9":    "sudo 1.9.10", // below: the release before it
+		"Sudo version 1.9.10":   "",
 		"Sudo version 1.9.17p2": "",
 	} {
 		note := VersionNote(fakeVisudo(t, banner))

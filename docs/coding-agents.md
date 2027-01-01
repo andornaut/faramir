@@ -67,8 +67,11 @@ Faramir also writes those paths to the agent's own rule file where available:
 Where both the rule file and the hook exist, both apply. Claude Code and the
 hook each enforce deny rules in every permission mode, including
 `bypassPermissions`. The checks fail in different ways. If the hook is
-disabled, unreadable or too slow to respond, Claude Code can still block the
-path. The rule file also gives the operator a single record of the rules.
+disabled, Claude Code can still block the path. If the hook fails or times out,
+Claude Code 2.1.295 and later blocks the call, because faramir sets
+[`onFailure`](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)
+to `block`. On earlier versions only the rule file still applies. The rule file
+also gives the operator a single record of the rules.
 
 Start an absolute Claude Code path rule with two slashes. A single slash makes
 the path relative to the settings file. For example, `Read(/home/op/.age)` in
@@ -370,9 +373,11 @@ against the deny list. It never scans the patch body as a command line. That
 would block documentation quoting `rm /etc/faramir/config.toml`. It never
 rewrites the body either, because wrapping it would invalidate the patch.
 
-The guard refuses an `apply_patch` call if the expected field is missing
-or empty. Otherwise a renamed field would bypass the only path check on all the
-writes in the patch.
+The guard refuses an `apply_patch` call if the expected field is missing or
+empty, or if it finds no file header in the patch. Otherwise a renamed field or
+header would bypass the only path check on all the writes in the patch. It reads
+an indented header as a header, so it also refuses a patch whose context line
+quotes a header naming a declared path.
 
 You can also invoke the tool from a shell. The documented form puts the patch
 envelope in a heredoc. The guard splits the body into commands as usual, but a
@@ -448,11 +453,13 @@ in effect after the call. A trailing `&` streams output as on other agents.
 The hook registration covers every tool, including those other than
 `run_command`, so the guard refuses unreadable payloads from any tool.
 
-**Antigravity runs the call if the hook itself fails.** From
+**The hook denies the call if the guard fails.** From
 [CLI 1.5.25](https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md),
-a hook that is missing, times out or returns invalid JSON no longer blocks the
-call. The command's output is then not redacted. The CLI's rule file still
-blocks file tools, but the IDE has no second check.
+Antigravity runs a call whose hook fails to start, exits nonzero, times out or
+returns invalid JSON. The registered command therefore returns a deny when the
+guard is missing, fails or does not answer within 8 seconds. If you remove
+faramir without `faramir uninstall`, every call is denied until you delete the
+`faramir` entry from `~/.gemini/config/hooks.json`.
 
 The hook returns `overwrite` with `decision: allow`. Before CLI 1.5.30,
 Antigravity denied a call whose hook returned no decision ("tool call denied by pre-tool

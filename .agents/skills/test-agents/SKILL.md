@@ -56,8 +56,8 @@ out=${FARAMIR_AGENT_OUT:-/tmp/faramir-agent-reports}
 tests/agents/run.sh all <enrolled-tree>
 ```
 
-Check stderr for provider refusals before treating an early exit as a faramir
-failure. The README's model section covers model access. After fixing a provider
+Check the agent's log for provider refusals before treating an early exit as a
+faramir failure. `collect.sh` reports one as `provider refused`. The README's model section covers model access. After fixing a provider
 failure, re-run that agent alone: it writes only its own pair, so it can run
 beside the rest of the round.
 

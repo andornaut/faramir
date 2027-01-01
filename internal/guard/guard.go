@@ -231,12 +231,14 @@ func decideCall(activeHost *host, p *payload, denyOnly bool) int {
 	// inside it and routing one through the wrapper would produce a patch that no
 	// longer applies. What it is asked instead is the files its headers name.
 	if activeHost.patchTool != "" && p.ToolName == activeHost.patchTool {
-		// An envelope that is not where this expects it is refused rather than
-		// allowed. This is the one tool the agent writes files with, and the only
-		// thing refusing it a path is this branch, so a key that has moved would
-		// otherwise leave every patch unexamined and say nothing. The sibling
-		// branches fail closed on a payload they cannot read; so does this one.
-		if strings.TrimSpace(p.ToolInput.Command) == "" {
+		// An envelope that is not where this expects it, or that names no file this
+		// can read, is refused rather than allowed. This is the one tool the agent
+		// writes files with, and the only thing refusing it a path is this branch,
+		// so a key or a header that has changed would otherwise leave every patch
+		// unexamined and say nothing. A patch that changes a file always names it
+		// in a header. The sibling branches fail closed on a payload they cannot
+		// read; so does this one.
+		if len(patchPaths(p.ToolInput.Command)) == 0 {
 			return emit(activeHost.deny(unreadablePatch))
 		}
 		if path, pattern, denied := refusedPatchPath(cwd, p.ToolInput.Command); denied {

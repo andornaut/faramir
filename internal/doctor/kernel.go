@@ -77,18 +77,18 @@ func diagnoseUserns(report *Report, cfg *config.Config) {
 //
 // The daemons mark themselves undumpable, which refuses same-uid ptrace
 // whatever this setting says; this check is about everything else of that uid.
-// With ptrace_scope=0, the default on RHEL, Fedora and Arch, any process may
+// With ptrace_scope=0, the default on some distributions, any process may
 // attach to any other of the same uid, and the --allow-sudo executor unit
-// carries no seccomp filter to refuse the syscall: a filter forces
-// NoNewPrivileges= on, which makes sudo inert.
+// carries no seccomp filter to refuse the syscall: before systemd 255 a
+// filter forces NoNewPrivileges= on, which makes sudo inert.
 //
 // A warning rather than a failure, being a host-wide sysctl other software has
 // opinions about. N/a without a grant: that host's unit carries
-// SystemCallFilter=@system-service, which excludes @ptrace.
+// SystemCallFilter=@system-service, which excludes ptrace.
 func diagnosePtraceScope(report *Report, cfg *config.Config) {
 	if cfg == nil || cfg.Sudo.ExecUser == "" {
 		report.addf("ptrace scope", StatusNA, "no [sudo] section; the executor "+
-			"filter excludes @ptrace")
+			"filter excludes ptrace")
 		return
 	}
 	raw, err := os.ReadFile(ptraceScopeFile)

@@ -119,7 +119,7 @@ PrivateDevices=false
 StateDirectory={{.ExecUser}}
 #
 # EVERY seccomp-based directive is absent here, and that is not a preference.
-# systemd turns NoNewPrivileges= ON, overriding the line above, if any of
+# Before 255, systemd turns NoNewPrivileges= ON, overriding the line above, if any of
 # LockPersonality=, MemoryDenyWriteExecute=, PrivateDevices=true,
 # ProtectClock=, ProtectHostname=, ProtectKernelLogs=, ProtectKernelModules=,
 # ProtectKernelTunables=, RestrictAddressFamilies=, RestrictNamespaces=,
@@ -128,8 +128,9 @@ StateDirectory={{.ExecUser}}
 # NNP, so the two cannot both hold; and with NNP on, sudo is inert and this
 # host's grant reports "effective uid is not 0" on every task.
 #
-# So keeping one of them here does not harden this unit. It silently turns the
-# feature off. faramir-exec.service on a host without --allow-sudo keeps all of
+# So keeping one of them here does not harden this unit. On those releases it
+# silently turns the feature off, and on later ones the filters still bind an
+# approved root command. faramir-exec.service on a host without --allow-sudo keeps all of
 # them, which is the arrangement to prefer.
 #
 # What is left below is what bounds this uid without seccomp: a namespace, a

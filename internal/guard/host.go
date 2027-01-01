@@ -231,10 +231,9 @@ const applyPatchTool = "apply_patch"
 // the rest of the arguments are already there, and Cwd among them is the
 // directory the wrapper has to run in.
 //
-// The allow is load-bearing here for a different reason than on Claude Code: an
-// overwrite that arrives without a decision is not applied, the call is denied
-// outright ("tool call denied by pre-tool hook"), so without it no command in
-// any workspace would run. It approves nothing: the host applies the overwrite
+// The allow is needed here for a different reason than on Claude Code: before
+// CLI 1.5.30 an overwrite without a decision denies the call outright ("tool
+// call denied by pre-tool hook"). It approves nothing: the host applies the overwrite
 // and then runs its own permission check on the rewritten command. Both
 // measured on CLI 1.1.22; see docs/coding-agents.md#antigravity.
 func antigravityHost() *host {
@@ -274,8 +273,8 @@ func pluginHost() *host {
 		// The names the plugins hold as SHELL_TOOLS. Not a gate here: they say
 		// which calls carry a command and nothing else worth asking about.
 		shellTools: []string{"bash", "shell", "exec"},
-		// These hosts' own rule files are prompts rather than refusals, so a path
-		// is refused here. Asked of the guard rather than applied in the plugin:
+		// An operator's later rule can override these hosts' own rule files, so a
+		// path is refused here. Asked of the guard rather than applied in the plugin:
 		// the plugin decides nothing, and one implementation of a rule cannot
 		// drift from another.
 		refusesPaths: true,

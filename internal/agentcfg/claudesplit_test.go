@@ -29,7 +29,8 @@ func TestTheAccountAndTreeSettingsCarryTheSameRules(t *testing.T) {
 		Hooks struct {
 			PreToolUse []struct {
 				Hooks []struct {
-					Command string `json:"command"`
+					Command   string `json:"command"`
+					OnFailure string `json:"onFailure"`
 				} `json:"hooks"`
 			} `json:"PreToolUse"`
 		} `json:"hooks"`
@@ -54,6 +55,13 @@ func TestTheAccountAndTreeSettingsCarryTheSameRules(t *testing.T) {
 	}
 	if got, want := tree.Permissions.Deny, account.Permissions.Deny; !slices.Equal(got, want) {
 		t.Errorf("the two files refuse different things:\naccount: %v\ntree:    %v", want, got)
+	}
+
+	// Claude Code runs the call when a hook fails unless the hook says otherwise.
+	for name, s := range map[string]settings{"account": account, "tree": tree} {
+		if got := s.Hooks.PreToolUse[0].Hooks[0].OnFailure; got != "block" {
+			t.Errorf("the %s hook has onFailure %q, want block", name, got)
+		}
 	}
 
 	// And the hooks are the two halves they claim to be: the account's refuses

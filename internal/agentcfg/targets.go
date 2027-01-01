@@ -334,10 +334,9 @@ var Targets = map[string]*Target{
 		// first, and there is no default this is entitled to replace.
 		AccountFiles: []File{
 			{Path: ".config/opencode/opencode.json", Asset: "agent/permissions.json.tmpl", Mode: 0o640, Merge: true},
-			// And the plugin, which this host loads for every project. Its rule
-			// file above is not a refusal -- a "deny" is put to the operator as a
-			// prompt, and an autonomous run approves it -- so without this a tree
-			// nobody enrolled has nothing refusing its file tools.
+			// And the plugin, which this host loads for every project. A later
+			// rule of the operator's can override the rule file above, and it
+			// redacts nothing, so a tree nobody enrolled needs this as well.
 			{Path: ".config/opencode/plugin/faramir.js", Asset: pluginAsset, Mode: 0o640, NoRules: true},
 		},
 		Detect:           []string{".opencode", "opencode.json", "opencode.jsonc"},
@@ -421,8 +420,7 @@ var Targets = map[string]*Target{
 		AccountFiles: []File{
 			{Path: ".config/kilo/kilo.json", Asset: "agent/permissions.json.tmpl", Mode: 0o640, Merge: true},
 			// And the plugin, beside the rule file, for the reason opencode's is
-			// there: the rules are a prompt rather than a refusal, so without this a
-			// tree nobody enrolled has nothing refusing its file tools. This host
+			// there. This host
 			// reads a plugin from here and from ~/.kilocode/plugin; the one beside
 			// its own rule file is the one an operator finds when they look.
 			{Path: ".config/kilo/plugin/faramir.js", Asset: pluginAsset, Mode: 0o640, DefaultExport: true, NoRules: true},
