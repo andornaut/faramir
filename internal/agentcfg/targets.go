@@ -144,9 +144,6 @@ type File struct {
 	// It keeps the group from writing through the file and not from replacing it,
 	// unlink being a permission on the directory. See sharetree.Options.Keep.
 	Mode os.FileMode
-	// DefaultExport renders a plugin as a default-exported { id, server } rather
-	// than a named export. The one thing the two plugin hosts disagree about.
-	DefaultExport bool
 	// Merge updates a shared configuration. The default format is JSON.
 	Merge bool
 	// MergeTOML merges a named hook into a shared TOML document.
@@ -215,7 +212,8 @@ const (
 	piRoamPlugin = piRoamSource + "/faramir"
 	// The plugin the two plugin hosts load, written into a home by `init`. One
 	// asset: the two copies differ only in what the guard is asked, which is
-	// rendered.
+	// rendered. One file serves both of opencode's plugin APIs, version 2 reading
+	// plugin/ as well as plugins/.
 	pluginAsset = "agent/plugin.js.tmpl"
 	// Antigravity's own MCP registration. faramir writes none: the broker is
 	// reached through the binary, which is installed for the account and needs no
@@ -423,7 +421,7 @@ var Targets = map[string]*Target{
 			// there. This host
 			// reads a plugin from here and from ~/.kilocode/plugin; the one beside
 			// its own rule file is the one an operator finds when they look.
-			{Path: ".config/kilo/plugin/faramir.js", Asset: pluginAsset, Mode: 0o640, DefaultExport: true, NoRules: true},
+			{Path: ".config/kilo/plugin/faramir.js", Asset: pluginAsset, Mode: 0o640, NoRules: true},
 		},
 		// .kilocode is the legacy directory, still read.
 		Detect:     []string{".kilo", ".kilocode", "kilo.json", "kilo.jsonc"},

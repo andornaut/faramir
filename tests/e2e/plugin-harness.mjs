@@ -1,23 +1,41 @@
-// Drives one enrolled plugin's tool.execute.before hook the way its host does.
+// Drives one enrolled plugin's before hook the way its host does.
 //
 // One case per process, which is how the host loads a plugin.
 //
-// usage: node plugin-harness.mjs <plugin.js> <case>
+// usage: node plugin-harness.mjs <plugin.js> <api> <case>
+// api:   server (opencode version 1, Kilo Code) | setup (opencode version 2)
 // prints: PASS <case> <detail>  |  FAIL <case> <detail>
 
-const [pluginPath, name] = process.argv.slice(2);
+const [pluginPath, api, name] = process.argv.slice(2);
 
 const mod = await import(pluginPath);
-// opencode exports the factory by name; Kilo Code exports { id, server }.
-const factory = mod.faramir ?? mod.default?.server;
+const factory = mod.default?.[api];
 if (typeof factory !== "function") {
-  console.log(`FAIL ${name} the plugin exports no hook factory`);
+  console.log(`FAIL ${name} the plugin's default export has no ${api}`);
   process.exit(1);
 }
-const hooks = await factory();
-const before = hooks["tool.execute.before"];
+// The directory of the session, which version 2 hands the plugin.
+const location = { directory: process.cwd() };
+let before;
+if (api === "setup") {
+  let hook;
+  const register = async (event, fn) => {
+    if (event === "execute.before") hook = fn;
+  };
+  await factory({ location, tool: { hook: register } });
+  // One event in place of the input and output, and read back from it.
+  before =
+    hook &&
+    (async (input, output) => {
+      const event = { tool: input.tool, input: output.args };
+      await hook(event);
+      output.args = event.input;
+    });
+} else {
+  before = (await factory())["tool.execute.before"];
+}
 if (typeof before !== "function") {
-  console.log(`FAIL ${name} the plugin registers no tool.execute.before`);
+  console.log(`FAIL ${name} the plugin registers no before hook`);
   process.exit(1);
 }
 
@@ -80,6 +98,21 @@ switch (name) {
     );
     if (!r.threw) fail("a key named among several paths was opened");
     pass("a tool nobody listed is refused when a path it carries is protected");
+    break;
+  }
+  case "relative-path-resolved-in-the-session": {
+    // Version 2 only: its process is not in the session's directory.
+    location.directory = "/etc";
+    const args = { path: "faramir/age.key" };
+    const r = await call({ tool: "read" }, { args });
+    if (!r.threw) fail("the age key was opened by a relative path");
+    location.directory = "/tmp";
+    const elsewhere = await call({ tool: "read" }, { args });
+    if (elsewhere.threw)
+      fail(
+        `refused under another directory: ${elsewhere.message.slice(0, 80)}`,
+      );
+    pass("a relative path is resolved in the session's directory");
     break;
   }
   case "known-shell-without-command-throws": {

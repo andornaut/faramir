@@ -22,6 +22,45 @@ func TestAPayloadNamingNoToolIsRefusedInTheFlatDialect(t *testing.T) {
 	}
 }
 
+// opencode's patch tool, apply_patch in version 1 and patch in version 2, names
+// its files in the patch text rather than in an argument of their own.
+func TestAPluginHostsPatchIsRefusedTheFilesItNames(t *testing.T) {
+	for _, tc := range []struct {
+		name, cwd, text string
+		denied          bool
+	}{
+		{"a declared path", "", "*** Begin Patch\n*** Add File: /etc/faramir/age.key\n+x\n*** End Patch", true},
+		{"the last of several", "", "*** Begin Patch\n*** Delete File: a\n*** Update File: b\n" +
+			"*** Move to: /etc/faramir/age.key\n*** End Patch", true},
+		{"a relative path", "/etc", "*** Begin Patch\n*** Delete File: faramir/age.key\n*** End Patch", true},
+		{"no file this can read", "", "*** Begin Patch\n*** End Patch", true},
+		{"an ordinary file", "/srv", "*** Begin Patch\n*** Add File: a.txt\n" +
+			"+see /etc/faramir/age.key\n*** End Patch", false},
+	} {
+		for _, tool := range []string{"apply_patch", "patch"} {
+			body, err := json.Marshal(map[string]any{
+				"tool_name": tool, "cwd": tc.cwd, "tool_input": map[string]any{"patchText": tc.text},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := guardOutput(t, []string{"--host", "opencode"}, string(body))
+			if denied := got["decision"] == denyDecision; denied != tc.denied {
+				t.Errorf("%s, %s: answer = %v, want denied %v", tool, tc.name, got, tc.denied)
+			}
+		}
+	}
+}
+
+// A patch field beside a command does not stand in for the command's own checks.
+func TestAPatchFieldDoesNotExemptACommand(t *testing.T) {
+	got := guardOutput(t, []string{"--host", "opencode"},
+		`{"tool_name":"shell","tool_input":{"command":"ls","patchText":"*** Add File: a.txt"}}`)
+	if got["decision"] != "rewrite" {
+		t.Errorf("a command beside a patch field was not rewritten: %v", got)
+	}
+}
+
 // An editor tool names its verb under "command" and its file under another
 // key, so the file is asked about whether or not a command is carried.
 func TestAPathBesideACommandFieldIsStillRefused(t *testing.T) {

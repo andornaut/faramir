@@ -84,8 +84,11 @@ func decodeToolInput(data []byte) (*payload, error) {
 		p.ToolInput.Command = command
 	}
 	p.ToolInput.Args = argsOf(doc.ToolInput["args"])
-	if background, ok := doc.ToolInput["run_in_background"].(bool); ok {
-		p.ToolInput.InBackgd = background
+	// Claude Code's spelling, and the one opencode version 2's shell tool takes.
+	for _, key := range []string{"run_in_background", "background"} {
+		if background, ok := doc.ToolInput[key].(bool); ok && background {
+			p.ToolInput.InBackgd = true
+		}
 	}
 	return p, nil
 }
@@ -257,6 +260,19 @@ func patchPaths(patch string) []string {
 		}
 	}
 	return paths
+}
+
+// patchDenial is why a patch envelope is refused, or empty where it is not. One
+// naming no file this can read is refused: a header that has changed would
+// otherwise leave every patch unexamined and say nothing.
+func patchDenial(cwd, envelope string) string {
+	if len(patchPaths(envelope)) == 0 {
+		return unreadablePatch
+	}
+	if path, pattern, denied := refusedPatchPath(cwd, envelope); denied {
+		return fileAdviceFor(pattern, path)
+	}
+	return ""
 }
 
 // refusedPatchCommand is refusedPatchPath asked of a shell command rather than

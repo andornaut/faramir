@@ -68,12 +68,11 @@ func (r *runner) stepAgentConfig() error {
 	asTarget := func(target *agentcfg.Target) func(agentcfg.File) ([]byte, error) {
 		return func(file agentcfg.File) ([]byte, error) {
 			return agentcfg.RenderData(file.Asset, agentcfg.PluginData{
-				BinDir:        hostlayout.DefaultBinDir,
-				Agent:         target.Name,
-				Family:        target.FamilyName(),
-				Path:          file.Path,
-				DefaultExport: file.DefaultExport,
-				Layout:        r.layout,
+				BinDir: hostlayout.DefaultBinDir,
+				Agent:  target.Name,
+				Family: target.FamilyName(),
+				Path:   file.Path,
+				Layout: r.layout,
 			})
 		}
 	}

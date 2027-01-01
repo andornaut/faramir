@@ -282,6 +282,25 @@ func TestARunInBackgroundCallIsStreamedNotCaptured(t *testing.T) {
 	}
 }
 
+// opencode version 2's shell tool spells the same flag "background".
+func TestABackgroundCallOnAPluginHostIsStreamed(t *testing.T) {
+	for _, tc := range []struct {
+		background string
+		want       bool
+	}{{"true", true}, {"false", false}} {
+		got := guardOutput(t, []string{"--host", "opencode"},
+			`{"tool_name":"shell","tool_input":{"command":"npm run dev","background":`+tc.background+`}}`)
+		updated, _ := got["tool_input"].(map[string]any)
+		command, _ := updated["command"].(string)
+		if strings.Contains(command, "--stream ") != tc.want {
+			t.Errorf("background %s: command = %q, want streamed %v", tc.background, command, tc.want)
+		}
+		if updated["background"] != tc.want {
+			t.Errorf("background = %v, want it carried through", updated["background"])
+		}
+	}
+}
+
 // eval re-parses the quoted command in isolation, so it fails the way it would
 // have failed unwrapped rather than breaking the wrapper's own syntax.
 func TestAnIncompleteCommandIsStillWrappedSafely(t *testing.T) {

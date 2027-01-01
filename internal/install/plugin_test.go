@@ -18,20 +18,37 @@ import (
 // every command in the project refusing to run. Driven through node, skipped
 // where it is absent.
 
-// driver imports one plugin, calls its tool.execute.before, and prints what
-// happened. Which export to call is an argument, the two differing.
+// driver imports one plugin, calls its before hook, and prints what happened.
+// Which of the two plugin APIs to call it through is an argument.
 const driver = `
 import { pathToFileURL } from "node:url"
 
-const [, , modulePath, exportKind] = process.argv
-const module = await import(pathToFileURL(modulePath).href)
-const factory = exportKind === "default" ? module.default.server : module.faramir
-const hooks = await factory({})
-const input = JSON.parse(process.env.HOOK_INPUT)
-const output = JSON.parse(process.env.HOOK_OUTPUT)
+const [, , modulePath, api] = process.argv
+const plugin = (await import(pathToFileURL(modulePath).href)).default
+const { tool } = JSON.parse(process.env.HOOK_INPUT)
+const { args } = JSON.parse(process.env.HOOK_OUTPUT)
+
+async function throughServer() {
+  const output = { args }
+  const hooks = await plugin.server({})
+  await hooks["tool.execute.before"]({ tool }, output)
+  return output.args
+}
+
+async function throughSetup() {
+  const hooks = {}
+  await plugin.setup({
+    location: { directory: "/srv/session" },
+    tool: { hook: async (name, fn) => { hooks[name] = fn } },
+  })
+  const event = { tool, input: args }
+  await hooks["execute.before"](event)
+  return event.input
+}
+
 try {
-  await hooks["tool.execute.before"](input, output)
-  console.log(JSON.stringify({ ran: true, args: output.args }))
+  const ran = await (api === "setup" ? throughSetup() : throughServer())
+  console.log(JSON.stringify({ ran: true, args: ran }))
 } catch (err) {
   console.log(JSON.stringify({ ran: false, error: String(err.message) }))
 }
@@ -48,7 +65,7 @@ type hookResult struct {
 type pluginRig struct {
 	dir        string
 	modulePath string
-	exportKind string
+	api        string
 	cli        string
 	// payloadFile is the stand-in's stdin, so a test can check what the guard
 	// was asked about.
@@ -58,7 +75,7 @@ type pluginRig struct {
 	statusFile string
 }
 
-func newPluginRig(t *testing.T, agent, exportKind string) *pluginRig {
+func newPluginRig(t *testing.T, agent, api string) *pluginRig {
 	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
@@ -67,7 +84,7 @@ func newPluginRig(t *testing.T, agent, exportKind string) *pluginRig {
 	rig := &pluginRig{
 		dir:        dir,
 		modulePath: filepath.Join(dir, "plugin.mjs"),
-		exportKind: exportKind,
+		api:        api,
 		// Named faramir, being what the rendered plugin execs.
 		cli:         filepath.Join(dir, "faramir"),
 		payloadFile: filepath.Join(dir, "payload.json"),
@@ -82,10 +99,9 @@ func newPluginRig(t *testing.T, agent, exportKind string) *pluginRig {
 	// .mjs: a .js is CommonJS to node without a package.json. The bytes are the
 	// shipped ones otherwise.
 	body, err := agentcfg.RenderData("agent/plugin.js.tmpl", agentcfg.PluginData{
-		BinDir:        dir,
-		Agent:         agent,
-		Path:          ".test/plugin.js",
-		DefaultExport: exportKind == "default",
+		BinDir: dir,
+		Agent:  agent,
+		Path:   ".test/plugin.js",
 		// The path rules are compiled in, the way an enrolment renders them, and
 		// one rendered without them is not the file anybody installs. The same
 		// layout pi's rig uses, so the two agents' refusals are checked against
@@ -124,7 +140,7 @@ func (r *pluginRig) call(t *testing.T, tool string, args map[string]any) hookRes
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), "node", filepath.Join(r.dir, "driver.mjs"), r.modulePath, r.exportKind)
+	cmd := exec.CommandContext(t.Context(), "node", filepath.Join(r.dir, "driver.mjs"), r.modulePath, r.api)
 	cmd.Env = append(os.Environ(),
 		"HOOK_INPUT="+string(input),
 		"HOOK_OUTPUT="+string(output))
@@ -144,20 +160,22 @@ func (r *pluginRig) answers(t *testing.T, reply string) {
 	write(t, r.replyFile, reply, 0o644)
 }
 
-// plugins are the two hosts whose plugin is a shipped file of its own. Each
+// plugins are the two hosts whose plugin is a shipped file of its own, and the
+// plugin APIs each calls it through: version 1's server, version 2's setup. Each
 // test loops over them itself rather than through a helper, so a failure is
 // reported against the assertion that made it.
-var plugins = []struct{ agent, exportKind string }{
-	{"opencode", "named"},
-	{"kilocode", "default"},
+var plugins = []struct{ agent, api string }{
+	{"opencode", "server"},
+	{"opencode", "setup"},
+	{"kilocode", "server"},
 }
 
 // Applied to the arguments the host handed in, there being no document to
 // return.
 func TestPluginAppliesARewrite(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			rig.answers(t, `{"decision":"rewrite","tool_input":`+
 				`{"command":"source /usr/local/libexec/faramir/wrap.sh 'printenv'","description":"look"}}`)
 			got := rig.call(t, "bash", map[string]any{"command": "printenv", "description": "look"})
@@ -192,8 +210,8 @@ func TestPluginAppliesARewrite(t *testing.T) {
 // A refusal reaches the model as the error the tool call failed with.
 func TestPluginThrowsADenial(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			rig.answers(t, `{"decision":"deny","reason":"Blocked: use faramir run instead"}`)
 			got := rig.call(t, "bash", map[string]any{"command": "printenv ROUTER_PW"})
 			if got.Ran {
@@ -209,8 +227,8 @@ func TestPluginThrowsADenial(t *testing.T) {
 // Nothing written is a call the guard left alone, which runs unchanged.
 func TestPluginLeavesAnUnansweredCallAlone(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			got := rig.call(t, "bash", map[string]any{"command": "tail -f log &"})
 			if !got.Ran {
 				t.Fatalf("the command was refused: %s", got.Error)
@@ -226,8 +244,8 @@ func TestPluginLeavesAnUnansweredCallAlone(t *testing.T) {
 // would print whatever it found into the transcript.
 func TestPluginFailsClosed(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			t.Run("the guard exits non-zero", func(t *testing.T) {
 				write(t, rig.statusFile, "2", 0o644)
 				got := rig.call(t, "bash", map[string]any{"command": "ls"})
@@ -250,6 +268,29 @@ func TestPluginFailsClosed(t *testing.T) {
 					t.Errorf("result = %+v, want a refusal that may be retried", got)
 				}
 			})
+			t.Run("the guard hangs", func(t *testing.T) {
+				script, err := os.ReadFile(rig.cli)
+				if err != nil {
+					t.Fatal(err)
+				}
+				module, err := os.ReadFile(rig.modulePath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// The shipped limit, shortened so the test does not wait for it.
+				short := strings.Replace(string(module), "timeout: 10000", "timeout: 200", 1)
+				if short == string(module) {
+					t.Fatal("the plugin sets no limit this test can shorten")
+				}
+				write(t, rig.modulePath, short, 0o644)
+				write(t, rig.cli, "#!/bin/sh\nexec sleep 60\n", 0o755)
+				defer write(t, rig.modulePath, string(module), 0o644)
+				defer write(t, rig.cli, string(script), 0o755)
+				got := rig.call(t, "bash", map[string]any{"command": "ls"})
+				if got.Ran || !strings.Contains(got.Error, retryAdvice) {
+					t.Errorf("result = %+v, want a refusal that may be retried", got)
+				}
+			})
 			t.Run("the answer is not JSON", func(t *testing.T) {
 				write(t, rig.statusFile, "0", 0o644)
 				rig.answers(t, "not a decision\n")
@@ -261,6 +302,18 @@ func TestPluginFailsClosed(t *testing.T) {
 				rig.answers(t, `{"decision":"allow"}`)
 				if got := rig.call(t, "bash", map[string]any{"command": "ls"}); got.Ran {
 					t.Error("the command ran on a decision the plugin does not understand")
+				}
+			})
+			t.Run("the rewrite names no command", func(t *testing.T) {
+				rig.answers(t, `{"decision":"rewrite","tool_input":{"description":"look"}}`)
+				if got := rig.call(t, "bash", map[string]any{"command": "ls"}); got.Ran {
+					t.Error("the command ran as the model wrote it")
+				}
+			})
+			t.Run("a shell tool carries no command", func(t *testing.T) {
+				rig.answers(t, "")
+				if got := rig.call(t, "shell", map[string]any{"script": "ls"}); got.Ran {
+					t.Error("a shell call in a shape the plugin cannot read was let through")
 				}
 			})
 			t.Run("faramir is not installed", func(t *testing.T) {
@@ -289,8 +342,8 @@ func TestPluginFailsClosed(t *testing.T) {
 // The plugin decides none of that. What is asserted here is that it asks.
 func TestPluginPutsEveryToolToTheGuard(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			// Nothing to say about this call, which is what the guard answers for a
 			// tool it leaves alone.
 			rig.answers(t, "")
@@ -306,13 +359,37 @@ func TestPluginPutsEveryToolToTheGuard(t *testing.T) {
 	}
 }
 
+// Version 2 runs every directory's sessions in one server process, so the guard
+// cannot take the process's directory for the session's and has to be told it.
+// Version 1 sends none, its process running in the session's directory.
+func TestPluginTellsTheGuardTheSessionsDirectory(t *testing.T) {
+	for _, tc := range []struct {
+		api  string
+		want any
+	}{{"server", nil}, {"setup", "/srv/session"}} {
+		rig := newPluginRig(t, "opencode", tc.api)
+		rig.call(t, "read", map[string]any{"path": "a.txt"})
+		payload, err := os.ReadFile(rig.payloadFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sent map[string]any
+		if err := json.Unmarshal(payload, &sent); err != nil {
+			t.Fatalf("the guard was sent %q: %v", payload, err)
+		}
+		if sent["cwd"] != tc.want {
+			t.Errorf("%s: cwd = %v, want %v", tc.api, sent["cwd"], tc.want)
+		}
+	}
+}
+
 // And it applies what the guard answers, for a call carrying a path as much as
 // for one carrying a command. This is the whole of what these hosts have: the
 // rule file they read is a prompt rather than a refusal.
 func TestPluginAppliesTheGuardsRefusalOfAPath(t *testing.T) {
 	for _, plugin := range plugins {
-		t.Run(plugin.agent, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.exportKind)
+		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
+			rig := newPluginRig(t, plugin.agent, plugin.api)
 			rig.answers(t, `{"decision":"deny","reason":"faramir: /opt/conf/age.key is key material"}`)
 			got := rig.call(t, "read", map[string]any{"filePath": "/opt/conf/age.key"})
 			if got.Ran {

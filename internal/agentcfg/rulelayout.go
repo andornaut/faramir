@@ -313,9 +313,8 @@ type PluginData struct {
 	Agent  string
 	// Family is the tree enrolment this file belongs to, and what a registration
 	// shared by two agents names itself. See Target.Family.
-	Family        string
-	Path          string
-	DefaultExport bool
+	Family string
+	Path   string
 	// Layout is what the rule renderers take: this install's own directories and
 	// the paths its config names as linked or refused. Built from the selected
 	// config file, so a store moved into a home is the one refused rather than
@@ -332,12 +331,11 @@ func AssetFor(target *Target, file File, configFile string) ([]byte, error) {
 	return RenderData(file.Asset, PluginData{
 		// The compiled path, as uninstall and reload resolve it: a post-install
 		// command reads the binary where the install put it.
-		BinDir:        hostlayout.DefaultBinDir,
-		Agent:         target.Name,
-		Family:        target.FamilyName(),
-		Path:          file.Path,
-		DefaultExport: file.DefaultExport,
-		Layout:        RuleLayout(configFile),
+		BinDir: hostlayout.DefaultBinDir,
+		Agent:  target.Name,
+		Family: target.FamilyName(),
+		Path:   file.Path,
+		Layout: RuleLayout(configFile),
 	})
 }
 

@@ -137,9 +137,9 @@ func wrap(h *host, command string, p *payload) (string, bool) {
 	case backgrounded.MatchString(command):
 		return "source " + wrapScript() + " --stream " +
 			shellQuote(stripTrailingAmp(command)) + " &", true
-	// run_in_background hands the whole command to the host to background; it
-	// carries no "&" of its own, and the host reads its output later through
-	// BashOutput, which sees what the redactor already passed.
+	// run_in_background, or a plugin host's background, hands the whole command to
+	// the host to background; it carries no "&" of its own, and the host reads its
+	// output later from a buffer holding what the redactor already passed.
 	case p.ToolInput.InBackgd || h.backgroundTool != "" && p.ToolName == h.backgroundTool:
 		return "source " + wrapScript() + " --stream " + shellQuote(command), true
 	// Antigravity's run_command carries WaitMsBeforeAsync, after which the host

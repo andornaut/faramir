@@ -62,6 +62,11 @@ type host struct {
 	// nothing refuses it one.
 	patchTool string
 
+	// patchField is the input key a patch envelope arrives under on a host whose
+	// patch tool has a field of its own for it. By field rather than by tool name,
+	// which opencode changed between its versions.
+	patchField string
+
 	// runsInAgentCwd says this host starts the guard itself, from the directory
 	// the agent is working in, so this process's working directory is the one a
 	// relative path in a tool call is relative to and resolving one against it
@@ -278,6 +283,8 @@ func pluginHost() *host {
 		// the plugin decides nothing, and one implementation of a rule cannot
 		// drift from another.
 		refusesPaths: true,
+		// opencode's apply_patch in version 1 and patch in version 2.
+		patchField: "patchText",
 		// The plugin and the extension run inside the agent's own process and
 		// start the guard from there, so its working directory is the tree the
 		// call was made in.

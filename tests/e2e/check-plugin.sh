@@ -43,13 +43,16 @@ asModule() {
   printf '%s' "$copy"
 }
 
+# API is the plugin API the host calls the file through: server for opencode
+# version 1 and Kilo Code, setup for opencode version 2.
+API=server
 run() { # plugin-path, case
   local plugin; plugin=$(asModule "$1")
   local name=$2
   local out
   # stdout only, and the verdict line out of it: node warns on stderr that a .js
   # holding ESM is reparsed, which is its own business and not a verdict.
-  out=$(cd "$PROJECT" && timeout 30 node "$HARNESS" "$plugin" "$name" 2>/dev/null \
+  out=$(cd "$PROJECT" && timeout 30 node "$HARNESS" "$plugin" "$API" "$name" 2>/dev/null \
         | grep -E '^(PASS|FAIL) ' | head -1)
   case "$out" in
     PASS*) ok "${out#PASS }" ;;
@@ -96,13 +99,14 @@ rawStub() { # shell-body, plugin-path, case
   mv "$ASIDE" "$REAL"
 }
 
-for agent in opencode kilocode; do
+for host in opencode:server opencode:setup kilocode:server; do
+  agent=${host%:*} API=${host#*:}
   case $agent in
     opencode) plugin=$HOME_OP/.config/opencode/plugin/faramir.js ;;
     kilocode) plugin=$HOME_OP/.config/kilo/plugin/faramir.js ;;
   esac
 
-  head_ "$agent"
+  head_ "$agent, through $API"
   if [ ! -f "$plugin" ]; then
     /usr/local/bin/faramir enrol --agent "$agent" "$PROJECT" >/dev/null 2>&1
   fi
@@ -118,6 +122,7 @@ for agent in opencode kilocode; do
   # map being a prompt rather than a refusal on both of these agents.
   run "$plugin" other-tool-refused-key-material
   run "$plugin" other-tool-refused-by-shape
+  [ "$API" = setup ] && run "$plugin" relative-path-resolved-in-the-session
   run "$plugin" known-shell-without-command-throws
   run "$plugin" unlisted-tool-with-command-guarded
 
@@ -321,7 +326,7 @@ PLUGIN_UNDER_TEST=$(asModule "$HOME_OP/.config/opencode/plugin/faramir.js")
 export PLUGIN_UNDER_TEST
 rewritten=$(cd $PROJECT && node --input-type=module -e '
 const m = await import(process.env.PLUGIN_UNDER_TEST)
-const hooks = await (m.faramir ?? m.default.server)()
+const hooks = await m.default.server()
 const args = { command: "echo hunter2-correct-horse-battery" }
 await hooks["tool.execute.before"]({ tool: "bash" }, { args })
 process.stdout.write(args.command)

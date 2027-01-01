@@ -236,9 +236,22 @@ cannot start, exits nonzero, returns invalid JSON, omits the command from a
 rewrite or returns an unknown decision. A version mismatch can produce an
 unknown decision, so run `faramir init` [before enrolling any of these agents](operating.md#rules-a-command-does-not-state).
 
-**Faramir supports opencode version 1** (the `opencode-ai` package). Version 2
-[does not run version 1 plugins](https://opencode.ai/docs/migrate-v1/), so
-faramir neither blocks nor redacts there.
+**Faramir supports opencode 1.4.0 and later, and version 2.** The two versions
+have different plugin APIs and read the same plugin directory, so one file
+[serves both](https://opencode.ai/docs/build/plugins/migrate-v1). Version 2 also
+runs the plugin for subagents, background commands and the tools a script calls
+through `execute`.
+
+**opencode continues without a plugin it cannot load.** It logs the error, and
+nothing is then blocked or redacted. Release 1.3.0, for example, cannot load this
+plugin. In version 2, `opencode plugin list` shows `faramir` when the plugin is
+loaded and `-` in its place when it failed. An `opencode.json` can turn it off
+with `"plugins": ["-faramir"]`, including one in a project. `faramir doctor`
+checks the file's content and not whether opencode loaded it.
+
+**opencode's patch tool** (`apply_patch` in version 1, `patch` in version 2)
+names its files in the patch text. The guard checks those names as it does for
+[Codex](#codex), and refuses a patch in which it finds none.
 
 The JavaScript plugin for opencode and Kilo Code blocks calls by throwing an
 exception. Pi's TypeScript extension returns `{ block: true, reason

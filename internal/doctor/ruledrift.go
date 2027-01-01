@@ -163,12 +163,11 @@ func reportAgentCode(report *Report, home, configFile string) {
 				continue
 			}
 			ours, err := agentcfg.RenderData(file.Asset, agentcfg.PluginData{
-				BinDir:        hostlayout.DefaultBinDir,
-				Agent:         target.Name,
-				Family:        target.FamilyName(),
-				Path:          file.Path,
-				DefaultExport: file.DefaultExport,
-				Layout:        layout,
+				BinDir: hostlayout.DefaultBinDir,
+				Agent:  target.Name,
+				Family: target.FamilyName(),
+				Path:   file.Path,
+				Layout: layout,
 			})
 			if err != nil {
 				unread = append(unread, file.Shown())
