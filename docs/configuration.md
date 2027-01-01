@@ -2,6 +2,16 @@
 
 Faramir uses one [configuration file](operating.md#finding-the-install), by default `/etc/faramir/config.toml`. Each time you run `faramir init`, it writes the selected file from [the template](../etc/config.toml.tmpl). You can select the file with systemd drop-ins, but the configuration file itself doesn't support drop-ins.
 
+| Task                                            | Where to look                                                                                             |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Change the environment, timeouts or concurrency | [Flags, keys and defaults](#what-a-flag-sets)                                                             |
+| Limit memory per process or across commands     | [The two memory settings](#the-two-memory-settings)                                                       |
+| Check whether an edit survives an upgrade       | [What `init` keeps](#the-file-is-rewritten-on-every-init)                                                 |
+| Find the input, output or audit limits          | [Fixed limits](#what-is-not-a-key-at-all)                                                                 |
+| Use a credential another tool manages           | [`link add` and file permissions](#linked-secrets)                                                        |
+| Restrict access to a path or command            | [`block add`](#blocked-paths) and [strict mode](#refusing-every-mention-of-an-entry)                      |
+| Diagnose a missing ref or `no_secrets`          | [Broken links](#when-a-link-breaks) and [managed file failures](#when-the-broker-refuses-to-run-anything) |
+
 ## What bounds a brokered command
 
 Faramir has no command allowlist. These limits apply alongside [declared blocks](#blocked-paths) and the [memory settings](#the-two-memory-settings).
@@ -15,7 +25,7 @@ Faramir has no command allowlist. These limits apply alongside [declared blocks]
 
 ## The file is rewritten on every `init`
 
-Before rewriting the file, `init` reads the existing configuration. It keeps some values and regenerates the rest.
+To apply a manual edit to the running daemons, check [when to reload](operating.md#when-a-reload-is-needed). The next `init` reads the file before rewriting it.
 
 | Edited by hand                                       | Survives an `init`?                                                                                              | Why                                                                                                                                              |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -64,8 +74,6 @@ Sudo sets `HOME`, `PATH` and `SUDO_*` itself, so Faramir doesn't restore them. F
 ### Why `--secret-min-length` has a floor of 6
 
 The minimum is low because missing a secret is more dangerous than redacting ordinary text. If the broker rejects a value as too short, the redactor cannot hide it in output. A false match only obscures some of the operator's text. Even the default of 8 can match ordinary words such as `password`, which is eight characters long. See [what the gate is for](redaction.md#the-pipeline-in-order).
-
-Two more kinds of entries have no corresponding flag. `faramir link` writes [`[[secret.link]]`](#linked-secrets) entries and `faramir block` writes [`[[secret.block]]`](#blocked-paths) entries.
 
 ## What is derived
 
@@ -137,16 +145,16 @@ If you reuse a ref with a different file, type or key, Faramir rejects the chang
 
 ### `link add` asks everything before it writes
 
-`link add` never modifies the file to make a check pass. For a new link, it takes these steps in order:
+`link add` never modifies the file to make a check pass. For a new link, it runs these checks before saving the entry.
 
-0. Resolve any symlink. The group and access grant apply to the target, and all mode checks use the target's permissions.
-1. Reject the ref if an existing definition uses a different file, type or key.
-2. Check that the file exists.
-3. Read it as root to verify that the type and key select a value.
-4. Ask the running broker whether it already serves the ref.
-5. Check the file's ownership and mode.
-6. Read it again as the broker's account to verify that the account can access the value.
-7. Write the entry.
+1. Resolve any symlink. The group and access grant apply to the target, and all mode checks use the target's permissions.
+2. Reject the ref if an existing definition uses a different file, type or key.
+3. Check that the file exists.
+4. Read it as root to verify that the type and key select a value.
+5. Ask the running broker whether it already serves the ref.
+6. Check the file's ownership and mode.
+7. Read it again as the broker's account to verify that the account can access the value.
+8. Write the entry.
 
 For a symlink, Faramir also records the path you typed in a `[[secret.block]]` entry with `derived_from`. This protects both names because rules match the path in the command and your agent may use the original name. `link rm` removes the extra entry unless another link or `[[secret.block]]` entry still names the target.
 
@@ -154,7 +162,7 @@ If the path you typed is or contains an enrolled tree, Faramir reports that it s
 
 See [why Faramir reads the file twice in this order](integrations.md#linking-a-credential-another-tool-owns).
 
-Step 4 requires a running broker. `link add` stops if it cannot check for a duplicate because a conflict with the managed store would block every brokered command on the host. `refs` works even before you add your first secret. If the file has the wrong owner, group or mode, Faramir reports the commands to fix it without writing an entry.
+Step 5 requires a running broker. `link add` stops if it cannot check for a duplicate because a conflict with the managed store would block every brokered command on the host. `refs` works even before you add your first secret. If the file has the wrong owner, group or mode, Faramir reports the commands to fix it without writing an entry.
 
 Before rewriting the file, `init` reads the entries back. It reapplies every deny rule and checks each file again, catching any mode or group changes another tool made.
 

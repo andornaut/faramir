@@ -1,8 +1,8 @@
 # Coding agents
 
-All supported agents use the same guard and wrapper to check commands and redact output. Agents differ in where they route commands, which tool runs them, and which reply format and configuration paths they use. `faramir guard` supports all of these formats.
+Start with [the comparison table](#what-each-agent-gets) to see where commands are routed and which prompts change. For setup and verification, go to [opencode, Kilo Code and Pi](#opencode-kilo-code-and-pi), [Pi Roam](#pi-roam), [Claude Code](#claude-code), [Codex](#codex), [Mistral Vibe](#mistral-vibe) or [Antigravity](#antigravity).
 
-The [README](../README.md#supported-agents) lists the supported agents and the trade-offs of enrolling each one. [design.md](design.md#how-the-rewrite-works) explains how the rewrite works. [layout.md](layout.md) lists which file each agent reads.
+All supported agents use `faramir guard` and the same [shell wrapper](design.md#how-the-rewrite-works). The guard handles each agent's tool and reply formats. See [enrolment costs](../README.md#supported-agents) and [configuration files by agent](layout.md).
 
 ## What each agent gets
 

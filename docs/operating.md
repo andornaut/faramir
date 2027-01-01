@@ -1,6 +1,16 @@
 # Operating an install
 
-Use this guide to check and run your installation and control who can decrypt the store.
+| Task                                           | Start here                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Check what the broker loaded                   | `faramir status` and `faramir refs`                                                        |
+| Diagnose an installation or permission problem | [`sudo faramir doctor`](#checking-an-install)                                              |
+| Locate the active configuration                | [How commands select a file](#finding-the-install)                                         |
+| Grant project access or remove agent hooks     | [`share`, `enrol` and `unenrol`](#operator-commands)                                       |
+| Store, link or block a credential              | [Choose the right command](integrations.md#where-the-value-lives)                          |
+| Apply a change                                 | [When to reload](#when-a-reload-is-needed)                                                 |
+| Look up a run by `log_id`                      | [`sudo faramir logs LOG-ID`](#rules-a-command-does-not-state)                              |
+| Approve or reject a sudo request               | [Watch for requests](escalation.md#what-happens-when-a-command-runs-sudo)                  |
+| Prepare for key loss or host failure           | [Add a reader](#adding-a-reader) and [back up the installation](#backing-up-and-restoring) |
 
 ## Checking an install
 
@@ -73,7 +83,8 @@ Overriding the file path does not prevent a command from contacting the broker. 
 
 - In an enrolled tree, faramir writes Claude Code's machine-specific paths to `.claude/settings.local.json`. It leaves `.claude/settings.json` alone because Claude Code shares `settings.json` with your team. Account-wide rules go to `~/.claude/settings.json`.
 - Codex reads `.codex/hooks.json` in the tree for project hooks and the same relative path in the home directory for account-wide hooks.
-- Git does not ignore either project file by default. Enrolment warns you if no ignore rule covers a file.
+- Mistral Vibe uses `.vibe/hooks.toml` in the tree and in the agent account's home.
+- Git does not ignore these project files by default. Enrolment warns you if no ignore rule covers a file.
 - Faramir combines instructions for all enabled harnesses in one shared project block between `<!-- BEGIN faramir: credentials -->` and `<!-- END faramir: credentials -->`. It leaves other project instruction files unchanged.
 - Only new files take their owner from the run. Existing files keep their group too, except in a tree where the client group must be able to read the hook file. Faramir sets rules, hooks and plugins to `0640` in a tree. In the home directory it only removes permissions beyond that mode. Existing instruction files keep their mode. Only new files in a rules directory get the frontmatter the agent needs to load them.
 
@@ -198,7 +209,7 @@ faramir writers. Privileged tools that ignore the lock can still race them.
 - **Run `init` before enrolling a tree with opencode, Kilo Code or pi.** Their plugins fail closed. If the binary predates support for that agent, the plugin blocks every command in the tree to prevent unredacted output. [What those plugins ask the guard](coding-agents.md#opencode-kilo-code-and-pi).
 - **Child environment.** The broker starts with `[command.env]`, adds the SSH agent socket and the configured `FARAMIR_OPERATOR` when available, then injects requested values. The executor supplies its own `HOME` if none was set.
 - **Interactive prompts fail rather than hang.** Stdin is `/dev/null` unless you pipe input through `faramir run -i`. The child never gets a controlling terminal. Prompts that fall back to stderr are redacted and recorded. Those written only to `/dev/tty` are lost ([why](redaction.md#why-a-pty-and-not-a-pipe)). A prompt reading piped input consumes the first line instead of waiting for a passphrase. Use non-interactive flags.
-- **Output is truncated at the configured limit.** The audit record keeps the beginning and end and reports how many bytes it omitted.
+- **Brokered command output has a [fixed limit of 256 KiB](configuration.md#what-is-not-a-key-at-all).** The audit record keeps the beginning and end and reports how many bytes it omitted.
 - **The audit log rotates weekly** or earlier at 16MB. logrotate keeps 8 compressed copies. The record cap limits individual records only. `doctor` fails when logrotate is not installed, when `/etc/logrotate.d/faramir` is absent or unreadable, or when the rule names a log the broker does not write. It warns when logrotate's state shows the rule has never been applied. Rotating some other way makes `doctor` fail on that host.
 - **A command needs an audit start record.** Before execution, the broker checks available space and writes the start record. If either step fails, the broker refuses the command with `no_audit`. If the completion record fails after execution, `audit_failed` preserves the redacted output and actual outcome while the CLI exits nonzero. Verify the command's effects before retrying.
 - **The audit log excludes secret values.** Faramir redacts output and `argv` before recording them.
@@ -280,13 +291,13 @@ A second reader and a backup cover different losses, and neither replaces the ot
 
 ## Backing up and restoring
 
-Back up the entire config directory. A full restore needs the age key, creation rule and ciphertext together in `/etc/faramir`.
+Back up the entire [config directory](#finding-the-install). A full restore needs the age key, creation rule and ciphertext together. These commands assume the default directory, `/etc/faramir`.
 
 ```bash
 sudo tar czf faramir-backup.tgz -C / etc/faramir
 ```
 
-To rebuild a lost host, install the binary, extract the archive and run `init`:
+To rebuild a lost host, install the binary, extract the archive and run `init` with the operator's account name. For a custom directory, check [how `init` selects the config file](#finding-the-install) before running it. Include `--allow-sudo` if you intend to restore the [sudo grant](escalation.md#the-decision-is-made-at-init-per-host).
 
 ```bash
 sudo tar xzf faramir-backup.tgz -C /

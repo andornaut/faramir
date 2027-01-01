@@ -2,7 +2,9 @@
 
 Brokered commands run as `faramir-exec`, which has no sudo access by default. If a playbook also needs root to configure the controller, you must skip the controller with `--limit '!controller'`. To let a run request approval without changing the uid boundary, use `sudo faramir init --allow-sudo`.
 
-See [design.md](design.md#allowing-sudo-on-the-controller) for the reasoning and [operating.md](operating.md#operator-commands) for the commands to approve or reject requests.
+Before enabling sudo, review [what one approval covers](#one-question-per-run-and-what-to-expect) and [which sandbox restrictions the grant removes](#what-escalation-costs-beyond-the-grant). See [the design rationale](design.md#allowing-sudo-on-the-controller).
+
+For a pending request, [answer from a terminal the agent cannot control](#what-happens-when-a-command-runs-sudo). The [command reference](operating.md#operator-commands) lists the options for approving or rejecting a request.
 
 ## The decision is made at `init`, per host
 
