@@ -15,14 +15,14 @@ import (
 // These tests cover Codex's recorded hook identity and each trust state that
 // prevents a configured hook from running.
 
-// The identities Codex 0.151.0 recorded for the two halves of an enrolment, as
+// The identities Codex 0.180.0 computes for the two halves of an enrolment, as
 // the shipped assets render them at the default bin directory: matcher "*",
 // timeout 10, async unset. Golden because the identity is Codex's to define and
 // nothing in this repository can derive it: an encoding that drifts from these
 // would report a trusted hook as modified on every host.
 const (
-	accountHookHash = "sha256:d0dd8643cb752f595e5c6b4e111da2128666bd0c6c66f5b3d0e4365eeacf7907"
-	treeHookHash    = "sha256:1c5598a904eb33a91c90a8790392a5d43d5df6c5a89dc0b9d407f8215db99234"
+	accountHookHash = "sha256:4dd1a0bd3423abed3f61951444c7f8ad9a117a369991c8e5ead3016737c23c87"
+	treeHookHash    = "sha256:1c07e9c38d1c3d21d38d5f406588e050ead70f6cd13d42e7767751309f07bfd9"
 )
 
 // star is the matcher both halves register under, addressable so a test can
@@ -36,6 +36,15 @@ func seconds(count int64) *int64 {
 	return new(count)
 }
 
+// registered is the command the assets register, with the flags that tell the
+// two halves apart.
+func registered(flags string) string {
+	return "sh -c 'out=$(timeout -s KILL 8 " + hostlayout.DefaultBinDir +
+		"/faramir guard --host codex" + flags + `) && printf %s "$out" && exit 0; ` +
+		`echo "faramir: call not made: the guard did not answer. ` +
+		`Do not make the call again: tell the operator." >&2; exit 2'`
+}
+
 // The hash faramir computes is the one Codex records, or every hook reads as
 // modified and doctor fails a host that is doing its job. Both halves, the two
 // differing only in the approval flag.
@@ -47,12 +56,12 @@ func TestTrustHashIsWhatCodexRecords(t *testing.T) {
 	}{
 		{
 			name:    "the account-wide hook",
-			command: hostlayout.DefaultBinDir + "/faramir guard --host codex --deny-only",
+			command: registered(" --deny-only"),
 			want:    accountHookHash,
 		},
 		{
 			name:    "the tree's hook",
-			command: hostlayout.DefaultBinDir + "/faramir guard --host codex",
+			command: registered(""),
 			want:    treeHookHash,
 		},
 	} {
@@ -165,13 +174,17 @@ func TestTrustHashNormalizesTheHookCodexParsed(t *testing.T) {
 func TestGuardHooksAreKeyedByWhereTheySit(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "hooks.json")
+	command, err := json.Marshal(registered(""))
+	if err != nil {
+		t.Fatal(err)
+	}
 	writeCodexFile(t, path, `{
 	  "hooks": {
 	    "PreToolUse": [
 	      {"matcher": "Bash", "hooks": [{"type": "command", "command": "/opt/audit", "timeout": 5}]},
 	      {"matcher": "*", "hooks": [
 	        {"type": "command", "command": "/opt/notify"},
-	        {"type": "command", "command": "`+hostlayout.DefaultBinDir+`/faramir guard --host codex", "timeout": 10}
+	        {"type": "command", "command": `+string(command)+`, "timeout": 10}
 	      ]}
 	    ]
 	  }

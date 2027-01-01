@@ -78,7 +78,7 @@ func TestTheTwoHalvesOfACodexEnrolmentDifferByTheApproval(t *testing.T) {
 			t.Errorf("%s does not name the dialect, so the reply is in a shape Codex "+
 				"ignores: %q", tc.path, tc.command)
 		}
-		if !strings.HasPrefix(tc.command, hostlayout.DefaultBinDir+"/faramir guard") {
+		if !strings.Contains(tc.command, " "+hostlayout.DefaultBinDir+"/faramir guard ") {
 			t.Errorf("%s does not run the installed guard: %q", tc.path, tc.command)
 		}
 	}

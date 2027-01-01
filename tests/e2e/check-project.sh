@@ -265,6 +265,12 @@ if [ -n "$hook" ] && [ "$hook" != null ]; then
   [ -z "$(tr -d '[:space:]' <<<"$out")" ] \
     && ok "and leaves an ordinary patch alone rather than rewriting it" \
     || bad "an ordinary patch was answered, so what applies is not what the model wrote: ${out:0:120}"
+  # Codex runs a call whose hook fails, except on exit 2 with a reason.
+  out=$(printf '{"tool_name":"Bash","tool_input":{"command":"echo hello"}}' \
+    | runuser -u $OP -- sh -c "${hook//\/usr\/local\/bin\/faramir//nonexistent/faramir}" 2>&1 >/dev/null); code=$?
+  [ $code -eq 2 ] && grep -q 'the guard did not answer' <<<"$out" \
+    && ok "and blocks the call when the guard is missing" \
+    || bad "the codex hook lets a call run with no guard (exit $code): ${out:0:120}"
 else
   bad "no PreToolUse command in the codex hooks"
 fi

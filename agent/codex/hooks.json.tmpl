@@ -21,6 +21,13 @@ what puts apply_patch and the file tools in front of the deny list at all.
 
 Codex does not run a hook it has not been told to trust, and says nothing when
 it skips one. See the note `faramir init` prints.
+
+Codex runs the call when a hook fails, except on exit 2 with a reason on stderr,
+so the command exits 2 whenever the guard does not exit 0. The guard's limit is
+below "timeout", which is where Codex stops waiting. `sh -c` because Codex hands
+the command to the account's own shell, which may not be a POSIX one. Nothing
+inside the single quotes may contain one. mergejson.go recognises the command by
+how it starts.
 */ -}}
 {
   "hooks": {
@@ -30,7 +37,7 @@ it skips one. See the note `faramir init` prints.
         "hooks": [
           {
             "type": "command",
-            "command": {{ quote (printf "%s/faramir guard --host codex --deny-only" .BinDir) }},
+            "command": {{ quote (printf `sh -c 'out=$(timeout -s KILL 8 %s/faramir guard --host codex --deny-only) && printf %%s "$out" && exit 0; echo "faramir: call not made: the guard did not answer. Do not make the call again: tell the operator." >&2; exit 2'` .BinDir) }},
             "timeout": 10
           }
         ]

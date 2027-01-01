@@ -469,7 +469,7 @@ head_ "6. a Codex hook nothing has been told to trust"
 # an enrolled tree carries.
 CODEX_HOOK=/home/op/p-codex/.codex/hooks.json
 CODEX_CFG=/home/op/.codex/config.toml
-CODEX_ROUTING_HASH=sha256:1c5598a904eb33a91c90a8790392a5d43d5df6c5a89dc0b9d407f8215db99234
+CODEX_ROUTING_HASH=sha256:1c07e9c38d1c3d21d38d5f406588e050ead70f6cd13d42e7767751309f07bfd9
 CODEX_KEY="$CODEX_HOOK:pre_tool_use:0:0"
 
 # Nothing else writes this file: Codex is not installed here. Kept aside anyway,

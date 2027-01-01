@@ -359,6 +359,10 @@ requires enrolment. Codex always reads `~/.codex/hooks.json`. In an enrolled
 tree it also loads the routing hook from `.codex/hooks.json`. Codex starts both hooks concurrently. The
 only extra work is a second pass over the deny list.
 
+**The hooks block the call if the guard fails.** Codex runs a call whose hook
+fails or times out, so the registered command exits with the blocking status
+when the guard is missing, fails or does not answer within 8 seconds.
+
 **There is no rule file.** Codex's `.rules` files define an exec policy for
 commands. They cannot name a path to say "not this file". Codex's
 [permission profiles](https://learn.chatgpt.com/docs/permissions) can deny a

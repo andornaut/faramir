@@ -194,10 +194,14 @@ func runsBinary(element any) bool {
 	return namesBinary(value["command"])
 }
 
-// failClosedPrefix starts the command line that answers for a guard that failed,
-// which is the one hook command whose first word is not the binary. The limit
-// and the guard's own command line follow. See agent/antigravity/hooks.json.tmpl.
-const failClosedPrefix = "if out=$(timeout -s KILL "
+// failClosedPrefixes start the command lines that answer for a guard that
+// failed, which are the hook commands whose first word is not the binary. The
+// limit and the guard's own command line follow. See
+// agent/antigravity/hooks.json.tmpl and agent/codex/hooks.json.tmpl.
+var failClosedPrefixes = []string{
+	"if out=$(timeout -s KILL ",
+	"sh -c 'out=$(timeout -s KILL ",
+}
 
 // namesBinary reads a "command" value in either shape the agents write: a
 // string holding the whole command line, which is what a hook registration is,
@@ -209,8 +213,11 @@ const failClosedPrefix = "if out=$(timeout -s KILL "
 func namesBinary(value any) bool {
 	switch command := value.(type) {
 	case string:
-		if guarded, ok := strings.CutPrefix(command, failClosedPrefix); ok {
-			_, command, _ = strings.Cut(guarded, " ")
+		for _, prefix := range failClosedPrefixes {
+			if guarded, ok := strings.CutPrefix(command, prefix); ok {
+				_, command, _ = strings.Cut(guarded, " ")
+				break
+			}
 		}
 		program, _, _ := strings.Cut(command, " ")
 		return isBinary(program)
