@@ -46,7 +46,7 @@ Faramir blocks declared paths for every agent through a hook, plugin or extensio
 - Codex's `.rules` files control command execution and cannot specify paths.
 - In opencode and Kilo Code, `deny` entries prompt for approval. Autonomous runs approve them.
 
-**Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. Both use the hook to block file tools that name key material. Only the CLI also uses a rule file. See [how Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity).
+**Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. The hook also routes shell commands through the broker to redact their output. Both use it to block file tools that name key material. Only the CLI also uses a rule file. See [how Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity).
 
 > [!IMPORTANT]
 > **For Codex, you must trust the hooks and disable its sandbox.** Codex skips new or changed hooks you haven't trusted and prints a startup warning directing you to `/hooks`. In each affected project, open `/hooks` in Codex, review the hooks and trust them. Review them again whenever their definitions change. Both installation and enrolment print reminders until Codex trusts every hook they wrote.
@@ -114,7 +114,7 @@ See [which renderings match](docs/redaction.md#the-pipeline-in-order) and [why b
 
 ### The audit log
 
-The audit log records command attempts: what was requested, which refs were used, and the outcome. It stores tokens in place of values. Only the broker and root can read the log, and logrotate limits its size.
+The audit log records command attempts: what was requested, which refs were used, and the outcome. It stores tokens in place of the values the broker recognises, with [the same limits as command output](docs/redaction.md#the-audit-log-is-redacted-too). Only the broker and root can read the log, and logrotate limits its size.
 
 - An accepted command normally has two records with the same `log_id`: `run_started` before execution and `run` at completion. A request refused before execution may have only a `run` record.
 - If the broker cannot write to the log or record the start, it returns `no_audit` without running the command. There may be no audit record. If recording completion fails, the broker returns `audit_failed` with the command's output and outcome, and the CLI exits nonzero. Check what the command changed before retrying.

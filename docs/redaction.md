@@ -208,7 +208,7 @@ The rule "no child prints the age key" depends on access controls. Even if the m
 
 The broker records output _after_ redaction, so the log contains the same tokens the agent saw. It also redacts `argv` on receipt because a caller can put a value there even though the broker never does. Without redaction, the log would be the only place the system writes plaintext credentials to disk, with no bound on the amount. Backups and log shippers can copy files from `/var/log` without preserving the `0600` mode.
 
-The log cannot tell you whether a matched value was current or stale. Compare the ref at the source. If a value refused at load reaches the output, the log contains it in plaintext. `--check` names every such ref.
+The log cannot tell you whether a matched value was current or stale. Compare the ref at the source. If a value refused at load reaches the output or `argv`, the log contains it in plaintext. `--check` names every such ref. The same applies to a value the broker never loaded, and the log keeps any transformation the matcher does not recognise.
 
 ## Deliberately not done
 
