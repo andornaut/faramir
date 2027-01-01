@@ -6,6 +6,11 @@
 
 Faramir is a secrets broker for AI coding agents. It runs commands that need credentials under a separate uid, supplies the values through the environment and redacts the output before the agent sees it.
 
+> [!IMPORTANT]
+> The broker redacts managed values from command output. It does not contain a compromised agent.
+
+[Get started on Linux](#getting-started) or [review the limits of redaction](#what-it-protects-against). In this example, `faramir://home/router/admin` names a stored credential. The command receives its value and the agent sees a token.
+
 ```console
 $ faramir run --env ROUTER_PW=faramir://home/router/admin -- printenv ROUTER_PW
 «SECRET:home/router/admin»
@@ -21,23 +26,19 @@ The guard blocks declared paths and commands for every agent. With routing enabl
 
 **Enrolling a tree disables Bash permission prompts in Claude Code and Codex.** Both agents treat the hook's decision as final, so a hook that rewrites a command must also approve it. Bash then runs every command outside the deny list without prompting. `faramir init` installs a deny-only hook in your home. Run `faramir enrol` to install the routing hook only in trees where you accept this change.
 
-| Agent                                                             | Registered in                                                                                                                                                                                         | Enrolment cost                                                                                                                                                                                 |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Antigravity CLI](https://antigravity.google/docs/cli/) (`agy`)   | `PreToolUse` hook in `~/.gemini/config/hooks.json`; deny rules in `~/.gemini/antigravity-cli/settings.json`; credentials section in the tree's `AGENTS.md` and `~/.gemini/GEMINI.md`                  | None. The CLI checks permissions on the rewritten command. The hook cannot grant approval, so the same prompts still appear. [What a wrapped command costs](docs/coding-agents.md#antigravity) |
-| [Antigravity IDE](https://antigravity.google/)                    | The same hook and files. The IDE lacks an account-wide rule file, so the hook enforces restrictions on file tools.                                                                                    | None                                                                                                                                                                                           |
-| [Claude Code](https://claude.com/product/claude-code)             | Deny rules and a deny-only `PreToolUse` hook in `~/.claude/settings.json`; in the tree, the routing hook in `.claude/settings.local.json` and a shared credentials section in `AGENTS.md`             | Bash runs without prompts in enrolled trees. The deny list covers only credential disclosure and commands acting on the install. [Cost per permission mode](docs/coding-agents.md#claude-code) |
-| [Codex](https://developers.openai.com/codex/cli/)                 | A deny-only `PreToolUse` hook in `~/.codex/hooks.json`; in the tree, the routing hook in `.codex/hooks.json` and a credentials section in `AGENTS.md`                                                 | With approvals enabled, Codex behaves like Claude Code. Codex has no path rule file, so only the hook blocks file tools, including `apply_patch`.                                              |
-| [Kilo Code](https://kilo.ai/)                                     | [`tool.execute.before` plugin](https://kilo.ai/docs/automate/extending/plugins) in `~/.config/kilo/plugin/`, loaded by the CLI and the VS Code extension; deny patterns in `~/.config/kilo/kilo.json` | None. A plugin cannot grant approval.                                                                                                                                                          |
-| [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) (`mistral`) | Deny-only hook in `~/.vibe/hooks.toml`, routing hook in the project's `.vibe/hooks.toml`, and credentials sections in the home and project `AGENTS.md` files                                          | Vibe still applies its approval policy. Routing requires a trusted project. [Setup and verification](docs/coding-agents.md#mistral-vibe)                                                       |
-| [opencode](https://open-code.ai/)                                 | [The same plugin API](https://open-code.ai/en/docs/plugins) in `~/.config/opencode/plugin/`; deny patterns in `~/.config/opencode/opencode.json`                                                      | Same as Kilo Code                                                                                                                                                                              |
-| [Pi](https://pi.dev/)                                             | [`tool_call` extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) in `~/.pi/agent/extensions/`                                                         | None. Pi loads the extension from your home for every project, even untrusted ones.                                                                                                            |
-| [Pi Roam](https://pi.dev/) (`pi-roam`)                            | Device policy `/etc/pi/pi.d/faramir.json` requires the plugin on every local Pi Roam server. The credentials section is in `~/.config/pi/AGENTS.md`.                                                  | None. The plugin grants no approvals. [Setup and limits](docs/coding-agents.md#pi-roam)                                                                                                        |
+| Agent                                                             | Enrolment cost                                                                                                                                                                                 |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Antigravity CLI](https://antigravity.google/docs/cli/) (`agy`)   | None. The CLI checks permissions on the rewritten command. The hook cannot grant approval, so the same prompts still appear. [What a wrapped command costs](docs/coding-agents.md#antigravity) |
+| [Antigravity IDE](https://antigravity.google/)                    | None. The IDE relies on the hook to block file tools.                                                                                                                                          |
+| [Claude Code](https://claude.com/product/claude-code)             | Bash runs without prompts in enrolled trees. The deny list covers only credential disclosure and commands acting on the install. [Cost per permission mode](docs/coding-agents.md#claude-code) |
+| [Codex](https://developers.openai.com/codex/cli/)                 | With approvals enabled, Codex behaves like Claude Code. Codex has no path rule file, so only the hook blocks file tools, including `apply_patch`.                                              |
+| [Kilo Code](https://kilo.ai/)                                     | None. The [`tool.execute.before` plugin](https://kilo.ai/docs/automate/extending/plugins) cannot grant approval in the CLI or VS Code extension.                                               |
+| [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) (`mistral`) | Vibe still applies its approval policy. Routing requires a trusted project. [Setup and verification](docs/coding-agents.md#mistral-vibe)                                                       |
+| [opencode](https://open-code.ai/)                                 | Same as Kilo Code. Both use [the same plugin API](https://open-code.ai/en/docs/plugins).                                                                                                       |
+| [Pi](https://pi.dev/)                                             | None. Pi loads the [`tool_call` extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) from your home for every project, even untrusted ones.     |
+| [Pi Roam](https://pi.dev/) (`pi-roam`)                            | None. Device policy requires the plugin on every local Pi Roam server. The plugin grants no approvals. [Setup and limits](docs/coding-agents.md#pi-roam)                                       |
 
-Use `--agent` to select agents. You can repeat it with both `init` and `enrol`:
-
-- Valid names are `agy`, `antigravity`, `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi` and `pi-roam`. Use `agy` for the Antigravity CLI and `antigravity` for the IDE. They share one enrolment per tree, so either name writes the same files.
-- The default, `auto`, selects agents already present. `init` checks your home and `enrol` checks the tree. Both look in your home for Codex and Pi Roam because no project files identify them.
-- Naming an agent configures it even if it is absent. You can combine names with `auto`: `--agent auto --agent pi` means "whatever is installed, plus pi".
+By default, `init` and `enrol` [detect agents](docs/coding-agents.md#which-agents-an-install-configures). Repeat `--agent` to select `agy` (Antigravity CLI), `antigravity` (IDE), `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi` or `pi-roam`, even if the agent is absent. For example, `--agent auto --agent pi` adds Pi to the detected agents. See [the files each agent reads](docs/layout.md) and [where it routes commands](docs/coding-agents.md#what-each-agent-gets).
 
 Faramir blocks declared paths for every agent through a hook, plugin or extension. Claude Code and the Antigravity CLI also enforce path rules in the operator's own rule file. These checks are independent: disabling the hook leaves the file rules in effect. The other agents cannot enforce path restrictions through a rule file:
 
@@ -45,16 +46,8 @@ Faramir blocks declared paths for every agent through a hook, plugin or extensio
 - Codex's `.rules` files control command execution and cannot specify paths.
 - In opencode and Kilo Code, `deny` entries prompt for approval. Autonomous runs approve them.
 
-Faramir explains what the rules block and why in [the instructions file each agent reads for every project](docs/layout.md). See [docs/coding-agents.md](docs/coding-agents.md#what-each-agent-gets) for a feature comparison and how each agent's hook API affects command rewriting.
-
 > [!NOTE]
-> **Antigravity enforces the rules even in unenrolled trees.** [Its `PreToolUse` hook](https://antigravity.google/docs/hooks) returns `overwrite`. Antigravity performs a shallow merge into the tool call's arguments and runs the resulting command, routing output through the broker for redaction. The hook also blocks file tools that name key material. The IDE relies on the hook because it stores permission lists internally, beyond the installer's reach. The CLI uses both the hook and a rule file.
->
-> `faramir init` installs the hook in `~/.gemini/config/hooks.json`. The CLI and IDE both read it for every workspace. No hook goes into the tree.
->
-> Enrolment writes a shared credentials section to the tree's `AGENTS.md`. As `enrol` explains, tree customizations take effect only after Antigravity opens the tree as a project. The hook works independently.
-
-Codex needs two things from you before any of this applies.
+> **Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. [How Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity)
 
 > [!IMPORTANT]
 > **For Codex, you must trust the hooks and disable its sandbox.** Codex skips new or changed hooks you haven't trusted and prints a startup warning directing you to `/hooks`. In each affected project, open `/hooks` in Codex, review the hooks and trust them. Review them again whenever their definitions change. Both installation and enrolment print reminders until Codex trusts every hook they wrote.
@@ -62,9 +55,6 @@ Codex needs two things from you before any of this applies.
 > Run Codex without its sandbox (`codex --dangerously-bypass-approvals-and-sandbox`). The sandbox blocks access to the broker socket, so the wrapper fails closed and withholds every command's output instead of redacting it. See [coding-agents.md](docs/coding-agents.md#codex).
 
 ## What it protects against
-
-> [!IMPORTANT]
-> The broker redacts managed values from command output. It does not contain a compromised agent.
 
 **Redaction covers supported renderings of loaded values in output the broker processes.** Separate uids and file modes restrict direct access to key material. Hooks block matching references to declared paths regardless of model instructions. Deliberate transformations fall outside this guarantee. Only Pi Roam redacts text in file tool results.
 
@@ -121,7 +111,7 @@ The broker keeps **SSH keys** in its own `ssh-agent`. The child gets only `SSH_A
 - Tokens are stable, so the model can reason about a secret across turns.
 - The broker refuses to load values shorter than `[secret] min_length` because they would match parts of ordinary words. It also refuses values of 16 KiB or more because matching them is too costly. The redaction set excludes the age key, which no child can obtain. `--allow-sudo` adds nothing because escalation creates no credential.
 
-See [docs/redaction.md](docs/redaction.md) for details.
+See [which renderings match](docs/redaction.md#the-pipeline-in-order) and [why binary output can be corrupted](docs/redaction.md#what-comes-back-is-text-not-bytes).
 
 ### The audit log
 
@@ -130,11 +120,11 @@ The audit log records command attempts: what was requested, which refs were used
 - An accepted command normally has two records with the same `log_id`: `run_started` before execution and `run` at completion. A request refused before execution may have only a `run` record.
 - If the broker cannot write to the log or record the start, it returns `no_audit` without running the command. There may be no audit record. If recording completion fails, the broker returns `audit_failed` with the command's output and outcome, and the CLI exits nonzero. Check what the command changed before retrying.
 
-See [docs/operating.md](docs/operating.md) for what a record contains and the rules a command does not state.
+Use `sudo faramir logs LOG-ID` to [look up a run](docs/operating.md#rules-a-command-does-not-state).
 
 ## Installation
 
-Faramir requires [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops). If `init` creates a new age key, you need SOPS 3.12.1 or newer. Building from source requires Docker. The static binary needs no interpreter on the host.
+Faramir requires Linux with cgroup v2 and `cgroup.kill` (kernel 5.14 or newer), [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops). If `init` creates a new age key, you need SOPS 3.12.1 or newer. Building from source requires Docker. The static binary needs no interpreter on the host.
 
 The agent's session needs a private `XDG_RUNTIME_DIR` to store captured output before redaction. If the hook cannot store it there safely, it refuses every Bash command to prevent other accounts from reading the output.
 
@@ -165,21 +155,21 @@ sudo ./bin/faramir init
 
 `init` creates the accounts and groups, generates the age key and installs the binary, deny list and docs. It renders the config and systemd units and starts the sockets.
 
-To upgrade, run the same command again. It is idempotent and keeps adopted settings unless you override them. **Omitting `--allow-sudo` removes the sudo grant and notifier.** See [docs/installing.md](docs/installing.md) for all flags, which settings carry over and where you can put the config directory.
+To upgrade, run the same command again. It is idempotent and [keeps these settings](docs/installing.md#a-re-run-keeps-what-the-install-already-uses) unless you override them. **Omitting `--allow-sudo` removes the sudo grant and notifier.** See [installation flags](docs/installing.md#what-each-flag-sets) and [config directory requirements](docs/installing.md#the-config-directory-is-not-a-free-choice).
 
 ## Getting Started
 
-1. **Install and provision the host** from [an archive](#pre-compiled-binary) or [a build](#compile-from-source). Both examples run [`init`](#what-init-does), which installs the binary in `/usr/local/bin`. See [all installation flags](docs/installing.md).
+1. **[Install Faramir](#installation)** from an archive or a source build. Both procedures run [`init`](#what-init-does) to install the binary in `/usr/local/bin`.
 2. **Log out and back in.** `init` adds you to the group that can access the broker socket. Existing sessions retain their old group memberships.
 3. **Check the installation** with `sudo faramir doctor`. As root, it also reports what each account can access. Without root, it marks [checks](docs/operating.md#checking-an-install) it cannot perform as unasked rather than passing.
 4. **[Declare what this machine should block](#declaring-blocked-paths-and-commands).** A fresh installation blocks only its own files. Your agent can still read your SSH key until you declare it.
-5. **[Store a value](#onboarding-a-project)** with `sudo faramir vault add svc`. The broker makes the `token` field in the `svc` document available as `faramir://svc/token`.
-6. **Enrol a tree if you want agent setup** with `sudo faramir enrol <tree>`. Enrolment configures routing and shares filesystem access. You can also [share access alone](#onboarding-a-project). Broker commands work without enrolment.
-7. **Run a command.** Use `faramir refs` to list available refs and `faramir run` to inject a value:
+5. **[Store a value](#onboarding-a-project)** with `sudo faramir vault add svc`. In the editor, enter a YAML mapping such as `svc: {token: "<your token>"}` with your own value. The nested keys determine the ref `faramir://svc/token`. The filename only identifies the file.
+6. **Optionally, enrol a tree.** Review the [permission changes](#supported-agents) before running `sudo faramir enrol <tree>`. Enrolment configures routing and [shares the entire tree](docs/layout.md#sharing-a-working-tree), including `.env` and `.pem` files. You can also [share access alone](#onboarding-a-project). Broker commands work without enrolment.
+7. **Check the ref and run a command.** Look for `faramir://svc/token` in `faramir refs`. The example uses `-C /` so the executor need not enter your current directory.
 
 ```bash
 faramir refs
-faramir run --env TOKEN=faramir://svc/token -- printenv TOKEN   # -> «SECRET:svc/token»
+faramir run -C / --env TOKEN=faramir://svc/token -- printenv TOKEN   # -> «SECRET:svc/token»
 ```
 
 ### Declaring blocked paths and commands
@@ -311,7 +301,7 @@ faramir redact -- ./deploy.sh
 | `--timeout`/`-t`           | Set how long the broker waits before killing the command. Use whole seconds, either as a duration (`90s`, `5m`) or a bare number. The default is `[command] timeout_sec` and the maximum is `max_timeout_sec`.                                                                                                                         |
 | `--json`                   | Print the broker's response as JSON. `sudo ls --json` prints the questions instead. All commands that contact the broker accept this flag except `redact`, which prints redacted text, and `sudo watch`, which takes answers at a terminal. For `status`, `output` contains the status document as a JSON object rather than a string. |
 
-- Without `--stdin`, `faramir run` rejects piped input and leaves other standard input untouched. A `while read ... done < hosts.txt` loop or an `ssh host 'faramir run …'` session keeps its input. An empty anonymous pipe is accepted once all writers have closed it, as can happen when a program starts `faramir run` as a subprocess. A named FIFO is always rejected without the flag because another writer could reopen it.
+- Without `--stdin`, `faramir run` rejects piped input and leaves other standard input untouched. A `while read ... done < hosts.txt` loop or an `ssh host 'faramir run …'` session keeps its input. See [how the CLI handles empty pipes and named FIFOs](docs/protocol.md#run).
 - Flags after the program name belong to the program. Parsing stops at the first non-flag word, so `--` works but is not required.
 - `--env` and `--env-file` reject literal values and invalid environment variable names. You cannot assign different refs to the same name within a file, across files or across `--env` flags. Bare names and explicit mappings count as the same name. `--env` still overrides `--env-file`. Errors identify the file and line without ever showing the offending value. A bare name must be valid both as a variable name and as a ref that a store can hold.
 - **Both forms of `faramir redact` write only redacted output.** If redaction fails, the command withholds the affected chunk, stops the stream and exits nonzero. With `-- CMD`, a failed child's exit status takes precedence. Otherwise the status is `69` if the broker was unreachable and `1` for any other failure. Already redacted chunks remain in the output, so losing the broker midstream truncates it.

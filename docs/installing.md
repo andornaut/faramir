@@ -1,12 +1,14 @@
 # Installing
 
-To install or upgrade Faramir, run `faramir init` with the binary from [an archive or a source build](../README.md#installation). Both procedures end with `init`.
+To install or upgrade Faramir, run `sudo faramir init` using the binary from [an archive or a source build](../README.md#installation). Both examples include this step.
 
 The installer creates the accounts and groups, generates the age key and installs the binary, deny list and docs. It then renders the config and systemd units and starts the sockets. The command is idempotent. It writes this version's layout and leaves older files in place without migrating them.
 
 New installs generate a hybrid age identity and require SOPS 3.12.1 or newer. An existing install keeps its identity, recipient configuration and encrypted files.
 
 ## A re-run keeps what the install already uses
+
+**Pass `--allow-sudo` on every run to keep the sudo grant and notifier.** Use `--dry-run` to preview changes.
 
 If you omit any of these flags, the installed setting takes precedence over the built-in default:
 
@@ -89,8 +91,12 @@ File modes protect every secret the installer writes independently of the deny r
 
 ## Checking it worked
 
+If `init` added you to the client group, log out and back in so your session can access the broker socket. Then check the installation.
+
 ```bash
 sudo faramir doctor
 ```
 
 You can also run this command without root. It marks [checks](operating.md#checking-an-install) it cannot perform as unasked rather than passing.
+
+Continue with [blocked paths, your first ref and optional enrolment](../README.md#getting-started).

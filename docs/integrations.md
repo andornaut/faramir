@@ -166,7 +166,7 @@ Keep the encrypted file in `/etc/faramir/secrets` unless you changed the locatio
 | A checkout                    | A checkout in an encrypted home is unavailable at boot.                                                                                                                                                                                                                                                                                                                                                             |
 | `group_vars/` or `host_vars/` | Ansible automatically loads vars files named for a host or group and files in matching directories, including `all/`. A sops file is valid YAML, so Ansible assigns `ENC[AES256_GCM,...]` ciphertext to variables without an error. A file that sorts after `vars.yml` overrides it, sending ciphertext to hosts. `faramir init` rejects managed files in either directory and names each file and its destination. |
 
-Key _names_ remain readable, so diffs show which keys changed and the agent can see the structure without seeing the values. In a ref, `/` separates nesting levels:
+Key _names_ remain readable, so diffs show which keys changed and the agent can see the structure without seeing the values. The ref comes from the YAML keys, with `/` between levels. For example, the following `ansible.sops.yml` defines `faramir://home/router/admin` and `faramir://api_token`. Neither ref includes `ansible`.
 
 ```yaml
 home:
@@ -236,7 +236,7 @@ faramir run \
     ansible-playbook site.yml --limit routers
 ```
 
-Run this check once to verify that Ansible resolves the variable and Faramir replaces its value with a token in the output. Use the name from the lookup file or, with the plugin, the environment variable name:
+Run this check once to verify that Ansible resolves the variable and Faramir replaces its value with a token in the output. The command below uses `router_password` from the lookup file. With the plugin, use `var=ROUTER_PW` and make sure `faramir.env` declares `ROUTER_PW`.
 
 ```bash
 faramir run --env ROUTER_PW=faramir://home/router/admin -- \
