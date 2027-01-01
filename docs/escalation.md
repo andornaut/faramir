@@ -4,7 +4,7 @@ Brokered commands run as `faramir-exec`, which has no sudo access by default. If
 
 Before enabling sudo, review [what one approval covers](#one-question-per-run-and-what-to-expect) and [which sandbox restrictions the grant removes](#what-escalation-costs-beyond-the-grant). See [the design rationale](design.md#allowing-sudo-on-the-controller).
 
-For a pending request, [answer from a terminal the agent cannot control](#what-happens-when-a-command-runs-sudo). The [command reference](operating.md#operator-commands) lists the options for approving or rejecting a request.
+For a pending request, [answer from a terminal the agent cannot control](#what-happens-when-a-command-runs-sudo). The [command reference](operating.md#sudo-requests) lists the options for approving or rejecting a request.
 
 ## The decision is made at `init`, per host
 

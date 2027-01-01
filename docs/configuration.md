@@ -117,7 +117,7 @@ sudo faramir link add gh/token ~/.config/gh/hosts.yml \
     --type yaml --key github.com/oauth_token
 ```
 
-Use [`link add` or `link rm`](operating.md#operator-commands) to change entries. `link ls` lists them. The example above creates this entry.
+Use [`link add` or `link rm`](operating.md#linked-secrets) to change entries. `link ls` lists them. The example above creates this entry.
 
 ```toml
 [[secret.link]]
@@ -256,12 +256,12 @@ The deny rules, guard patterns and broker checks all use the same entries. This 
 
 **Command rules apply at executable positions.** The guard parses shell syntax. The broker keeps the argument boundaries it receives and parses scripts passed to a recognized shell. Both check nested commands, including command substitutions inside double quotes.
 
-| Input                                                                                        | How a command rule applies                                                                                                                                                                                         |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A command after an assignment, pipe or separator, in a subshell, or in a shell's `-c` script | Faramir checks the command, even if its name is quoted.                                                                                                                                                            |
-| A quoted argument, environment value or wrapper option containing the command name           | Spaces inside the argument do not start another command.                                                                                                                                                           |
-| A wrapper such as `sudo`                                                                     | Faramir checks the command after a [recognized runner](operating.md#operator-commands), by name or by path. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers). |
-| A heredoc or shell text the parser cannot read                                               | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.                                                       |
+| Input                                                                                        | How a command rule applies                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A command after an assignment, pipe or separator, in a subshell, or in a shell's `-c` script | Faramir checks the command, even if its name is quoted.                                                                                                                                                                 |
+| A quoted argument, environment value or wrapper option containing the command name           | Spaces inside the argument do not start another command.                                                                                                                                                                |
+| A wrapper such as `sudo`                                                                     | Faramir checks the command after a [recognized runner](operating.md#what-the-guard-refuses), by name or by path. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers). |
+| A heredoc or shell text the parser cannot read                                               | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.                                                            |
 
 Path rules still check quoted text. When documentation needs to quote a protected path or a blocked command, use an editing tool instead of a shell heredoc.
 

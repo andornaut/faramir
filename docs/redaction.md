@@ -158,7 +158,7 @@ The second limit applies to the combined size of a value's renderings. The redac
 
 The broker refuses a value if its renderings total more than **16 MiB**. No known value under 16 KiB reaches this limit. Even the largest sets of renderings tested stay under 4 MiB. A PEM near 16 KiB uses about 35 to 60 MB. The cost per byte drops just below the limit, because a copy whose line separators push it to 16 KiB or more is not registered.
 
-The 16 KiB limit accommodates the intended credentials, including SSH private keys, TLS chains, kubeconfigs with embedded CAs and API tokens. For larger credentials, keep the file and use [`faramir block add --path`](operating.md#operator-commands). This blocks the agent's file tools while allowing a brokered command to use the file subject to the broker's read restrictions. `faramir link` cannot bypass the limit because linked values use the same automaton.
+The 16 KiB limit accommodates the intended credentials, including SSH private keys, TLS chains, kubeconfigs with embedded CAs and API tokens. For larger credentials, keep the file and use [`faramir block add --path`](operating.md#blocked-paths-and-commands). This blocks the agent's file tools while allowing a brokered command to use the file subject to the broker's read restrictions. `faramir link` cannot bypass the limit because linked values use the same automaton.
 
 The broker's unit uses `MemoryMax` to limit the broker, including the **whole set**, to a share of host memory. If the set grows too large, the broker is killed before the host's OOM killer has to choose another process. `faramir doctor` reports the broker's memory use against this limit so you can see when the store is approaching it.
 
