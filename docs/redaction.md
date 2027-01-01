@@ -97,13 +97,13 @@ Each line must meet the same `[secret] min_length` as a single-line value to qua
 
 **4. What stage 1 removed needs a second pass too.** Stage 1 removes entire escape sequences. If an introducer has no terminator of its own, the sequence can include part or all of the value that follows:
 
-| Bytes immediately before the value                       | Part of the value removed                                              |
-| -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `ESC [`, with any parameters (CSI)                       | the first byte if it falls in `@-~` (all letters and most punctuation) |
-| `ESC` alone                                              | the first byte, if it is in `@-Z` or `\-_`                             |
-| `ESC (` or `ESC )`                                       | the first byte, if it is `B`, `0`, `U` or `K`                          |
-| `ESC ]` (OSC)                                            | all of it if the next `BEL` or `ESC` is a `BEL` or starts an `ST`      |
-| `ESC P`, `ESC X`, `ESC ^` or `ESC _` (DCS, SOS, PM, APC) | all of it if the next `ESC` starts an `ST`                             |
+| Bytes immediately before the value                       | Part of the value removed                                                                                                                                                              |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ESC [`, with any parameters (CSI)                       | any leading parameter bytes (`0-?`, which includes digits), then any in space to `/`, then one byte in `@-~` (all letters and some punctuation). Nothing if that last byte is missing. |
+| `ESC` alone                                              | the first byte, if it is in `@-Z` or `\-_`                                                                                                                                             |
+| `ESC (` or `ESC )`                                       | the first byte, if it is `B`, `0`, `U` or `K`                                                                                                                                          |
+| `ESC ]` (OSC)                                            | all of it if the next `BEL` or `ESC` is a `BEL` or starts an `ST`                                                                                                                      |
+| `ESC P`, `ESC X`, `ESC ^` or `ESC _` (DCS, SOS, PM, APC) | all of it if the next `ESC` starts an `ST`                                                                                                                                             |
 
 For example, `ESC [` before `hunter2` forms a sequence ending in `h`. Stage 2 would see only `unter2` and miss the match. An OSC that starts before a value and ends after it removes the entire value.
 
@@ -126,7 +126,7 @@ Streaming produces byte-for-byte identical output to a single pass, subject to t
 
 **One redactor has to span the whole stream** to match values split across chunks. The broker uses one redactor per PTY. `faramir redact` sends all chunks of an input over one connection using [`more`](protocol.md#redact-and-streaming-it).
 
-When streaming, `faramir redact` sends a chunk as soon as it fills or after a short pause in output. Otherwise, a line from a background command could wait indefinitely for a development server to fill a chunk or exit. Chunks sent after a pause still carry `more`, so the broker releases the buffered tail only on the final chunk.
+When reading standard input, `faramir redact` sends a chunk as soon as it fills or after a short pause in output. `faramir redact -- command` sends one only when it fills or the output ends. Without the pause rule, a line from a background command could wait indefinitely for a development server to fill a chunk or exit. Chunks sent after a pause still carry `more`, so the broker releases the buffered tail only on the final chunk.
 
 **An idle flush limits how long the client waits to send a chunk.** The broker returns only the text before the buffered tail. Hex doubles a value's length and percent-encoding can triple it, so the tail is two to three times the longest managed value, plus the margin. The stream lags by that many characters regardless of output speed. Shorter streams show nothing until they end.
 

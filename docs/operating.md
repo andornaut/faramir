@@ -30,7 +30,7 @@ sudo faramir doctor
 | Files            | `config ownership`, `config reach`, `installed files`, `deny patterns`                                                                                  | The operator cannot write to the config, `.sops.yaml`, the binary, `wrap.sh` or the PAM helper. The broker must be able to read the config to reload it. `deny patterns` regenerates the guard's pattern file and compares the rules, ignoring comments. A missing rule leaves a gap in protection and fails the check. An extra rule triggers a warning. The check first compiles every rule because the hook skips invalid rules and a comparison alone would miss them.                                                                                 |
 | Sockets          | `keeper socket`, `executor socket`, `broker socket`, and a `policy` check for each of the first two                                                     | Unauthorised accounts cannot open the internal sockets. The operator can open the broker socket. Each `allowed_user` names the broker.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Linked secrets   | `linked file access`, `linked files`                                                                                                                    | The broker can read each linked file and the executor cannot. The check runs as each account instead of relying on mode bits. The agent's deny rules must block every linked path.                                                                                                                                                                                                                                                                                                                                                                         |
-| Blocked paths    | `blocked paths`, `derived paths`                                                                                                                        | The agent's deny rules must block every `[[secret.block]]` path. This check does not test broker enforcement or require the path to exist. A key on an unmounted volume is still a valid entry. For each `derived_from` entry, the check compares the recorded target with the symlink's current target, skipping missing paths. A changed target fails the check. Run `block add` again with the symlink to replace the entry.                                                                                                                            |
+| Blocked paths    | `blocked paths`, `derived paths`                                                                                                                        | The agent's deny rules must block every `[[secret.block]]` path. This check does not test broker enforcement or require the path to exist. A key on an unmounted volume is still a valid entry. For each `derived_from` entry, the check compares the recorded target with the symlink's current target, skipping missing paths. A changed target fails the check, which prints [the command to run](configuration.md#symlink-targets).                                                                                                                    |
 | Behaviour        | `brokered command`, `ssh agent`, `redaction`, `known hosts`                                                                                             | A real command should return the redaction token for an injected managed value. The report also checks the SSH relay and counts host keys available to a brokered `ssh`.                                                                                                                                                                                                                                                                                                                                                                                   |
 | sops             | `sops config`, `rule coverage`, `recipient drift`                                                                                                       | sops must accept `.sops.yaml`, which must list the keeper's current recipient. Its rule must cover every managed file, and every encrypted file must be sealed to the current recipients.                                                                                                                                                                                                                                                                                                                                                                  |
 | Agents           | `agent rules`, `hook reach`, `agent code`, `agent rule drift`, `install rules`, `tree config`, `tree modes`, `agent file ownership`, `codex hook trust` | The report shows whether deny rules are present, absent or in an extension. Each guard registration must cover every tool or file tools may go unguarded. Plugins and hooks must match what `init` writes. Check for obsolete rules from earlier versions and missing account-wide paths (rerun `init` to restore them). Enrolled trees need agent files with the right modes, credentials sections and rules frontmatter in sticky directories. The report flags files the installer would now refuse to write and checks whether Codex trusts its hooks. |
@@ -105,6 +105,8 @@ A brokered command cannot delete these files because each agent's directory in t
 
 ## Operator commands
 
+The tables below show `sudo` where root is required. `doctor` runs fewer checks without root.
+
 ### What the guard refuses
 
 **The guard blocks every faramir command that changes the installation or requires root** in the coding agent's shell, with or without sudo. The agent may run:
@@ -135,8 +137,6 @@ The recognized runners are `sudo`, `doas`, `env`, `nohup`, `time`, `command`, `b
 The scan has the same limits as [declared command rules](configuration.md#what-each-form-accepts). It cannot resolve names in variables, aliases or functions, or inspect commands inside script files, `make`, `at` or other interpreters such as `python3 -c`. It also misses commands on another host or in a container (`ssh`, `docker exec`) and commands run by unrecognized runners. This is an [accident-prevention check](design.md#three-layers). Operator commands still require root or the operator's account.
 
 The guard blocks `logs` even though it only reads the audit log. It requires root even through the broker. Allowing it would produce a permission error suggesting `sudo`, which the guard also blocks for this command.
-
-The tables show `sudo` where root is required. `doctor` runs fewer checks without root. Managed and linked secrets share a ref namespace, so a ref can keep its name when you move the value between them.
 
 ### Project access
 
@@ -180,9 +180,21 @@ The command checks every record before a single guarded update. Lookup errors an
 
 #### `vault add`
 
-If encryption or writing fails, the error reports that faramir discarded the contents with the temporary file. The editor runs as root with access to the plaintext, so only root may write or replace it. Faramir checks the selected `--editor`, `$VISUAL` or `$EDITOR` path. It must be absolute and take no arguments. [How the editor is chosen](#choosing-the-editor). Use `--from FILE` to encrypt an existing file instead.
+The command opens an empty file in your editor and encrypts what you save. The editor runs as root with access to the plaintext, so only root may write or replace it. Faramir checks the selected `--editor`, `$VISUAL` or `$EDITOR` path. It must be absolute and take no arguments. [How the editor is chosen](#choosing-the-editor). If encryption or writing fails, the error reports that faramir discarded the contents with the temporary file.
+
+Use `--from FILE` to encrypt an existing file instead. Faramir leaves `FILE` in place and warns that it is still cleartext on disk.
 
 `NAME` must exclude terminal control bytes because commands display the name and you use it in the shell. `--dry-run` verifies that the name is valid and the file does not exist. It checks the age key, rule coverage and, when applicable, the editor. It never opens the editor or reads the `--from` file. `--json` prints the report.
+
+#### Concurrent changes to managed files
+
+Creating a vault file never overwrites an existing file. If another command creates a file with the same name while your editor is open, the add fails and leaves that file intact. Faramir uses a hard link to create the final name. This works in an eCryptfs home. On filesystems without hard links, the add fails rather than risk an overwrite.
+
+`vault edit` refuses to save if the file changed while your editor was open, and discards your changes.
+
+Before deleting a file, faramir checks its identity and ciphertext against what it inspected. It refuses to remove unreadable, missing or replaced files. If the ref metadata is malformed, you can still confirm removal without displaying values. `--force` skips the question, never the change check.
+
+Creation, replacement and removal use the same brief advisory lock on the parent directory for the final check and update. Faramir creates no lockfile and holds no lock during confirmation, editing or encryption. This coordinates faramir writers. Privileged tools that ignore the lock can still race them.
 
 ### Store readers
 
@@ -194,6 +206,8 @@ If encryption or writing fails, the error reports that faramir discarded the con
 | `sudo faramir reader reseal [FILE...]` | Re-encrypts all managed files or only the files you name for the current recipients in `<config-dir>/.sops.yaml`. Use it to finish a partial update. `--dry-run` writes nothing. `--json` prints the report.                                           |
 
 ### Linked secrets
+
+Managed and linked secrets share a ref namespace, so a ref can keep its name when you move the value between them.
 
 | Command                          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -232,6 +246,7 @@ The four `sudo` commands use two broker operations. `ls` and `watch` request `es
 
 | Command                  | What it does                                                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sudo faramir init`      | Installs faramir or repairs and updates an existing installation. [Installing](installing.md)                                                                                                                       |
 | `sudo faramir doctor`    | Checks whether the installation works. As root, it also checks each account's access. [What it checks](#checking-an-install)                                                                                        |
 | `sudo faramir reload`    | Stops all three daemons. Socket activation restarts them with the updated config on the next brokered command. [When you need it](#when-a-reload-is-needed)                                                         |
 | `sudo faramir uninstall` | First runs the equivalent of `unenrol` for each recorded tree and removes the hooks, plugins and credentials section that `init` added to the agent's home, then removes the broker from the detected installation. |
@@ -275,23 +290,7 @@ The next refresh loads new or edited managed sops files without a reload ([why](
 
 ## Rules a command does not state
 
-Creating a vault file never overwrites an existing file. If another command
-creates a file with the same name while your editor is open, the add fails
-and leaves that file intact. Faramir uses a hard link to create the final
-name. This works in an eCryptfs home. On filesystems without hard links,
-the add fails rather than risk an overwrite.
-
-Before deleting a file, faramir checks its identity and ciphertext against
-what it inspected. It refuses to remove unreadable, missing or replaced files.
-If the ref metadata is malformed, you can still confirm removal without
-displaying values. `--force` skips the question, never the change check.
-
-Creation, replacement and removal use the same brief advisory lock on the
-parent directory for the final check and update. Faramir creates no lockfile
-and holds no lock during confirmation, editing or encryption. This coordinates
-faramir writers. Privileged tools that ignore the lock can still race them.
-
-- **The keeper must be available before the broker starts.** On a cold start, the broker has no values for redaction. If it cannot reach the keeper, it refuses `run` and `redact`. The broker unit lists the keeper socket in `Requires=`. If the keeper becomes unavailable later, the broker continues with its current value set and retries.
+- **The keeper must be available before the broker starts.** On a cold start, the broker has no values for redaction. If it cannot reach the keeper, it refuses `run` and `redact`. The broker unit lists the keeper socket in `Requires=`. If the keeper becomes unavailable later, the broker retries and [can continue with its current value set](configuration.md#when-the-broker-refuses-to-run-anything).
 - **Restart Pi Roam whenever `init` writes its plugin.** Servers read the device policy only at startup. Run `pi-roam restart` for each Pi. Until then, agents run unguarded or with the previous plugin. Restart after `uninstall` too, or the loaded plugin will block every call.
 - **Run `init` before enrolling a tree with opencode, Kilo Code or pi.** Their plugins fail closed. If the binary predates support for that agent, the plugin blocks every command in the tree to prevent unredacted output. [What those plugins ask the guard](coding-agents.md#opencode-kilo-code-and-pi).
 - **Child environment.** The broker starts with `[command.env]`, adds the SSH agent socket and the configured `FARAMIR_OPERATOR` when available, then injects requested values. The executor supplies its own `HOME` if none was set.
@@ -351,7 +350,7 @@ If the editor named by `--editor`, `$VISUAL` or `$EDITOR` fails a check, faramir
 
 ## Adding a reader
 
-A reader is an age recipient listed in `.sops.yaml` whose key can decrypt the managed store. Initially, `init` seals the store only to the keeper's key, generated on this host. It writes `.sops.yaml` once. Later runs read the file and report its readers as `age_recipients` without ever changing them. `faramir vault edit` re-encrypts each file for its existing readers, so an edit cannot apply a changed rule or drop a reader.
+A reader is an age recipient or SSH public key listed in `.sops.yaml`. Its private key can decrypt the managed store. Initially, `init` seals the store only to the keeper's key, generated on this host. It writes `.sops.yaml` once. Later runs read the file and report its readers as `age_recipients` without ever changing them. `faramir vault edit` re-encrypts each file for its existing readers, so an edit cannot apply a changed rule or drop a reader.
 
 You can grant a second key access at any time by running this command as root:
 

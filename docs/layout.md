@@ -77,7 +77,7 @@ Claude Code reads routing from `.claude/settings.local.json`, Codex from `.codex
 
 Enrolment leaves other project instruction files unchanged and creates no alternate instruction files, import wrappers or symlinks.
 
-The installer adds `umask 007` to `~/.bashrc` so new files the operator creates in a shared tree stay group-writable and unreadable to accounts outside the group. The executor runs brokered commands under the same umask.
+If `~/.bashrc` exists, the installer adds `umask 007` to it so new files the operator creates in a shared tree stay group-writable and unreadable to accounts outside the group. The executor runs brokered commands under the same umask.
 
 ## What the modes decide
 
@@ -85,7 +85,7 @@ The installer adds `umask 007` to `~/.bashrc` so new files the operator creates 
 - **`0400 faramir-keeper` prevents the operator from reading the key wherever it is stored.** Directory ownership allows the operator to unlink the file without reading it. Replacing the key disrupts service without exposing secrets: the new key cannot decrypt files encrypted to the old one. Only the three `.socket` units are enabled, so the keeper does not start at boot.
 - **The `--allow-sudo` files are `root:root`** because they control who can become root. The account they govern must not be able to write them. Running `init` again without the flag removes them all, including the `# BEGIN faramir` block.
 - **Enrolment sets both the sticky and setgid bits on each directory that directly contains a file it writes.** Only a file's owner can unlink or rename it there. The tree root is deliberately exempt from the sticky bit. See [operating.md](operating.md#the-files-an-install-writes-into-your-agents-config) for the consequences.
-- **Every executor unit uses `Delegate=yes`** so the executor can create a cgroup for each run and reap its processes there.
+- **The executor unit uses `Delegate=yes`**, with or without `--allow-sudo`, so the executor can create a cgroup for each run and reap its processes there.
 
 `--config-dir` sets the location of the config, secrets directory and age key [without moving existing files](design.md#the-secrets-live-in-a-directory-not-a-tree). The audit log stays in the broker unit's `ReadWritePaths`, the two sudo files stay where `sudo` and PAM read them, and `sudo-env` stays in `/usr/local/libexec/faramir`. Run `faramir status` to see which config and secrets files the broker loaded.
 

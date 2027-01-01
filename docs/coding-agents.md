@@ -147,7 +147,7 @@ enabled and Project instructions set to `claude-md-or-agents-md` (the default)
 or `claude-md-and-agents-md`. With the default setting, remove project-level
 `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` from the working directory
 and its ancestors. Claude Code still loads the global `~/.claude/CLAUDE.md`
-alongside the project file. See [Claude Code memory](https://code.claude.com/docs/en/memory#agentsmd).
+alongside the project file. See [Claude Code memory](https://code.claude.com/docs/en/memory#agents-md).
 
 ### One list, rendered per agent
 
@@ -182,9 +182,9 @@ contains a `/` or starts with a dot. For example, the rule blocks
 The relative part matches wherever it appears. This is deliberate: without a
 working directory the rule cannot distinguish another user's file from a path
 built with a variable. This account's rule therefore blocks both
-`/home/other/.ssh/id_rsa` and `$PWD/.ssh/id_rsa`. The refusal identifies the
-configured entry rather than the file in the command. Spaces match whether
-quoted or escaped with a backslash. See
+`/home/other/.ssh/id_rsa` and `$PWD/.ssh/id_rsa`. The guard's refusal
+quotes the text it matched. The broker's names the configured entry. Spaces
+match whether quoted or escaped with a backslash. See
 [configuration.md](configuration.md#blocked-paths).
 
 Declared command rules match executable positions, preserving literal argument
@@ -379,9 +379,9 @@ against the deny list. It never scans the patch body as a command line. That
 would block documentation quoting `rm /etc/faramir/config.toml`. It never
 rewrites the body either, because wrapping it would invalidate the patch.
 
-The guard refuses an `apply_patch` call if the expected field contains no
-patch. Otherwise an unreadable envelope would bypass the only path check on
-all the writes in the patch.
+The guard refuses an `apply_patch` call if the expected field is missing
+or empty. Otherwise a renamed field would bypass the only path check on all the
+writes in the patch.
 
 You can also invoke the tool from a shell. The documented form puts the patch
 envelope in a heredoc. The guard splits the body into commands as usual, but a
@@ -448,11 +448,11 @@ as it rewrites Claude Code's `Bash` to `source .../wrap.sh '<command>'`. Both
 return redacted output. No other Antigravity tool carries a command,
 so the guard rewrites only this tool.
 
-Every `run_command` rewrite uses `--stream-state` to redact output as the
-command runs in the host's persistent shell. Once the wait time specified by
-`run_command` expires, the host polls the command asynchronously. You can see
-output during a long build, and an `export` remains in effect after the call.
-A trailing `&` streams output as on other agents.
+A `run_command` rewrite uses `--stream-state`, unless the command ends in `&`,
+to redact output as the command runs in the host's persistent shell. Once the
+wait time specified by `run_command` expires, the host polls the command
+asynchronously. You can see output during a long build, and an `export` remains
+in effect after the call. A trailing `&` streams output as on other agents.
 
 The hook registration covers every tool, including those other than
 `run_command`, so the guard refuses unreadable payloads from any tool.

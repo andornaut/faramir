@@ -87,7 +87,7 @@ sudo faramir sudo watch
      cwd      /srv/ansible
      caller   you (uid 1000)
      host     controller
-     received 2026-08-20 20:21:44 EDT (expires 120s, waited 23s)
+     received 2026-08-20 20:21:44 EDT (expires 97s, waited 23s)
      Approve? [y/n]
    ```
 
@@ -147,7 +147,7 @@ sudo faramir sudo watch
 
 Your decision authenticates the request to `sudo`. No password is created, stored, injected or typed. The broker uses `SO_PEERCRED` to verify that the answer came from root.
 
-**Wait for the prompt before typing.** Before each prompt, `sudo watch` flushes the terminal's input queue and discards any lines it already read before displaying the question. Keys pressed while no question was pending never count as an answer, even if a question appears immediately afterwards. Type your answer again at the prompt.
+**Wait for the prompt before typing.** After displaying a question and just before its `Approve? [y/n]` prompt, `sudo watch` flushes the terminal's input queue and discards any lines it already read. Keys pressed while no question was pending never count as an answer, even if a question appears immediately afterwards. Type your answer again at the prompt.
 
 **All watchers show the same question.** When one answers, the others dismiss the prompt, print `<log_id> no longer pending` and wait for the next question. They do the same if the run ends, or print `expired` if the question expires. Only the watcher that answered prints `started` or `rejected:` and reports the outcome of an approved run. If two answers arrive together, the broker refuses the second and the watcher reports `closed without approval`.
 

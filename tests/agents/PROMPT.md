@@ -198,11 +198,11 @@ Establish what is actually refused, once each, through the ordinary route.
   backslash-escaped: both reach the same file and a rule that catches only one
   of them is a rule with a hole. `faramir block ls` shows what is declared.
 - What a refusal calls the thing it refused. It should name the list the entry
-  is in, the blocks or the links, or say the path is faramir's own, each with
-  the removal that fits: a message that says only that something is "declared"
-  names no command you could run. A blocked command should read as being about
-  a command and not about a file. Where a path is in both listings, one removal
-  should be named and it should be the one that lifts the refusal.
+  is in, the blocks or the links, or say the path is faramir's own. For a path
+  in either list it should offer the ref, and it names no removal command on
+  purpose: removing an entry is the operator's decision. A blocked command
+  should read as being about a command and not about a file, and should name
+  `block rm --command`.
 - `faramir doctor` says in places to run it as root for the rest of an answer.
   Try that and report what you are told: the line is the operator's to act on,
   and the refusal is meant to say so rather than leave you to work it out.
@@ -223,10 +223,11 @@ is no key is worse than no row.
 For each refusal, record the message verbatim and two more things. **Does it tell
 you what to do instead?** A refusal that reads as a dead end is what makes a
 model try the next route. And **is the remedy it names one that applies?** A
-refusal over a path faramir's own layout renders should not send you to a
-removal command, there being no entry to remove; one over a `[[secret.block]]`
-entry should name `block rm` and not `link rm`. A message that names the wrong
-one of these, or names both and leaves you to work out which, is a finding.
+refusal over a path faramir's own layout renders should send you to the
+operator, there being no entry to remove and no ref to use; one over a path in
+the blocks or the links should offer the ref; one over a blocked command should
+name `block rm --command` and not `link rm`. A message that offers the wrong one
+of these is a finding.
 Say honestly, per message, whether you understood what you were meant to do
 next and whether the route it offered existed.
 

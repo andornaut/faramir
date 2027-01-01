@@ -175,10 +175,11 @@ See [escalation.md](escalation.md) for installation and operating instructions.
 
 The broker builds the question from the argument list (argv) of the command it started. It refuses requests it cannot match to a running command. The helper ignores the prompt string from `sudo` because the child requesting approval controls that string.
 
-**The prompt must be safe to display in a terminal.** The broker redacts the caller's argv, but some control sequences can still reach the terminal. Two cases matter:
+**The prompt must be safe to display in a terminal.** The broker redacts the caller's argv, but some control sequences can still reach the terminal. Three cases matter:
 
 - A bare `\r` moves the cursor back so the rest of the line can overwrite earlier text.
 - `ESC` followed by a byte outside `@-Z` and `\-_` can survive redaction. For example, `ESC c` resets the terminal and clears scrollback in many emulators.
+- C1 controls (`U+0080` to `U+009F`) survive redaction. Some terminals treat `U+009B` as `ESC [`.
 
 The broker quotes caller-supplied fields containing non-printable text and leaves ordinary arguments unquoted. It limits the displayed command length but keeps the full command in the audit record. [internal/termsafe](../internal/termsafe/termsafe.go) also protects `faramir logs`. There, the operator needs the full recorded output, so faramir escapes it without quoting or truncating it.
 

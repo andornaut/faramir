@@ -137,7 +137,7 @@ key  = "github.com/oauth_token"
 
 ### The three commands are idempotent
 
-Your configuration manager can repeat these commands on every run. Adding an identical entry regenerates the deny rules and configuration and checks file access again. `--json` reports `changed: false`. The daemons reload only if something changed. Removing a nonexistent ref writes nothing.
+Your configuration manager can repeat these commands on every run. Adding an identical entry regenerates the deny rules and configuration and checks file access again. `--json` reports `changed: false`. The daemons reload only if something changed. Removing a nonexistent ref removes no entry but still regenerates the deny rules and configuration.
 
 `--dry-run` performs the same checks, including the broker query, and reports what would change without writing anything.
 
@@ -238,7 +238,7 @@ The deny rules, guard patterns and broker checks all use the same entries. This 
 
 - For paths under the agent account's home directory, Faramir also blocks three shell forms: `~/`, `$HOME/` and `${HOME}/`. Don't put a bare `~` in the configuration. Faramir won't expand it.
 
-- The rule also matches the home-relative part alone if that part contains a `/` or starts with a dot. A rule cannot track the shell's working directory, so this is what blocks `cd $HOME && cat .ssh/id_rsa`. The same rule also blocks `/home/other/.ssh/id_rsa` under another account's home. The refusal identifies your account's entry, even when the command names a different file. This broader match is deliberate. Restricting it to your home would also miss paths built from variables such as `$PWD/.ssh/id_rsa`.
+- The rule also matches the home-relative part alone if that part contains a `/` or starts with a dot. A rule cannot track the shell's working directory, so this is what blocks `cd $HOME && cat .ssh/id_rsa`. The same rule also blocks `/home/other/.ssh/id_rsa` under another account's home. The broker's refusal names your account's entry, even when the command names a different file. The guard's refusal quotes the text it matched. This broader match is deliberate. Restricting it to your home would also miss paths built from variables such as `$PWD/.ssh/id_rsa`.
 
 - If the home-relative part is a plain word, as in `~/notes`, only the absolute path and the three shell forms match. Blocking the word alone would reject every command that uses it.
 
@@ -282,7 +282,7 @@ Path rules still check quoted text. When documentation needs to quote a protecte
 - **You cannot block an enrolled tree or a directory containing one.** This also applies to `[[secret.link]]` entries. The rules apply wherever the agent works, so such an entry would deny it access to every file in the tree.
 - **Removing an entry also removes its rule from agent files.** `block rm` and `link rm` regenerate rules just as `add` does. Faramir tracks what it last wrote to each file and removes only recorded rules that no entry still needs. It preserves all unrecorded rules as the operator's own. Removing a link leaves the access grant in place. `link rm` prints the `chmod` command to restrict it.
 - **Use the same form to remove an entry.** `block rm --command` removes a command entry. Passing the same text to `--path` won't remove it.
-- **Both commands are idempotent.** Adding the same path again keeps the entry, regenerates the rules and reports `changed: false` in `--json` output. Removing a path that isn't blocked writes nothing.
+- **Both commands are idempotent.** Adding the same path again keeps the entry, regenerates the rules and reports `changed: false` in `--json` output. Removing a path that isn't blocked removes no entry but still regenerates the rules.
 - **Use `faramir block ls` to answer "what is blocked here".** Only this command lists declared and built-in rules. A refusal identifies only the matching rule.
 
   The table lists configured entries by kind, then by entry. The kind (`path` or `command`) determines where the rule applies. The label `path (strict)` identifies paths that even brokered commands cannot name.
@@ -305,14 +305,15 @@ Path rules still check quoted text. When documentation needs to quote a protecte
 
 Faramir checks the final path component when you add an entry. If it creates a block for the other path, that block inherits the original entry's strictness. An existing explicit block keeps its own setting. `block ls` shows both rules.
 
-| Operation                                           | Effect                                                                                                                                                                                  |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `block add` on a symlink                            | Blocks the given name and derives a block for the target. The target's `derived_from` names the symlink. Faramir skips and reports a target that is or contains an enrolled tree.       |
-| `link add` on a symlink                             | Records the target as the linked file and derives a block for the name you supplied. Here `derived_from` names the target.                                                              |
-| Create or repoint a symlink after declaring a block | Run `block add` again to update the target. Until then the old rule remains. `sudo faramir doctor` reports drift under `derived paths`.                                                 |
-| Remove the source with `block rm` or `link rm`      | Removes the derived block unless another entry still reaches the file. In that case `derived_from` switches to that entry. If another source might still exist, Faramir keeps the rule. |
-| Declare the target separately                       | The explicit block survives removal of the symlink entry.                                                                                                                               |
-| Remove the derived block directly                   | The next `block add` or `link add` for the symlink can recreate it.                                                                                                                     |
+| Operation                                           | Effect                                                                                                                                                                                                                  |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `block add` on a symlink                            | Blocks the given name and derives a block for the target. The target's `derived_from` names the symlink. Faramir skips and reports a target that is or contains an enrolled tree.                                       |
+| `link add` on a symlink                             | Records the target as the linked file and derives a block for the name you supplied. Here `derived_from` names the target.                                                                                              |
+| Create or repoint a symlink after declaring a block | Run `block add` again to update the target. Until then the old rule remains. `sudo faramir doctor` reports drift under `derived paths`.                                                                                 |
+| Repoint a symlink used with `link add`              | The link keeps reading the original file. Run `link rm`, then `link add` again to follow the new target. To keep the original file, run the `block rm --path` command `doctor` prints, which removes the derived block. |
+| Remove the source with `block rm` or `link rm`      | Removes the derived block unless another entry still reaches the file. In that case `derived_from` switches to that entry. If another source might still exist, Faramir keeps the rule.                                 |
+| Declare the target separately                       | The explicit block survives removal of the symlink entry.                                                                                                                                                               |
+| Remove the derived block directly                   | The next `block add` or `link add` for the symlink can recreate it.                                                                                                                                                     |
 
 A directory block covers the whole target, including files with individual rules. To protect only selected files, declare each file under both the symlinked and canonical directory names. Faramir doesn't generate another rule for a symlink in a parent directory.
 
@@ -387,6 +388,8 @@ By default, a brokered command can manage the file without printing its contents
 
 **A brokered configuration manager cannot maintain a strict path by name.** Reserve this setting for files that only their own tool should manage. Avoid it for keys that brokered commands must rotate. `faramir block ls` identifies strict entries.
 
+**Repeating `block add` or `link add` sets strict mode to match that command.** Leaving out `--strict` removes it from an existing entry.
+
 Command rules already match wherever a command starts, so strict mode doesn't apply to `--command`. `block add --strict` affects only the `--path` entries in that invocation. It leaves `--command` entries alone and fails if you omit `--path`. Faramir rejects a `[[secret.block]]` entry at load time if it specifies `command` and enables `strict`.
 
 For links, strict mode protects the file while keeping the ref available. `faramir run --env NAME=faramir://gh/token` still injects the token because it names no path. A brokered command that names `~/.config/gh/hosts.yml` to manage the file is blocked.
@@ -446,7 +449,7 @@ Running the check as root can hide permission problems because root can read fil
 - **A managed file load failure returns `no_secrets`** with the reason. The broker still starts and answers `status` and `refs` requests.
 - **A ref with different values in two managed files returns `no_secrets`.** Only one of the values would be redacted. `sudo faramir doctor` names the ref and the files. Remove the ref from one file with `sudo faramir vault edit`.
 - **An undefined ref returns `unknown_secret`.** The absence of a particular ref doesn't affect whether the broker serves other requests.
-- **If the keeper becomes unreachable, the broker can reuse the last set if it was complete.** It marks the set unconfirmed and retries on the first request after the refresh interval. If a managed file had failed to load or two files disagreed about a ref, the broker keeps refusing. On a cold start, it has no previous set, so it refuses to run commands or redact output and returns `no_secrets`.
+- **If the keeper becomes unreachable, the broker can reuse the last set if it was complete and read at least one managed or linked file.** It marks the set unconfirmed and retries on the first request after the refresh interval. If a managed file had failed to load or two files disagreed about a ref, the broker keeps refusing. On a cold start, or if the last set came from no files, it has nothing to reuse, so it refuses to run commands or redact output and returns `no_secrets`.
 
 Two cases get a warning rather than a refusal:
 

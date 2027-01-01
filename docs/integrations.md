@@ -59,7 +59,7 @@ Only step 2 varies by tool:
 - Request a pipeline explicitly as `["bash", "-lc", "…"]`. The broker never hands a string to a shell.
 - The broker looks up bare command names on `[command.env] PATH`. Add venv, pipx and shim directories there.
 - If a tool decrypts sops files itself, you must configure it to read named values instead.
-- Use `sudo faramir enrol <tree>` to share the tree and configure the agents Faramir detects. It checks your home directory for Codex. If only brokered commands need access, use `sudo faramir share --group NAME <tree>` instead. It leaves agent settings unchanged and creates no enrolment record. You can inject credentials and list refs without enrolment.
+- Use `sudo faramir enrol <tree>` to share the tree and configure the agents Faramir detects. It checks your home directory for Codex and Pi Roam. If only brokered commands need access, use `sudo faramir share --group NAME <tree>` instead. It leaves agent settings unchanged and creates no enrolment record. You can inject credentials and list refs without enrolment.
 
 Agent routing and permission behavior are described in
 [coding-agents.md](coding-agents.md#what-each-agent-gets). Automatic output

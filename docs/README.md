@@ -7,7 +7,7 @@ The [project README](../README.md) explains what the broker does, what it protec
 - [Installation](installing.md) covers `init` flags, repeat installs, and configuration directory requirements.
 - [Configuration](configuration.md) lists the settings, the flags that control them, and the conditions `--check` verifies.
 - [Installed layout](layout.md) lists the paths Faramir creates, with their modes and owners.
-- [Operations](operating.md) covers install checks, operator commands, and adding an age recipient. See also the [rules a command does not state](operating.md#rules-a-command-does-not-state).
+- [Operations](operating.md) covers install checks, operator commands, and adding a reader. See also the [rules a command does not state](operating.md#rules-a-command-does-not-state).
 - [Coding agents](coding-agents.md) explains enrolment, rule enforcement, and agent-specific behavior.
 - [Integrations](integrations.md) covers linked credentials, SSH, Ansible, and other tool recipes.
 - [Escalation](escalation.md) explains when and how an operator approves `sudo` for a brokered command.
