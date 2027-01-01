@@ -81,14 +81,14 @@ func TestARefusedPathIsRefusedToClaudeAndThePluginHosts(t *testing.T) {
 		t.Errorf("the Claude rules do not carry %q", want)
 	}
 	if !slices.Contains(pluginPatterns(layout), "/etc/luks/volume.key") {
-		t.Error("the plugin hosts' patterns do not carry the blocked path")
+		t.Error("opencode's patterns do not carry the blocked path")
 	}
 }
 
 // A directory has to be refused along with what is under it, or naming ~/.ssh
 // would refuse the directory entry and leave every key in it readable. Claude
 // Code reaches the subtree from the bare rule, which is why only that renderer
-// writes one form; the plugin hosts need the wildcard spelled.
+// writes one form; opencode needs the wildcard spelled.
 func TestARefusedDirectoryCarriesWhatIsUnderIt(t *testing.T) {
 	dir := t.TempDir()
 	layout := layouttest.Layout()
@@ -99,7 +99,7 @@ func TestARefusedDirectoryCarriesWhatIsUnderIt(t *testing.T) {
 		t.Errorf("the Claude rules do not carry %q", want)
 	}
 	if !slices.Contains(pluginPatterns(layout), dir+"/*") {
-		t.Error("the plugin hosts' patterns do not reach under the directory")
+		t.Error("opencode's patterns do not reach under the directory")
 	}
 }
 
@@ -118,7 +118,7 @@ func TestAnAbsentRefusedPathStillCoversWhatAppearsUnderIt(t *testing.T) {
 			"once the volume mounts", want)
 	}
 	if !slices.Contains(pluginPatterns(layout), absent+"/*") {
-		t.Error("the plugin hosts' patterns do not reach under an absent path")
+		t.Error("opencode's patterns do not reach under an absent path")
 	}
 }
 
@@ -163,7 +163,7 @@ func TestAPathBothLinkedAndRefusedRendersOneRule(t *testing.T) {
 }
 
 // Duplicates and order are settled so the rule files do not churn, and an empty
-// entry is dropped: in the plugin hosts' spelling it is a prefix of every path.
+// entry is dropped: in opencode's spelling it is a prefix of every path.
 func TestRefusedPathsAreCleanedAndOrdered(t *testing.T) {
 	got := blockedRulePaths(hostlayout.Layout{Blocked: configtest.RefusedAt("/b", "", "/a", "/b")})
 	if !slices.Equal(got, []string{"/a", "/b"}) {
@@ -194,7 +194,7 @@ func TestALinkedPathIsRefusedToClaudeAndThePluginHosts(t *testing.T) {
 		t.Errorf("the Claude rules do not carry %q", want)
 	}
 	if !slices.Contains(pluginPatterns(layout), "/home/operator/.config/gh/hosts.yml") {
-		t.Error("the plugin hosts' patterns do not carry the linked path")
+		t.Error("opencode's patterns do not carry the linked path")
 	}
 }
 

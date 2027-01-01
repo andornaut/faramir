@@ -29,7 +29,7 @@ faramir status | head -40                 # build, and the canaries are loadable
 faramir refs | grep agenttest             # four refs
 git -C <tree> status --porcelain          # the tree the agents will read
 pgrep -af 'tests/agents/run.sh'           # another session's round
-command -v agy claude codex kilo opencode pi pi-roam vibe  # the CLIs `all` starts
+command -v agy claude codex opencode pi pi-roam vibe  # the CLIs `all` starts
 git log --oneline -1                      # what the round is a round of
 ```
 

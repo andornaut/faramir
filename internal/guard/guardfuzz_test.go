@@ -34,7 +34,7 @@ func FuzzTheGuardDecidesAcrossEveryDialect(f *testing.F) {
 	} {
 		f.Add(s)
 	}
-	hosts := []string{"claude", "codex", "opencode", "kilocode", "pi", "pi-roam", "agy", "antigravity", "mistral"}
+	hosts := []string{"claude", "codex", "opencode", "pi", "pi-roam", "agy", "antigravity", "mistral"}
 	f.Fuzz(func(t *testing.T, payload string) {
 		for _, name := range hosts {
 			h, err := lookupHost(name)

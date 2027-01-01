@@ -20,7 +20,7 @@ import (
 // pluginFiles is the one alternation both plugin-file rules carry: the plugin,
 // extension and hook file `faramir init` installs, which are faramir's own files
 // and the only thing refusing those agents' file tools.
-const pluginFiles = `(opencode/plugin/faramir\.js|kilo/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|etc/pi/pi\.d/faramir\.json)`
+const pluginFiles = `(opencode/plugin/faramir\.js|pi/agent/extensions/faramir\.ts|codex/hooks\.json|vibe/hooks\.toml|etc/pi/pi\.d/faramir\.json)`
 
 // action is one rule about what a command does, and the phrase that says so.
 // A pattern is a regular expression, which is the one thing `faramir block ls`
@@ -107,20 +107,20 @@ var fallbackOwnFiles = []action{
 	// The plugin, extension and hook file `faramir init` installs, which are
 	// faramir's own files and now the only thing refusing those agents' file
 	// tools: deleting one is deleting their cover. The directories are
-	// ~/.config/opencode, ~/.config/kilo and ~/.pi/agent. Pi Roam's plugin is in
-	// faramir's own libexec directory, which the path rules cover, and the policy
-	// that requires it is named here. The Codex and Vibe
-	// hook suffixes cover both home and project registrations.
+	// ~/.config/opencode and ~/.pi/agent. Pi Roam's plugin is in faramir's own
+	// libexec directory, which the path rules cover, and the policy that requires
+	// it is named here. The Codex and Vibe hook suffixes cover both home and
+	// project registrations.
 	//
 	// Matched as a suffix with no leading dot, which is wider than those
 	// directories: "somecodex/hooks.json" matches too. Over-refusal, on files
 	// nothing else writes, and narrowing it would cost the one spelling that
 	// reaches both a home and a tree.
 	//
-	// The merged files (.claude/settings.json, opencode.json, kilo.json) are
-	// deliberately absent: they carry the operator's own settings beside
-	// faramir's, so editing them is ordinary work, and `faramir doctor` reports a
-	// registration that went missing.
+	// The merged files (.claude/settings.json, opencode.json) are deliberately
+	// absent: they carry the operator's own settings beside faramir's, so editing
+	// them is ordinary work, and `faramir doctor` reports a registration that went
+	// missing.
 	{
 		Pattern: WriteCommands + ArgSpan + pluginFiles,
 		Refuses: "a file-changing command naming the plugin, extension or hook file an enrolment installs",

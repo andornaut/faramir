@@ -38,7 +38,7 @@ owned() { # path, label
 }
 absent() { [ -e "$1" ] && bad "$2 was written and should not be: $1" || ok "$2 is absent"; }
 
-echo "enrolling as $OP; agents: claude codex agy antigravity opencode kilocode mistral"
+echo "enrolling as $OP; agents: claude codex agy antigravity opencode mistral"
 
 # --------------------------------------------------------------------------
 head_ "1. what an enrolment writes into a tree"
@@ -89,12 +89,12 @@ grep -q 'without its own sandbox' /tmp/p-codex.log \
   || bad "nothing said Codex must run unsandboxed, so every command's output is withheld with no reason given"
 
 # Every other agent gets the prose and nothing else.
-for a in antigravity agy opencode kilocode pi pi-roam; do
+for a in antigravity agy opencode pi pi-roam; do
   D=$(tree "/home/op/p-$a"); enrol "$D" --agent "$a" >"/tmp/p-$a.log" 2>&1 \
     || bad "$a enrolment failed: $(tail -2 "/tmp/p-$a.log")"
   for stray in .agents/hooks.json .agents/mcp_config.json .mcp.json \
                .opencode/plugins/faramir.js opencode.json \
-               .kilo/plugin/faramir.js kilo.json .pi/extensions/faramir.ts; do
+               .pi/extensions/faramir.ts; do
     [ -e "$D/$stray" ] && bad "$a: $stray was written into a tree, where the guard is not"
   done
   ok "$a: the enrolment writes the tree no agent files"
@@ -109,7 +109,7 @@ absent "$D/.agents/rules/faramir.md" "antigravity: alternate project instruction
 # this command's: enrol writes the per-project hook, init writes the deny
 # rules that hold wherever the agent works.
 /usr/local/bin/faramir init --agent-user $OP --agent claude --agent codex --agent antigravity \
-  --agent agy --agent opencode --agent kilocode --agent mistral >/tmp/p-init.log 2>&1
+  --agent agy --agent opencode --agent mistral >/tmp/p-init.log 2>&1
 owned "$HOME_OP/.claude/settings.json" "claude: account-wide settings (from init)"
 # The account file carries the deny-only half: the rules, and a hook that
 # refuses what they name and approves nothing. Routing stays the tree's.
@@ -157,12 +157,11 @@ grep -q '/\*)' "$HOME_OP/.gemini/antigravity-cli/settings.json" \
   && bad "agy: a rule ends in a trailing wildcard, which matches nothing here" \
   || ok "agy: no rule is written in a shape the agent matches nothing with"
 owned "$HOME_OP/.config/opencode/opencode.json" "opencode: account-wide deny rules (from init)"
-owned "$HOME_OP/.config/kilo/kilo.json" "kilocode: account-wide deny rules (from init)"
 
 # Nothing lands in root's home, which is where a command run under sudo would
 # put an account-wide file if it took the caller's HOME rather than the
 # operator's.
-for stray in /root/.claude /root/.gemini /root/.config/opencode /root/.config/kilo; do
+for stray in /root/.claude /root/.gemini /root/.config/opencode; do
   absent "$stray" "$(basename "$stray") in root's home"
 done
 
@@ -175,18 +174,17 @@ for f in /home/op/p-claude/.claude/settings.local.json \
          $HOME_OP/.codex/hooks.json \
          $HOME_OP/.gemini/antigravity-cli/settings.json \
          $HOME_OP/.gemini/config/hooks.json \
-         $HOME_OP/.config/opencode/opencode.json \
-         $HOME_OP/.config/kilo/kilo.json; do
+         $HOME_OP/.config/opencode/opencode.json; do
   if jq -e . "$f" >/dev/null 2>&1; then ok "valid JSON: ${f#/home/op/}"
   else bad "not JSON: $f"; fi
 done
-# The plugins are JavaScript the agent loads in-process; a syntax error there is
-# an agent that starts with no guard at all.
-for js in $HOME_OP/.config/opencode/plugin/faramir.js $HOME_OP/.config/kilo/plugin/faramir.js; do
-  if ! command -v node >/dev/null 2>&1; then
-    note "no node in the image, so $(basename "$js") went unparsed"; continue
-  fi
-  # As a module: these are ESM in a .js, which the hosts' Bun runtime infers and
+# The plugin is JavaScript the agent loads in-process; a syntax error there is an
+# agent that starts with no guard at all.
+js=$HOME_OP/.config/opencode/plugin/faramir.js
+if ! command -v node >/dev/null 2>&1; then
+  note "no node in the image, so $(basename "$js") went unparsed"
+else
+  # As a module: this is ESM in a .js, which the host's Bun runtime infers and
   # node decides from the nearest package.json, of which a project has none.
   cp "$js" /tmp/syntax-check.mjs
   if node --check /tmp/syntax-check.mjs >/dev/null 2>&1; then
@@ -194,7 +192,7 @@ for js in $HOME_OP/.config/opencode/plugin/faramir.js $HOME_OP/.config/kilo/plug
   else
     bad "syntax error in $js: $(node --check /tmp/syntax-check.mjs 2>&1 | head -1)"
   fi
-done
+fi
 # And each names the binary that is actually installed.
 for f in /home/op/p-claude/.claude/settings.local.json \
          /home/op/p-codex/.codex/hooks.json \
@@ -377,7 +375,7 @@ n=$(jq '[.hooks.PreToolUse[]?.hooks[]? | select(.command | test("faramir"))] | l
 head_ "6. several agents in one tree"
 
 D=$(tree /home/op/p-multi)
-enrol "$D" --agent claude --agent antigravity --agent opencode --agent kilocode >/tmp/p-multi.log 2>&1 \
+enrol "$D" --agent claude --agent antigravity --agent opencode >/tmp/p-multi.log 2>&1 \
   || bad "multi-agent enrolment failed: $(tail -2 /tmp/p-multi.log)"
 # One tree file between them, Claude Code's, and the prose the rest read.
 [ -e "$D/.claude/settings.local.json" ] \
@@ -620,12 +618,12 @@ mv "$HOME_OP/.codex.aside" "$HOME_OP/.codex"
   || bad "an agentless enrolment was recorded as [$(agentsOf "$D")]"
 
 # The half of it that matters: doctor asks this file, not the home.
-D=$(tree /home/op/p-recorded); enrol "$D" --agent kilocode >/dev/null 2>&1
+D=$(tree /home/op/p-recorded); enrol "$D" --agent opencode >/dev/null 2>&1
 /usr/local/bin/faramir doctor --json >/tmp/p-doctor.json 2>/dev/null
 rules() { jq -r '[.findings[]|select(.check=="agent rules")|.detail]|join(" | ")' /tmp/p-doctor.json; }
-grep -q kilocode <<<"$(rules)" \
+grep -q 'opencode: ' <<<"$(rules)" \
   && ok "doctor examines an agent because a tree was enrolled for it" \
-  || bad "doctor says nothing about kilocode: $(rules | head -c 140)"
+  || bad "doctor says nothing about opencode:$(rules | head -c 140)"
 
 # Advisory and allowed to be stale: a tree can be moved or deleted with nothing
 # to tell this file, so a reader reports the entry rather than treating it as a
@@ -663,7 +661,7 @@ out=$(enrol "$D")
 grep -q 'no coding agent is configured' <<<"$out" \
   && ok "and says so rather than enrolling it silently" \
   || bad "an empty tree was enrolled with nothing said: ${out:0:120}"
-grep -q 'agy, antigravity, claude, codex, kilocode, mistral, opencode, pi, pi-roam' <<<"$out" \
+grep -q 'agy, antigravity, claude, codex, mistral, opencode, pi, pi-roam' <<<"$out" \
   && ok "  naming all eight it could be told to write for" \
   || bad "  the message does not name the eight: ${out:0:160}"
 

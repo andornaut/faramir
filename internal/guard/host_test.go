@@ -74,32 +74,30 @@ func TestEachHostDialectIsEmittedInItsOwnShape(t *testing.T) {
 
 	// The plugin applies the decision itself, so the reply is faramir's own
 	// shape; both halves are pinned because the plugin is a separate file.
-	t.Run("the plugin hosts are answered in faramir's own shape", func(t *testing.T) {
-		for _, host := range []string{"opencode", "kilocode"} {
-			got := guardOutput(t, []string{"--host", host},
-				`{"tool_name":"bash","tool_input":{"command":"echo hi","description":"greet"}}`)
-			if got["decision"] != "rewrite" {
-				t.Errorf("%s: decision = %v, want rewrite", host, got["decision"])
-			}
-			updated, ok := got["tool_input"].(map[string]any)
-			if !ok {
-				t.Fatalf("%s: no tool_input: %v", host, got)
-			}
-			command, ok := updated["command"].(string)
-			if !ok {
-				t.Fatalf("%s: no command in tool_input: %v", host, updated)
-			}
-			if !strings.Contains(command, "wrap.sh") {
-				t.Errorf("%s: command was not wrapped: %v", host, command)
-			}
-			// Assigned over the arguments the model sent.
-			if updated["description"] != "greet" {
-				t.Errorf("%s: description was dropped: %v", host, updated)
-			}
-			// Neither agent reads a hook document.
-			if _, wrong := got["hookSpecificOutput"]; wrong {
-				t.Errorf("%s: was sent a hook document", host)
-			}
+	t.Run("opencode is answered in faramir's own shape", func(t *testing.T) {
+		got := guardOutput(t, []string{"--host", "opencode"},
+			`{"tool_name":"bash","tool_input":{"command":"echo hi","description":"greet"}}`)
+		if got["decision"] != "rewrite" {
+			t.Errorf("decision = %v, want rewrite", got["decision"])
+		}
+		updated, ok := got["tool_input"].(map[string]any)
+		if !ok {
+			t.Fatalf("no tool_input: %v", got)
+		}
+		command, ok := updated["command"].(string)
+		if !ok {
+			t.Fatalf("no command in tool_input: %v", updated)
+		}
+		if !strings.Contains(command, "wrap.sh") {
+			t.Errorf("command was not wrapped: %v", command)
+		}
+		// Assigned over the arguments the model sent.
+		if updated["description"] != "greet" {
+			t.Errorf("description was dropped: %v", updated)
+		}
+		// The plugin does not read a hook document.
+		if _, wrong := got["hookSpecificOutput"]; wrong {
+			t.Error("was sent a hook document")
 		}
 	})
 
@@ -115,16 +113,14 @@ func TestEachHostDialectIsEmittedInItsOwnShape(t *testing.T) {
 			t.Errorf("claude: permissionDecision = %v, want deny", out["permissionDecision"])
 		}
 
-		for _, host := range []string{"opencode", "kilocode"} {
-			plugin := guardOutput(t, []string{"--host", host},
-				strings.Replace(denied, "%s", "bash", 1))
-			if plugin["decision"] != "deny" {
-				t.Errorf("%s: decision = %v, want deny", host, plugin["decision"])
-			}
-			// The plugin throws this text, and it is all the model is told.
-			if reason, _ := plugin["reason"].(string); !strings.Contains(reason, "Ask the operator") {
-				t.Errorf("%s: deny does not name the tool to use instead: %v", host, plugin["reason"])
-			}
+		plugin := guardOutput(t, []string{"--host", "opencode"},
+			strings.Replace(denied, "%s", "bash", 1))
+		if plugin["decision"] != "deny" {
+			t.Errorf("opencode: decision = %v, want deny", plugin["decision"])
+		}
+		// The plugin throws this text, and it is all the model is told.
+		if reason, _ := plugin["reason"].(string); !strings.Contains(reason, "Ask the operator") {
+			t.Errorf("opencode: deny does not name the tool to use instead: %v", plugin["reason"])
 		}
 	})
 }

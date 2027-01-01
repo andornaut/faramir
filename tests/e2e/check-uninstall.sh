@@ -39,15 +39,13 @@ grep -q 'faramir guard' $HOOKS 2>/dev/null \
 # The plugins the plugin suite's installs left in the agent account's home.
 # They fail closed, so one left behind refuses every shell command anywhere.
 plugins=""
-for plugin in /home/op/.config/opencode/plugin/faramir.js /home/op/.config/kilo/plugin/faramir.js \
+for plugin in /home/op/.config/opencode/plugin/faramir.js \
               /home/op/.pi/agent/extensions/faramir.ts /etc/pi; do
   [ -e "$plugin" ] && plugins="$plugins $plugin"
 done
-# Kilo's rules file is faramir's own and goes whole; Antigravity's hook file is
-# the agent's, and only faramir's entry in it goes. Each where an init wrote it.
-KILO_RULES=/home/op/.kilocode/rules/faramir.md
+# Antigravity's hook file is the agent's, and only faramir's entry in it goes,
+# where an init wrote one.
 AGY_HOOKS=/home/op/.gemini/config/hooks.json
-kilo_before=no; [ -e $KILO_RULES ] && kilo_before=yes
 agy_before=no; jq -e 'has("faramir")' $AGY_HOOKS >/dev/null 2>&1 && agy_before=yes
 
 # A record to keep: an empty log satisfies "still there" without saying
@@ -181,11 +179,6 @@ grep -q 'faramir guard' /home/op/.claude/settings.json 2>/dev/null \
 grep -q 'BEGIN faramir' /home/op/.claude/CLAUDE.md 2>/dev/null \
   && bad "the credentials section survived in /home/op/.claude/CLAUDE.md" \
   || ok "and so is the account-wide credentials section"
-if [ $kilo_before = yes ]; then
-  [ -e $KILO_RULES ] && bad "Kilo's rules file survived: $KILO_RULES" || ok "Kilo's rules file is gone"
-else
-  note "no Kilo rules file was installed, so its removal is not checked"
-fi
 if [ $agy_before = yes ]; then
   if [ ! -f $AGY_HOOKS ]; then
     bad "the agent's own $AGY_HOOKS was removed"

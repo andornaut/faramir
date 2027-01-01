@@ -75,10 +75,6 @@ type Target struct {
 	// hold for both. See install's agentInstructions step.
 	HomeInstructions string
 
-	// OwnsHomeInstructions says HomeInstructions is a file faramir names and
-	// holds nothing but the section, so removing the section removes the file.
-	OwnsHomeInstructions bool
-
 	// TreeInstructions is the project instruction target. Built-in harnesses
 	// share the canonical project file; home instructions remain harness-specific.
 	//
@@ -210,10 +206,8 @@ const (
 	// The folder PiRoamPolicy names, and the plugin in it.
 	piRoamSource = hostlayout.DefaultLibexecDir + "/pi-roam"
 	piRoamPlugin = piRoamSource + "/faramir"
-	// The plugin the two plugin hosts load, written into a home by `init`. One
-	// asset: the two copies differ only in what the guard is asked, which is
-	// rendered. One file serves both of opencode's plugin APIs, version 2 reading
-	// plugin/ as well as plugins/.
+	// The plugin opencode loads, written into a home by `init`. One file serves
+	// both of its plugin APIs, version 2 reading plugin/ as well as plugins/.
 	pluginAsset = "agent/plugin.js.tmpl"
 	// Antigravity's own MCP registration. faramir writes none: the broker is
 	// reached through the binary, which is installed for the account and needs no
@@ -318,10 +312,10 @@ var Targets = map[string]*Target{
 		AccountNote:      codexNote,
 	},
 
-	// opencode and Kilo Code extend through in-process plugins rather than a
-	// hook that runs a program, so what is installed is a JavaScript file that
-	// calls `faramir guard` and applies what it answers. The deny list and the
-	// rewrite stay in the binary.
+	// opencode extends through an in-process plugin rather than a hook that runs
+	// a program, so what is installed is a JavaScript file that calls `faramir
+	// guard` and applies what it answers. The deny list and the rewrite stay in
+	// the binary.
 	//
 	// A plugin directory needs no registration: the host loads every file in it.
 	"opencode": {
@@ -348,7 +342,7 @@ var Targets = map[string]*Target{
 
 	// pi extends through a TypeScript module, which it loads from a home for
 	// every project. The module registers no tools and decides nothing: it asks
-	// `faramir guard` and applies the answer, the same as the two plugin hosts.
+	// `faramir guard` and applies the answer, the same as opencode's plugin.
 	"pi": {
 		Name: "pi",
 		// The extension goes in a home, which pi discovers for every project and
@@ -411,28 +405,6 @@ var Targets = map[string]*Target{
 		HomeInstructions: ".vibe/AGENTS.md",
 		Note:             "Vibe loads project hooks only in trusted workspaces.",
 		NoteStands:       true,
-	},
-	"kilocode": {
-		Name: "kilocode",
-		// Deny rules only, and no catch-all, for the reason given on opencode's.
-		AccountFiles: []File{
-			{Path: ".config/kilo/kilo.json", Asset: "agent/permissions.json.tmpl", Mode: 0o640, Merge: true},
-			// And the plugin, beside the rule file, for the reason opencode's is
-			// there. This host
-			// reads a plugin from here and from ~/.kilocode/plugin; the one beside
-			// its own rule file is the one an operator finds when they look.
-			{Path: ".config/kilo/plugin/faramir.js", Asset: pluginAsset, Mode: 0o640, NoRules: true},
-		},
-		// .kilocode is the legacy directory, still read.
-		Detect:     []string{".kilo", ".kilocode", "kilo.json", "kilo.jsonc"},
-		DetectHome: []string{".config/kilo", ".config/kilocode", ".kilocode"},
-		// A file of faramir's own in the global rules directory, every .md in
-		// which is loaded for every project. Kilo Code has no single named home
-		// instructions file to add a section to.
-		HomeInstructions:     ".kilocode/rules/faramir.md",
-		OwnsHomeInstructions: true,
-		AutoApprovesBash:     false,
-		Note:                 pluginNote("Kilo Code"),
 	},
 
 	// The Antigravity family is two agents, not one. They ship a single hook

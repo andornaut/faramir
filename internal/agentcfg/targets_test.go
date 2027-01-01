@@ -9,26 +9,6 @@ import (
 	"testing"
 )
 
-// The two plugin hosts install the same rules, and what makes that true is that
-// they name one asset rather than two files kept in step by hand. Asserted
-// against the targets: rendering both and comparing would compare one file with
-// itself and pass however the targets were wired.
-func TestBothPluginHostsGetTheSameRules(t *testing.T) {
-	assets := map[string][]string{}
-	for _, name := range []string{"opencode", "kilocode"} {
-		for _, file := range Targets[name].AccountFiles {
-			assets[name] = append(assets[name], file.Asset)
-		}
-	}
-	if len(assets["opencode"]) == 0 {
-		t.Fatal("opencode writes no account-wide rules")
-	}
-	if !slices.Equal(assets["opencode"], assets["kilocode"]) {
-		t.Errorf("opencode writes %v and Kilo Code writes %v, so the two lists can "+
-			"drift", assets["opencode"], assets["kilocode"])
-	}
-}
-
 // A file two agents read is named once when a run refuses it: an operator gets
 // a list of what to fix, and one file listed twice reads as two. No shipped
 // pair shares a file, so the targets here are built rather than looked up.

@@ -158,7 +158,7 @@ func (r *runner) writeSections(targets []*agentcfg.Target) (bool, []string, []st
 		}
 		path := filepath.Join(r.operatorHome, file)
 		// The operator's own group, not keep, and never re-owned: a .pi/agent or
-		// .kilocode/rules that does not exist yet would otherwise be created
+		// .config/opencode that does not exist yet would otherwise be created
 		// operator:root.
 		if _, err := r.fs.EnsureDir(
 			filepath.Dir(path), 0o700, r.operatorUID, r.operatorGID, false); err != nil {

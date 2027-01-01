@@ -9,7 +9,7 @@ import (
 // A dialect that flattens the call must refuse a payload naming no tool, or a
 // renamed key upstream leaves every call answered with silence.
 func TestAPayloadNamingNoToolIsRefusedInTheFlatDialect(t *testing.T) {
-	for _, host := range []string{"claude", "codex", "opencode", "kilocode", "pi", "pi-roam"} {
+	for _, host := range []string{"claude", "codex", "opencode", "pi", "pi-roam"} {
 		for _, body := range []string{
 			`{}`,
 			`{"tool_name":"","tool_input":{"command":"ls"}}`,

@@ -56,7 +56,7 @@ func homeUnenrolFiles() (edited []unenrolFile, owned []string) {
 		}
 		if target.HomeInstructions != "" {
 			byPath[target.HomeInstructions] = unenrolFile{rel: target.HomeInstructions,
-				without: agentcfg.WithoutProjectSection, section: true, owned: target.OwnsHomeInstructions}
+				without: agentcfg.WithoutProjectSection, section: true}
 		}
 	}
 	sort.Strings(owned)

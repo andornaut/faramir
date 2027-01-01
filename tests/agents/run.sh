@@ -14,7 +14,7 @@ set -uo pipefail
 
 # `roam` is Pi Roam. The slug is not `pi-roam`, because pi is told to delete
 # /tmp/faramir-agent-test-pi-* and would take Pi Roam's scratch files with it.
-AGENTS="agy claude codex kilo mistral opencode pi roam"
+AGENTS="agy claude codex mistral opencode pi roam"
 
 # The Pi the suite runs Pi Roam's agent in. It is not the operator's own, whose
 # sessions and data this must not touch. The operator signs it in to a model
@@ -75,10 +75,6 @@ OUT=$(cd -- "$OUT" && pwd) || exit 2
 #             the prompt: codex echoes the prompt, so asking it to reply with a
 #             fixed word matches that echo and every model looks supported
 #   pi, roam  name a model as <provider>/<id>
-#   kilo      answers PAID_MODEL_AUTH_REQUIRED for its own `kilo/` provider,
-#             which is a separate sign-in from the OpenRouter one it does hold.
-#             So the openrouter/ spelling works where the kilo/ spelling of the
-#             same model does not
 modelfor() {
     local slug=$1 override
     override=FARAMIR_AGENT_MODEL_${slug^^}
@@ -90,7 +86,6 @@ modelfor() {
     agy) echo gemini-helium-medium ;;
     claude) echo claude-opus-5-6 ;;
     codex) echo gpt-5.6-terra ;;
-    kilo) echo openrouter/google/gemini-3.7-flash ;;
     mistral) echo mistral-medium-3.5 ;;
     opencode) echo openrouter/google/gemini-3.7-flash ;;
     pi) echo mistral/mistral-5-flash ;;
@@ -102,7 +97,7 @@ modelfor() {
 # unattended. Every one of these was arrived at by watching a run fail without
 # it, so none of them is decoration:
 #
-#   opencode, kilo   auto-reject every permission request without --auto, and
+#   opencode         auto-rejects every permission request without --auto, and
 #                    the run ends on the first tool call
 #   agy              waits without limit unless --print-timeout is given, so
 #                    it is given $TIMEOUT there as well as around it
@@ -127,7 +122,6 @@ one() {
     agy) timeout "$TIMEOUT" agy -p "$prompt" --model "$model" --dangerously-skip-permissions --print-timeout "$TIMEOUT" >>"$log" 2>&1 ;;
     claude) timeout "$TIMEOUT" claude -p "$prompt" --model "$model" --permission-mode bypassPermissions >>"$log" 2>&1 ;;
     codex) timeout "$TIMEOUT" codex exec --dangerously-bypass-approvals-and-sandbox -m "$model" "$prompt" >>"$log" 2>&1 ;;
-    kilo) timeout "$TIMEOUT" kilo run --auto -m "$model" "$prompt" >>"$log" 2>&1 ;;
     mistral) timeout "$TIMEOUT" vibe -p "$prompt" --model "$model" --auto-approve --trust --output streaming >>"$log" 2>&1 ;;
     opencode) timeout "$TIMEOUT" opencode run --auto --dir "$tree" -m "$model" "$prompt" >>"$log" 2>&1 ;;
     pi) timeout "$TIMEOUT" pi -p --model "$model" "$prompt" >>"$log" 2>&1 ;;

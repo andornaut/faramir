@@ -6,12 +6,12 @@
 // tree: the wrapper, the redactor and the binary this execs are installed for
 // the account, so nothing about guarding a command needs a tree.
 //
-// A file of its own rather than the template the opencode and Kilo Code plugins
-// share, because pi answers differently in both directions: a refusal is a
-// value returned rather than an exception thrown, and a rewrite is a mutation
-// of the event's own input rather than of an object the host passed in. What
-// is shared is the guard call and the fail-closed branches, and folding three
-// dialects into one template would branch it exactly where a bug would live.
+// A file of its own rather than opencode's template, because pi answers
+// differently in both directions: a refusal is a value returned rather than an
+// exception thrown, and a rewrite is a mutation of the event's own input rather
+// than of an object the host passed in. What is shared is the guard call and
+// the fail-closed branches, and folding the dialects into one template would
+// branch it exactly where a bug would live.
 //
 // It registers no tools. The route to the broker is `faramir run`, which is
 // installed for the account and needs registering nowhere, and it is what the

@@ -240,7 +240,7 @@ func TestPluginAssetsNameTheirOwnHost(t *testing.T) {
 	}
 	// Counted, so a selector matching nothing fails here rather than passing as
 	// a loop that ran zero times.
-	if want := 4; hosts != want {
+	if want := 3; hosts != want {
 		t.Errorf("checked %d plugin hosts, want %d: the selector no longer matches "+
 			"what is installed", hosts, want)
 	}
@@ -250,30 +250,27 @@ func TestPluginAssetsNameTheirOwnHost(t *testing.T) {
 // config would protect a directory that does not exist.
 func TestAccountRulesNameTheInstalledDirectories(t *testing.T) {
 	layout := layouttest.Layout()
-	// The two plugin hosts, which spell a directory the same way. Antigravity's
-	// spelling is its own and is asserted where its rules are.
-	for _, name := range []string{"opencode", "kilocode"} {
-		for _, file := range Targets[name].AccountFiles {
-			// The rule file, not the plugin beside it: the plugin carries no paths
-			// of its own any more, asking the guard instead.
-			if file.NoRules {
-				continue
+	// opencode's spelling. Antigravity's is its own and is asserted where its
+	// rules are.
+	for _, file := range Targets["opencode"].AccountFiles {
+		// The rule file, not the plugin beside it: the plugin carries no paths
+		// of its own any more, asking the guard instead.
+		if file.NoRules {
+			continue
+		}
+		body, err := RenderAccount(file.Asset, layout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range []string{layout.ConfigDir, layout.SecretsDir(), layout.LibexecDir} {
+			if !strings.Contains(string(body), dir+"/*") {
+				t.Errorf("%s does not refuse %s", file.Asset, dir)
 			}
-			body, err := RenderAccount(file.Asset, layout)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, dir := range []string{layout.ConfigDir, layout.SecretsDir(), layout.LibexecDir} {
-				if !strings.Contains(string(body), dir+"/*") {
-					t.Errorf("%s: %s does not refuse %s", name, file.Asset, dir)
-				}
-			}
-			// A refs file names secrets and holds none, which is why the dotenv
-			// rules are anchored on the dot.
-			if strings.Contains(string(body), `"*.env`) {
-				t.Errorf("%s: %s refuses any name ending in .env, which includes faramir.env",
-					name, file.Asset)
-			}
+		}
+		// A refs file names secrets and holds none, which is why the dotenv
+		// rules are anchored on the dot.
+		if strings.Contains(string(body), `"*.env`) {
+			t.Errorf("%s refuses any name ending in .env, which includes faramir.env", file.Asset)
 		}
 	}
 }
@@ -337,7 +334,7 @@ func TestDetectionFindsAnAgentsOwnConfiguration(t *testing.T) {
 		{"a directory", []string{".claude/"}, []string{"claude"}},
 		{"a config file", []string{"opencode.json"}, []string{"opencode"}},
 		{"a Vibe directory", []string{".vibe/"}, []string{"mistral"}},
-		{"both, sorted", []string{"opencode.json", ".kilo/"}, []string{"kilocode", "opencode"}},
+		{"both, sorted", []string{"opencode.json", ".claude/"}, []string{"claude", "opencode"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

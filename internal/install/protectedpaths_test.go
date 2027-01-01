@@ -148,7 +148,6 @@ func TestInitWritesTheDenyRulesIntoTheHome(t *testing.T) {
 		// names it.
 		{"claude", ".claude/settings.json", `"Read(//etc/faramir)"`},
 		{"opencode", ".config/opencode/opencode.json", `"/etc/faramir/*": "deny"`},
-		{"kilocode", ".config/kilo/kilo.json", `"/etc/faramir/*": "deny"`},
 	} {
 		t.Run(tc.agent, func(t *testing.T) {
 			target := agentcfg.Targets[tc.agent]

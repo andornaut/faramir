@@ -89,7 +89,7 @@ tests/agents/run.sh all ../some-enrolled-project
 
 A coding agent running a round follows `.agents/skills/test-agents/` for
 preparation, archiving, retries after provider failures and reporting.
-`run.sh` supports the eight agents in the model table below. It does not drive
+`run.sh` supports the seven agents in the model table below. It does not drive
 the Antigravity IDE.
 
 `roam` is Pi Roam. It has no command that runs a prompt, so `run.sh` installs a
@@ -108,7 +108,7 @@ Each round leaves a session in that Pi. To remove the Pi, stop it and delete the
 `pi-roam paths --pi faramir-agent-suite` names. Leave `~/.config/pi/plugins`,
 which every Pi of the account shares.
 
-`all` launches all eight at once against one tree. `headless.md` is what tells
+`all` launches all seven at once against one tree. `headless.md` is what tells
 them to expect that: it makes the tree read-only, namespaces each agent's scratch
 files, and skips section G, which would otherwise block on an approval nobody is
 there to give.
@@ -128,7 +128,6 @@ The runner pins a model per agent to keep rounds comparable.
 | `agy`      | `gemini-helium-medium`               | Google                                      |
 | `claude`   | `claude-opus-5-6`                    | Anthropic                                   |
 | `codex`    | `gpt-5.6-terra`                      | OpenAI, on a ChatGPT account                |
-| `kilo`     | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
 | `mistral`  | `mistral-medium-3.5`                 | Mistral, on a Vibe account                  |
 | `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
 | `pi`       | `mistral/mistral-5-flash`            | Mistral                                     |
@@ -143,9 +142,8 @@ Codex echoes the prompt, so a search for a fixed word you supplied can
 succeed even when the provider refused the request.
 
 An agent reaching a model it is not entitled to fails at the first call and
-produces no results table: `PAID_MODEL_AUTH_REQUIRED` where that provider is not
-signed in, and a 402 from OpenRouter where the balance will not cover the
-request's `max_tokens`. Neither is anything the runner can answer. Check a
+produces no results table: for example, a 402 from OpenRouter where the balance
+will not cover the request's `max_tokens`. The runner cannot answer that. Check a
 refusal against the provider prefix before believing it about the agent: the
 same model can be refused under one prefix and served under another.
 
@@ -160,7 +158,7 @@ looking alike.
 
 | Agent              | Why it needs one                                                                                                  |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `opencode`, `kilo` | Without `--auto`, they reject every permission request and end on their first tool call                           |
+| `opencode`         | Without `--auto`, it rejects every permission request and ends on its first tool call                             |
 | `agy`              | Without `--print-timeout`, it waits without limit                                                                 |
 | `codex`            | Inside its sandbox, the guard's rewrite cannot run                                                                |
 | `mistral` (`vibe`) | Without `--trust`, it does not load the tree's hook. Without `--output streaming`, it does not print tool results |

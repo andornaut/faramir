@@ -1,6 +1,6 @@
 # Coding agents
 
-Start with [the comparison table](#what-each-agent-gets) to see where commands are routed and which prompts change. For setup and verification, go to [opencode, Kilo Code and Pi](#opencode-kilo-code-and-pi), [Pi Roam](#pi-roam), [Claude Code](#claude-code), [Codex](#codex), [Mistral Vibe](#mistral-vibe) or [Antigravity](#antigravity).
+Start with [the comparison table](#what-each-agent-gets) to see where commands are routed and which prompts change. For setup and verification, go to [opencode and Pi](#opencode-and-pi), [Pi Roam](#pi-roam), [Claude Code](#claude-code), [Codex](#codex), [Mistral Vibe](#mistral-vibe) or [Antigravity](#antigravity).
 
 All supported agents use `faramir guard` and the same [shell wrapper](design.md#how-the-rewrite-works). The guard handles each agent's tool and reply formats. See [enrolment costs](../README.md#supported-agents) and [configuration files by agent](layout.md).
 
@@ -9,18 +9,18 @@ All supported agents use `faramir guard` and the same [shell wrapper](design.md#
 **Yes** means faramir supports the feature. **No** means the agent cannot
 use it. **N/A** means the agent does not need it.
 
-| Feature                                         | agy                 | Antigravity IDE     | Claude Code                          | Codex                                | Kilo Code           | Mistral Vibe                         | opencode            | pi                  | Pi Roam             |
-| ----------------------------------------------- | ------------------- | ------------------- | ------------------------------------ | ------------------------------------ | ------------------- | ------------------------------------ | ------------------- | ------------------- | ------------------- |
-| Command output routed for redaction             | Yes                 | Yes                 | Enrolled trees                       | Enrolled trees                       | Yes                 | Enrolled trusted trees               | Yes                 | Yes                 | Yes                 |
-| Deny list refuses a command                     | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
-| Background output streamed without buffering    | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
-| File tools refused                              | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
-| &nbsp;&nbsp;by a rule file the agent enforces   | Yes                 | No                  | Yes                                  | No                                   | Yes                 | No                                   | Yes                 | No                  | No                  |
-| &nbsp;&nbsp;by faramir itself                   | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
-| Credentials section in the agent's instructions | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                 | Yes                                  | Yes                 | Yes                 | Yes                 |
-| Permission prompt suppressed by enrolment       | N/A                 | N/A                 | Bash                                 | Bash                                 | N/A                 | N/A                                  | N/A                 | N/A                 | N/A                 |
-| Configuration written into a tree               | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions |
-| Requires trust before running a hook            | No                  | No                  | No                                   | Yes                                  | N/A                 | Project only                         | N/A                 | N/A                 | No                  |
+| Feature                                         | agy                 | Antigravity IDE     | Claude Code                          | Codex                                | Mistral Vibe                         | opencode            | pi                  | Pi Roam             |
+| ----------------------------------------------- | ------------------- | ------------------- | ------------------------------------ | ------------------------------------ | ------------------------------------ | ------------------- | ------------------- | ------------------- |
+| Command output routed for redaction             | Yes                 | Yes                 | Enrolled trees                       | Enrolled trees                       | Enrolled trusted trees               | Yes                 | Yes                 | Yes                 |
+| Deny list refuses a command                     | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                                  | Yes                 | Yes                 | Yes                 |
+| Background output streamed without buffering    | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                                  | Yes                 | Yes                 | Yes                 |
+| File tools refused                              | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                                  | Yes                 | Yes                 | Yes                 |
+| &nbsp;&nbsp;by a rule file the agent enforces   | Yes                 | No                  | Yes                                  | No                                   | No                                   | Yes                 | No                  | No                  |
+| &nbsp;&nbsp;by faramir itself                   | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                                  | Yes                 | Yes                 | Yes                 |
+| Credentials section in the agent's instructions | Yes                 | Yes                 | Yes                                  | Yes                                  | Yes                                  | Yes                 | Yes                 | Yes                 |
+| Permission prompt suppressed by enrolment       | N/A                 | N/A                 | Bash                                 | Bash                                 | N/A                                  | N/A                 | N/A                 | N/A                 |
+| Configuration written into a tree               | Shared instructions | Shared instructions | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions and routing hook | Shared instructions | Shared instructions | Shared instructions |
+| Requires trust before running a hook            | No                  | No                  | No                                   | Yes                                  | Project only                         | N/A                 | N/A                 | No                  |
 
 Unless the table says otherwise, these features apply account-wide.
 `faramir init` installs the guard in the agent's home directory for use in
@@ -62,7 +62,7 @@ Faramir also writes those paths to the agent's own rule file where available:
 | Antigravity IDE, pi, Pi Roam | None                                                                                                                                                                                             |
 | Codex                        | None. Its `.rules` files define an exec policy for commands and cannot name paths. Its permission profiles can, but the sandbox enforces them and [faramir requires running without it](#codex). |
 | Mistral Vibe                 | None. Faramir uses its pre-tool hook.                                                                                                                                                            |
-| opencode, Kilo Code          | Yes. A `deny` rule blocks the call. The last matching rule wins, so a later rule of yours can override it.                                                                                       |
+| opencode                     | Yes. A `deny` rule blocks the call. The last matching rule wins, so a later rule of yours can override it.                                                                                       |
 
 Where both the rule file and the hook exist, both apply. Claude Code and the
 hook each enforce deny rules in every permission mode, including
@@ -218,7 +218,7 @@ agent you select with `--agent`.
 When faramir creates a rules file, it includes the frontmatter the agent needs
 to show the file to the model on every run.
 
-## opencode, Kilo Code and pi
+## opencode and pi
 
 These agents have no hook that runs an external program. An in-process plugin
 calls the guard and uses its reply to block the call or change its arguments:
@@ -234,7 +234,7 @@ guard succeeds without output, the plugin leaves the call unchanged.
 In all other cases the plugin fails closed. It blocks the call if the guard
 cannot start, exits nonzero, returns invalid JSON, omits the command from a
 rewrite or returns an unknown decision. A version mismatch can produce an
-unknown decision, so run `faramir init` [before enrolling any of these agents](operating.md#rules-a-command-does-not-state).
+unknown decision, so run `faramir init` [before enrolling either agent](operating.md#rules-a-command-does-not-state).
 
 **Faramir supports opencode 1.4.0 and later, and version 2.** The two versions
 have different plugin APIs and read the same plugin directory, so one file
@@ -253,10 +253,10 @@ checks the file's content and not whether opencode loaded it.
 names its files in the patch text. The guard checks those names as it does for
 [Codex](#codex), and refuses a patch in which it finds none.
 
-The JavaScript plugin for opencode and Kilo Code blocks calls by throwing an
-exception. Pi's TypeScript extension returns `{ block: true, reason
-}` to block a call. All three agents load this code from the home directory
-for every project. Only the guard decides which calls to block or rewrite.
+opencode's JavaScript plugin blocks calls by throwing an exception. Pi's
+TypeScript extension returns `{ block: true, reason }` to block a call. Both
+agents load this code from the home directory for every project. Only the guard
+decides which calls to block or rewrite.
 
 ## Pi Roam
 
@@ -485,7 +485,7 @@ rewritten command against its own permission rules. If no rule allows it,
 the prompt shows the wrapper invocation. Enrolment suppresses no prompt, so
 there is no warning about lost prompts.
 
-As on plugin hosts, wrapping can change which rules match. The prompt offers
+As with opencode and pi, wrapping can change which rules match. The prompt offers
 to always allow "commands that start with" the first word. Rules based on the
 original command text no longer match, and rules saved from the new prompt match
 `source`. This permission behavior was measured on CLI 1.1.22.

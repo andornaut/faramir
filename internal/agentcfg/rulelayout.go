@@ -81,7 +81,7 @@ func ConfiguredBlocked(configFile string) []config.BlockedPath {
 
 // Named reports whether any rule in a file names this path. Containment rather
 // than equality, each agent spelling the same path its own way: Claude Code
-// writes "Read(/path)" while the plugin hosts key on the path itself.
+// writes "Read(/path)" while opencode keys on the path itself.
 //
 // The match ends at a path character, so a longer path does not vouch for a
 // shorter one: with ~/.npmrc and ~/.npmrc-work both linked, a rule naming only
@@ -103,7 +103,7 @@ func Named(entries map[string]bool, path string) bool {
 			}
 			rest := entry[i+len(path):]
 			// The subtree spelling of this same path. A directory is rendered as
-			// "<dir>/**" for Claude Code and "<dir>/*" for the plugin hosts, and
+			// "<dir>/**" for Claude Code and "<dir>/*" for opencode, and
 			// without this both read as a longer path and the rule that is there
 			// reports as missing. A wildcard is what separates them from a sibling:
 			// "/secrets/**" after "/etc/faramir" is a different directory and stays
@@ -121,7 +121,7 @@ func Named(entries map[string]bool, path string) bool {
 
 // anyDirectory reports whether what precedes a match is a prefix that is the
 // subject's left edge rather than a directory above it. Two spellings are:
-// "**/" for Claude Code and "*/" for the plugin hosts, meaning "in any
+// "**/" for Claude Code and "*/" for opencode, meaning "in any
 // directory"; and the second slash of Claude Code's "//", which anchors the
 // pattern at the filesystem root and is what claudeRules renders.
 //
@@ -172,7 +172,7 @@ func StaleRules(path string, current []byte, configDir string) ([]string, error)
 
 // RuleEntries is every rule an agent's config states, in either shape these
 // files use: a list of strings, as Claude Code writes its deny rules, and an
-// object keyed by pattern, as the plugin hosts write theirs. Shape rather than
+// object keyed by pattern, as opencode writes its own. Shape rather than
 // a named path per agent, so an agent that moves its rules to another key is
 // still read; a key whose value is not a decision is not a rule.
 func RuleEntries(data []byte) (map[string]bool, error) {

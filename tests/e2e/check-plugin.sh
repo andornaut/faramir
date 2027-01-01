@@ -1,5 +1,5 @@
 #!/bin/bash
-# The opencode and Kilo Code plugins, executed.
+# The opencode plugin, pi's extension and Pi Roam's plugin, executed.
 #
 # Three supported agents do not use a hook that runs a program. They
 # load JavaScript or TypeScript into their own process, and that file is the
@@ -43,8 +43,8 @@ asModule() {
   printf '%s' "$copy"
 }
 
-# API is the plugin API the host calls the file through: server for opencode
-# version 1 and Kilo Code, setup for opencode version 2.
+# API is the plugin API opencode calls the file through: server for version 1,
+# setup for version 2.
 API=server
 run() { # plugin-path, case
   local plugin; plugin=$(asModule "$1")
@@ -99,27 +99,22 @@ rawStub() { # shell-body, plugin-path, case
   mv "$ASIDE" "$REAL"
 }
 
-for host in opencode:server opencode:setup kilocode:server; do
-  agent=${host%:*} API=${host#*:}
-  case $agent in
-    opencode) plugin=$HOME_OP/.config/opencode/plugin/faramir.js ;;
-    kilocode) plugin=$HOME_OP/.config/kilo/plugin/faramir.js ;;
-  esac
-
-  head_ "$agent, through $API"
+plugin=$HOME_OP/.config/opencode/plugin/faramir.js
+for API in server setup; do
+  head_ "opencode, through $API"
   if [ ! -f "$plugin" ]; then
-    /usr/local/bin/faramir enrol --agent "$agent" "$PROJECT" >/dev/null 2>&1
+    /usr/local/bin/faramir enrol --agent opencode "$PROJECT" >/dev/null 2>&1
   fi
   if [ ! -f "$plugin" ]; then
-    bad "$agent: enrolment wrote no plugin at $plugin"
+    bad "opencode: enrolment wrote no plugin at $plugin"
     continue
   fi
-  ok "$agent: the enrolled plugin is at ${plugin#"$PROJECT"/}"
+  ok "opencode: the enrolled plugin is at ${plugin#"$PROJECT"/}"
 
   # What it must leave alone.
   run "$plugin" other-tool-untouched
   # And what it must refuse without asking the guard, the host's own permission
-  # map being a prompt rather than a refusal on both of these agents.
+  # map being a prompt rather than a refusal on this agent.
   run "$plugin" other-tool-refused-key-material
   run "$plugin" other-tool-refused-by-shape
   run "$plugin" relative-path-resolved-in-the-session

@@ -53,11 +53,8 @@ type unenrolEdit struct {
 	spot   *hostfs.Edited
 	before []byte
 	after  []byte
-	// path is the file as named, section says only the credentials section is
-	// taken out of it, and owned says it is removed once nothing is left in it.
-	path    string
+	// section says only the credentials section is taken out of it.
 	section bool
-	owned   bool
 }
 
 func unenrolTree(opts UnenrolOptions) (UnenrolReport, error) {
@@ -230,14 +227,12 @@ func closeUnenrolEdits(edits []unenrolEdit) {
 }
 
 // unenrolFile is one file an unenrolment edits, relative to the tree or home it
-// cleans, and what takes faramir's part out of it. owned is a file faramir
-// names, removed once nothing is left in it. section is an instructions file,
-// which several agents may reach through links.
+// cleans, and what takes faramir's part out of it. section is an instructions
+// file, which several agents may reach through links.
 type unenrolFile struct {
 	rel     string
 	without func([]byte) ([]byte, error)
 	section bool
-	owned   bool
 }
 
 // mergedUnenrolFile is the cleanup for one merged file of the catalogue's.
@@ -281,9 +276,8 @@ func treeUnenrolFiles() ([]unenrolFile, error) {
 // for `init`'s own writes there.
 //
 // Two instructions files that are one file are one edit, as `init` makes them
-// one write; any other pair is refused. A file is removed when emptied only
-// where faramir names every path to it and none is a link: otherwise it is the
-// operator's, and removing it or the link would break their arrangement.
+// one write; any other pair is refused. An emptied file is kept: it is the
+// operator's, and links may name it.
 func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []unenrolEdit, err error) {
 	var edits []unenrolEdit
 	defer func() {
@@ -293,8 +287,8 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 	}()
 	seen := map[string]int{}
 	for _, file := range files {
-		rel, path := file.rel, filepath.Join(dir, file.rel)
-		spot, err := (hostfs.FS{}).EditedFile(path, uid, within)
+		rel := file.rel
+		spot, err := (hostfs.FS{}).EditedFile(filepath.Join(dir, rel), uid, within)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
@@ -302,16 +296,9 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 			spot.Close()
 			continue
 		}
-		link, err := os.Lstat(path)
-		if err != nil {
-			spot.Close()
-			return nil, err
-		}
-		owned := file.owned && link.Mode()&os.ModeSymlink == 0
 		if at, taken := seen[spot.Path()]; taken {
 			spot.Close()
 			if file.section && edits[at].section {
-				edits[at].owned = edits[at].owned && owned
 				continue
 			}
 			return nil, fmt.Errorf("%s aliases another project configuration file", rel)
@@ -327,23 +314,13 @@ func prepareUnenrolEdits(uid int, dir, within string, files []unenrolFile) (_ []
 			spot.Close()
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
-		edits = append(edits, unenrolEdit{
-			spot: spot, before: before, after: after, path: path,
-			section: file.section, owned: owned,
-		})
+		edits = append(edits, unenrolEdit{spot: spot, before: before, after: after, section: file.section})
 	}
 	return edits, nil
 }
 
 func applyUnenrolEdits(fs hostfs.FS, report *UnenrolReport, label string, edits []unenrolEdit) error {
 	for _, edit := range edits {
-		if edit.owned && len(bytes.TrimSpace(edit.after)) == 0 {
-			if err := removeUnenrolEdit(fs, edit); err != nil {
-				return fmt.Errorf("cleanup stopped, earlier files may already be cleaned: %w", err)
-			}
-			report.Record(label, true, edit.path)
-			continue
-		}
 		if bytes.Equal(edit.before, edit.after) {
 			report.Record(label, false, edit.spot.Path())
 			continue
@@ -355,25 +332,6 @@ func applyUnenrolEdits(fs hostfs.FS, report *UnenrolReport, label string, edits 
 			return fmt.Errorf("cleanup stopped, earlier files may already be cleaned: %w", err)
 		}
 		report.Record(label, changed, edit.spot.Path())
-	}
-	return nil
-}
-
-// removeUnenrolEdit removes a file faramir names once nothing is left in it,
-// refusing one changed since it was read, as a write would.
-func removeUnenrolEdit(fs hostfs.FS, edit unenrolEdit) error {
-	current, err := edit.spot.Read()
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(current, edit.before) {
-		return fmt.Errorf("%s changed since it was read; nothing was removed", edit.path)
-	}
-	if fs.DryRun {
-		return nil
-	}
-	if err := os.Remove(edit.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
 	}
 	return nil
 }

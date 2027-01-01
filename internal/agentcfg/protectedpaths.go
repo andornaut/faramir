@@ -293,8 +293,8 @@ func agyRules(layout hostlayout.Layout) []string {
 	return out
 }
 
-// pluginPatterns is the deny list the two plugin hosts read, which key a map by
-// the pattern rather than listing rules. Same paths, their spelling.
+// pluginPatterns is the deny list opencode reads, which keys a map by the
+// pattern rather than listing rules. Same paths, its spelling.
 func pluginPatterns(layout hostlayout.Layout) []string {
 	out := make([]string, 0, len(layout.Blocked)+8)
 	for _, dir := range Dirs(layout) {
@@ -315,7 +315,7 @@ func jsonLines(indent string, items []string) string {
 }
 
 // jsonDenyMap renders items as the body of a JSON object mapping each to
-// "deny", which is the shape the plugin hosts' permission blocks take.
+// "deny", which is the shape opencode's permission blocks take.
 func jsonDenyMap(indent string, items []string) string {
 	return jsonBody(indent, `: "deny"`, items)
 }

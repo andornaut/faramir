@@ -13,12 +13,12 @@ import (
 	"github.com/andornaut/faramir/internal/hostlayout"
 )
 
-// The plugins opencode and Kilo Code load, run, and pi's extension below them.
+// The plugin opencode loads, run, and pi's extension below it.
 // Shipped logic that is not Go, and it fails closed: a syntax error there is
 // every command in the project refusing to run. Driven through node, skipped
 // where it is absent.
 
-// driver imports one plugin, calls its before hook, and prints what happened.
+// driver imports the plugin, calls its before hook, and prints what happened.
 // Which of the two plugin APIs to call it through is an argument.
 const driver = `
 import { pathToFileURL } from "node:url"
@@ -75,7 +75,7 @@ type pluginRig struct {
 	statusFile string
 }
 
-func newPluginRig(t *testing.T, agent, api string) *pluginRig {
+func newPluginRig(t *testing.T, api string) *pluginRig {
 	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
@@ -100,7 +100,6 @@ func newPluginRig(t *testing.T, agent, api string) *pluginRig {
 	// shipped ones otherwise.
 	body, err := agentcfg.RenderData("agent/plugin.js.tmpl", agentcfg.PluginData{
 		BinDir: dir,
-		Agent:  agent,
 		Path:   ".test/plugin.js",
 		// The path rules are compiled in, the way an enrolment renders them, and
 		// one rendered without them is not the file anybody installs. The same
@@ -160,22 +159,17 @@ func (r *pluginRig) answers(t *testing.T, reply string) {
 	write(t, r.replyFile, reply, 0o644)
 }
 
-// plugins are the two hosts whose plugin is a shipped file of its own, and the
-// plugin APIs each calls it through: version 1's server, version 2's setup. Each
-// test loops over them itself rather than through a helper, so a failure is
-// reported against the assertion that made it.
-var plugins = []struct{ agent, api string }{
-	{"opencode", "server"},
-	{"opencode", "setup"},
-	{"kilocode", "server"},
-}
+// pluginAPIs are the two APIs opencode calls the plugin through: version 1's
+// server, version 2's setup. Each test loops over them itself rather than
+// through a helper, so a failure is reported against the assertion that made it.
+var pluginAPIs = []string{"server", "setup"}
 
 // Applied to the arguments the host handed in, there being no document to
 // return.
 func TestPluginAppliesARewrite(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			rig.answers(t, `{"decision":"rewrite","tool_input":`+
 				`{"command":"source /usr/local/libexec/faramir/wrap.sh 'printenv'","description":"look"}}`)
 			got := rig.call(t, "bash", map[string]any{"command": "printenv", "description": "look"})
@@ -209,9 +203,9 @@ func TestPluginAppliesARewrite(t *testing.T) {
 
 // A refusal reaches the model as the error the tool call failed with.
 func TestPluginThrowsADenial(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			rig.answers(t, `{"decision":"deny","reason":"Blocked: use faramir run instead"}`)
 			got := rig.call(t, "bash", map[string]any{"command": "printenv ROUTER_PW"})
 			if got.Ran {
@@ -226,9 +220,9 @@ func TestPluginThrowsADenial(t *testing.T) {
 
 // Nothing written is a call the guard left alone, which runs unchanged.
 func TestPluginLeavesAnUnansweredCallAlone(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			got := rig.call(t, "bash", map[string]any{"command": "tail -f log &"})
 			if !got.Ran {
 				t.Fatalf("the command was refused: %s", got.Error)
@@ -243,9 +237,9 @@ func TestPluginLeavesAnUnansweredCallAlone(t *testing.T) {
 // Every way of not getting a decision fails closed: running the command anyway
 // would print whatever it found into the transcript.
 func TestPluginFailsClosed(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			t.Run("the guard exits non-zero", func(t *testing.T) {
 				write(t, rig.statusFile, "2", 0o644)
 				got := rig.call(t, "bash", map[string]any{"command": "ls"})
@@ -335,15 +329,15 @@ func TestPluginFailsClosed(t *testing.T) {
 
 // A plugin sees every tool, and puts every one of them to the guard. Only a
 // command has output worth redacting, but every call carries arguments, and on
-// these hosts a path in one is refused by the guard rather than by a rule file
-// of the agent's own: theirs puts a "deny" to the operator as a prompt, which an
+// this host a path in one is refused by the guard rather than by a rule file
+// of the agent's own, which puts a "deny" to the operator as a prompt that an
 // autonomous run approves.
 //
 // The plugin decides none of that. What is asserted here is that it asks.
 func TestPluginPutsEveryToolToTheGuard(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			// Nothing to say about this call, which is what the guard answers for a
 			// tool it leaves alone.
 			rig.answers(t, "")
@@ -362,8 +356,8 @@ func TestPluginPutsEveryToolToTheGuard(t *testing.T) {
 // One server process can run the sessions of several directories, so the guard
 // cannot take the process's directory for the session's and has to be told it.
 func TestPluginTellsTheGuardTheSessionsDirectory(t *testing.T) {
-	for _, plugin := range plugins {
-		rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		rig := newPluginRig(t, api)
 		rig.call(t, "read", map[string]any{"path": "a.txt"})
 		payload, err := os.ReadFile(rig.payloadFile)
 		if err != nil {
@@ -374,18 +368,18 @@ func TestPluginTellsTheGuardTheSessionsDirectory(t *testing.T) {
 			t.Fatalf("the guard was sent %q: %v", payload, err)
 		}
 		if sent["cwd"] != "/srv/session" {
-			t.Errorf("%s, %s: cwd = %v, want the session's", plugin.agent, plugin.api, sent["cwd"])
+			t.Errorf("%s: cwd = %v, want the session's", api, sent["cwd"])
 		}
 	}
 }
 
 // And it applies what the guard answers, for a call carrying a path as much as
-// for one carrying a command. This is the whole of what these hosts have: the
-// rule file they read is a prompt rather than a refusal.
+// for one carrying a command. This is the whole of what this host has: the
+// rule file it reads is a prompt rather than a refusal.
 func TestPluginAppliesTheGuardsRefusalOfAPath(t *testing.T) {
-	for _, plugin := range plugins {
-		t.Run(plugin.agent+" "+plugin.api, func(t *testing.T) {
-			rig := newPluginRig(t, plugin.agent, plugin.api)
+	for _, api := range pluginAPIs {
+		t.Run(api, func(t *testing.T) {
+			rig := newPluginRig(t, api)
 			rig.answers(t, `{"decision":"deny","reason":"faramir: /opt/conf/age.key is key material"}`)
 			got := rig.call(t, "read", map[string]any{"filePath": "/opt/conf/age.key"})
 			if got.Ran {

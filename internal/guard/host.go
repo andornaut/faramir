@@ -120,23 +120,20 @@ var hosts = map[string]*host{
 	// through and in what it has to fall back on.
 	"codex": codexHost(),
 
-	// opencode and Kilo Code extend through in-process plugins rather than a hook
-	// that runs a program, so the plugin faramir installs applies the decision
-	// itself. Two names for one contract, so a divergence has somewhere to go.
+	// opencode extends through an in-process plugin rather than a hook that runs
+	// a program, so the plugin faramir installs applies the decision itself.
 	"opencode": pluginHost(),
 	// pi speaks the same dialect: its extension turns a deny into a blocked tool
 	// call and a rewrite into a mutation of the call's own input.
-	"pi":       pluginHost(),
-	"kilocode": pluginHost(),
+	"pi": pluginHost(),
 	// Pi Roam runs its agents in a worker process whose directory is not theirs,
 	// so its plugin sends the directory and nothing is resolved without one.
 	"pi-roam": piRoamHost(),
 
 	// The Antigravity family: the CLI and the IDE ship one hook contract and one
-	// language server between them, so they speak one dialect under two names,
-	// the way the plugin hosts do. Named separately because the enrolments
-	// differ: the CLI takes account-wide deny rules and the IDE has nowhere to
-	// put any.
+	// language server between them, so they speak one dialect under two names.
+	// Named separately because the enrolments differ: the CLI takes account-wide
+	// deny rules and the IDE has nowhere to put any.
 	"agy":         antigravityHost(),
 	"antigravity": antigravityHost(),
 	"mistral":     mistralHost(),
@@ -278,10 +275,10 @@ func pluginHost() *host {
 		// The names the plugins hold as SHELL_TOOLS. Not a gate here: they say
 		// which calls carry a command and nothing else worth asking about.
 		shellTools: []string{"bash", "shell", "exec"},
-		// An operator's later rule can override these hosts' own rule files, so a
-		// path is refused here. Asked of the guard rather than applied in the plugin:
-		// the plugin decides nothing, and one implementation of a rule cannot
-		// drift from another.
+		// An operator's later rule can override opencode's rule file, and pi has
+		// none, so a path is refused here. Asked of the guard rather than applied
+		// in the plugin: the plugin decides nothing, and one implementation of a
+		// rule cannot drift from another.
 		refusesPaths: true,
 		// opencode's apply_patch in version 1 and patch in version 2.
 		patchField: "patchText",

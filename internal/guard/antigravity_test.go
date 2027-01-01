@@ -215,10 +215,10 @@ func TestThePathCheckLeavesCommandsToTheRewrite(t *testing.T) {
 // Every host asks the guard to refuse a path, with no exception.
 //
 // Most of them have no rule file that would do it. The Antigravity IDE has none
-// an install can write; opencode and Kilo Code have one whose "deny" is a prompt
-// an autonomous run approves; pi has none either, and Codex's own rule files are
-// an exec policy, which decides commands and names no path. The Antigravity CLI
-// has real deny rules and is included anyway, sharing one dialect with the IDE.
+// an install can write; opencode has one whose "deny" is a prompt an autonomous
+// run approves; pi has none either, and Codex's own rule files are an exec
+// policy, which decides commands and names no path. The Antigravity CLI has real
+// deny rules and is included anyway, sharing one dialect with the IDE.
 //
 // Claude Code is included as well, although it does enforce the deny rules
 // `faramir init` writes, in every permission mode. The two are one enforcement

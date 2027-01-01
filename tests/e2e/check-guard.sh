@@ -212,8 +212,6 @@ check_shape codex    '.hookSpecificOutput.permissionDecision' deny  "deny"    'c
 check_shape codex    '.hookSpecificOutput.permissionDecision' allow "rewrite" 'ls'       Bash
 check_shape opencode '.decision'                              deny    "deny"    'cat /etc/faramir/age.key' bash
 check_shape opencode '.decision'                              rewrite "rewrite" 'ls'       bash
-check_shape kilocode '.decision'                              deny    "deny"    'cat /etc/faramir/age.key' bash
-check_shape kilocode '.decision'                              rewrite "rewrite" 'ls'       bash
 # The deny reason has to reach the model with the alternative in it, or the
 # agent retries the same command a different way.
 reason=$(decide 'cat /etc/faramir/age.key' | jq -r '.hookSpecificOutput.permissionDecisionReason')

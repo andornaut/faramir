@@ -1,9 +1,9 @@
-// Drives one enrolled plugin's before hook the way its host does.
+// Drives the opencode plugin's before hook the way opencode does.
 //
 // One case per process, which is how the host loads a plugin.
 //
 // usage: node plugin-harness.mjs <plugin.js> <api> <case>
-// api:   server (opencode version 1, Kilo Code) | setup (opencode version 2)
+// api:   server (opencode version 1) | setup (opencode version 2)
 // prints: PASS <case> <detail>  |  FAIL <case> <detail>
 
 const [pluginPath, api, name] = process.argv.slice(2);
@@ -76,9 +76,9 @@ switch (name) {
     break;
   }
   case "other-tool-refused-key-material": {
-    // The host's own permission map is not a refusal on either of these agents:
-    // an entry of "deny" is put to the operator as a prompt, and an autonomous
-    // run approves it. So the plugin refuses the path itself.
+    // The host's own permission map is not a refusal on this agent: an entry of
+    // "deny" is put to the operator as a prompt, and an autonomous run approves
+    // it. So the plugin refuses the path itself.
     const r = await call(
       { tool: "read" },
       { args: { filePath: "/etc/faramir/age.key" } },
