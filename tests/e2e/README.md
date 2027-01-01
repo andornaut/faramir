@@ -1,10 +1,10 @@
 # The end-to-end suites
 
-Functional tests that drive a real `faramir` install: systemd units, three uids, a sops store, and an agent's account working in a project tree. `go test` covers the code; these cover what an operator gets after `faramir init`.
+These suites test what an operator gets after `faramir init`. Each stack runs systemd, three service accounts, a sops store and an agent's account with a project tree. A second container runs sshd.
 
-CI runs them on branch pushes, version-tag pushes, pull requests against main and manual dispatch: `fetch`, `up`, `run` over every suite, then `down`. A matrix gives each sudo implementation a separate runner, with jobs named `E2E (sudo)` and `E2E (sudo-rs)`. Each stack has a private-cgroup systemd container and an sshd host. Locally `make e2e` runs both stacks concurrently on one host. The Lint job checks these scripts with ShellCheck.
+From the repository root, run `make e2e` to test both sudo implementations concurrently. It refuses to replace existing stacks, removes them after a pass and keeps them after a failure for inspection. For a single stack or selected suites, run the `./e2e.sh` commands below from `tests/e2e/`.
 
-Run them by hand as well, against a tree you are about to release or while changing a suite, which is what the rest of this page is for.
+CI runs `fetch`, `up`, every suite and `down` on branch pushes, version-tag pushes, pull requests against main and manual dispatch. The matrix jobs `E2E (sudo)` and `E2E (sudo-rs)` use separate runners. The Lint job checks the scripts with ShellCheck.
 
 ## Prerequisites
 
@@ -20,9 +20,9 @@ Three binaries must be beside `e2e.sh` before the first `up`. The image copies t
 | `age`        | <https://github.com/FiloSottile/age/releases> |
 | `age-keygen` | the same age release                          |
 
-`fetch` takes upstream's own builds, which are static, so the image needs no libc to match. Both the version and the sha256 are pinned in `e2e.sh`: these are what the suites decrypt and generate keys with, so a run that says a release is fit to ship says it about a tool named there. A digest that does not match is refused before the destination is written. Bumping a version means changing its digest too, which the refusal prints.
+`e2e.sh` pins the versions and SHA-256 digests of upstream's static binaries for x86_64 and arm64. A digest mismatch stops the download before it writes the destination. The error prints the digest. Update both the version and the digest when changing a pin.
 
-When all three are present, `fetch` checks them against the pins rather than downloading them again, so it is safe before every `up`; delete a file to replace it. It pins x86_64 and arm64 digests. On other architectures, supply the three binaries by hand.
+You can run `fetch` before every `up`. If all three binaries are present, it checks them against the pins. Delete an outdated binary to replace it. On other architectures, supply all three binaries yourself.
 
 `e2e.sh up` prepares two more in an isolated Go container: `faramir` from tracked source and `faramir-skew` reporting `9.9.9-skew`. The producer verifies their versions inside the container. The skew version differs from every supported normal version, including a `9.9.9` release.
 
@@ -31,6 +31,8 @@ The producer also writes `binaries.manifest`, binding the source revision, canon
 All five binaries and the manifest are gitignored. `up` verifies a prebuilt bundle before it starts a stack and refuses missing or mismatched inputs.
 
 ## Running
+
+**Check for other runs first.** `up` replaces the selected stack's containers. `down` removes both default stacks, even if you selected only one sudo implementation.
 
 ```sh
 ./e2e.sh up                 # build, start the containers, bootstrap an install
@@ -49,17 +51,17 @@ Ubuntu ships two behind one `sudo` alternatives group, and `faramir init --allow
 SUDO=sudo-rs ./e2e.sh up && SUDO=sudo-rs ./e2e.sh run   # under sudo-rs
 ```
 
-By default, every container, image and network name takes a suffix from `SUDO`, so the two stacks share nothing and can be up together. `./e2e.sh both` is that pair run concurrently, two logs per arrangement (`up` and `run`) and per uid under `$TMPDIR`. Each container's systemd roots under its own `docker-<id>.scope`, so the cgroup trees do not meet and each has a private cgroup namespace.
+`SUDO=sudo` is the default and uses unsuffixed names. `SUDO=sudo-rs` adds `-rs` to the container, image and network names. Each systemd container has its own private cgroup namespace under its own `docker-<id>.scope`.
 
-`SUDO` is `sudo` or `sudo-rs`, the implementations' own names rather than labels for them, so what a CI job is called, what you type and what the docs say are one word. Unset is `sudo`, which is what the image pins, and it takes the unsuffixed names.
+`./e2e.sh both` fetches the tools and builds the binaries once, then runs the stacks concurrently. Look for separate `up` and `run` logs for each implementation under `$TMPDIR` (default `/tmp`), with the prefix `faramir-e2e-<uid>-`.
 
-`make e2e` from the repository root fetches inputs and runs `both`, refusing to replace existing stacks. It removes the stacks after a pass and keeps them after a failure for inspection. `make test` adds the race-enabled Go suite. Local `make lint` and CI's `make lint` use the same tool image and checks.
+`make test` runs `make e2e` followed by the race-enabled Go suite. Local and CI runs of `make lint` use the same tool image and checks.
 
 `up` is idempotent and rebuilds the binaries from the current tree unless `E2E_PREBUILT=1` selects a verified bundle. Run it to pick up a source change. `run` copies each script in fresh, so editing a suite needs no rebuild.
 
-**`run` is single-shot.** The suites share one install and mutate it: a sudo grant is installed, agent configuration is written into the operator's home, and the last suite exercises uninstall and restoration. A second `run` without an `up` measures those leftovers and reports failures that are not regressions. `up` stamps a marker that `run` consumes, so a run against an already-used box warns and says what the failures below may be. `up` is the clean baseline.
+**Run `up` before each `run`.** The suites change the same installation. They grant sudo, write agent configuration in the operator's home and finally test uninstall and restoration. The first `run` consumes a marker that `up` creates. Later runs warn because leftover state can cause false failures.
 
-**Naming suites is the same hazard from the other side.** Each leaves what the later ones examine (`check-project` enrols a Codex tree whose untrusted hook `check-doctor` then reports), so a set that is not a prefix of the run order is measured against a box its predecessors never set up. `run` warns about that too, and `./e2e.sh run logs doctor` above is one: useful while changing those two suites, and not a verdict on the build.
+**Keep the suites in order.** Each suite can depend on earlier ones. For example, `check-project` enrols a Codex tree whose untrusted hook `check-doctor` then reports. To run just the first two suites, use `./e2e.sh run init project`. If you skip predecessors, as in `./e2e.sh run logs doctor`, the runner warns. Use those results only for debugging.
 
 `check-secrets.sh`, `check-link.sh` and `check-block.sh` are the exceptions. The first rotates the shared `db/password` that most of the other suites redact against; the second adds refs to the running install and regroups two files in the operator's home; the third writes entries into the config and renders rules into the operator's settings. Each has an exit trap for restoring the shared baseline rather than leaving those changes for the next suite.
 
@@ -73,7 +75,7 @@ Each suite prints one line per check and exits non-zero if any failed.
 
 ## The suites
 
-In run order, which is what the prefix rule above is about: a set named to `run` that is not a prefix of this table runs against a box its predecessors never set up.
+The table follows the order in `SUITES` in [e2e.sh](e2e.sh).
 
 | Script                | What it covers                                                                                                                                                                                                               |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
