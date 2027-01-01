@@ -249,15 +249,13 @@ func (r *runner) linkSteps() []steps.Named {
 // link is not a request to change that, and stepConfig renders the whole file
 // from the layout, so without this a `link add` would drop [sudo] and leave the
 // sudoers entry pointing at a broker that no longer names it. The notifier is
-// read back by `init` as well, under a grant it was given; this names it here
-// rather than leaving it to adoption because the grant it hangs off is the one
-// being read on this line.
+// left to adoption, which reads it back once the grant is set and marks it as
+// the installed one, so a refusal does not name a flag nobody typed.
 func keepInstalledGrant(opts *Options, edit *configEdit) error {
 	if edit.cfg == nil {
 		return fmt.Errorf("config not found: %s", edit.file)
 	}
 	opts.AllowSudo = edit.cfg.Sudo.ExecUser != ""
-	opts.NotifyCommand = edit.cfg.Sudo.NotifyCommand
 	return nil
 }
 

@@ -82,22 +82,18 @@ func (d *treeDrift) examine(tree agentcfg.EnrolledTree, configFile string) {
 		d.unguarded = append(d.unguarded, tree.Dir)
 	}
 	// The instruction files, which every enrolment writes: the credentials
-	// section in the tree's own file and each agent's, and the frontmatter
-	// that makes a rules file load at all. What they carry is the guidance
-	// the rules lean on, and for the Antigravity family the rules file plus
+	// section in the tree's own file and each agent's. What they carry is the
+	// guidance the rules lean on, and for the Antigravity family that file plus
 	// the account hook is the whole tree enrolment. Deduplicated as the
 	// enrolment writes them, so a linked CLAUDE.md is one file asked once.
-	instructions := []agentcfg.SectionTarget{{Path: agentcfg.TreeInstructionsFile(tree.Dir)}}
-	heads := map[string]string{}
+	instructions := []string{agentcfg.TreeInstructionsFile(tree.Dir)}
 	for _, name := range tree.Agents {
 		target, known := agentcfg.Targets[name]
 		if !known {
 			continue
 		}
-		if rules := target.TreeInstructions; rules.Path != "" {
-			path := filepath.Join(tree.Dir, rules.Path)
-			instructions = append(instructions, agentcfg.SectionTarget{Path: path})
-			heads[path] = rules.Head
+		if rules := target.TreeInstructions; rules != "" {
+			instructions = append(instructions, filepath.Join(tree.Dir, rules))
 		}
 		for _, file := range target.Files {
 			path := filepath.Join(tree.Dir, file.Path)
@@ -114,15 +110,14 @@ func (d *treeDrift) examine(tree agentcfg.EnrolledTree, configFile string) {
 		}
 	}
 	for _, file := range agentcfg.OneSectionPerFile(instructions) {
-		body, err := os.ReadFile(file.Path)
+		body, err := os.ReadFile(file)
 		switch {
 		case err != nil && os.IsNotExist(err):
-			d.prose = append(d.prose, file.Path)
+			d.prose = append(d.prose, file)
 		case err != nil:
-			d.unread = append(d.unread, file.Path)
-		case !strings.Contains(string(body), agentcfg.SectionBegin),
-			heads[file.Path] != "" && !strings.HasPrefix(string(body), heads[file.Path]):
-			d.prose = append(d.prose, file.Path)
+			d.unread = append(d.unread, file)
+		case !strings.Contains(string(body), agentcfg.SectionBegin):
+			d.prose = append(d.prose, file)
 		}
 	}
 }
@@ -275,8 +270,8 @@ func diagnoseTreeModes(report *Report, opts Options) {
 				continue
 			}
 			enforcing = append(enforcing, agentcfg.EditedPaths(target, true, "")...)
-			if rules := target.TreeInstructions; rules.Path != "" {
-				kept = append(kept, rules.Path)
+			if rules := target.TreeInstructions; rules != "" {
+				kept = append(kept, rules)
 			}
 		}
 		// The enforcing files carry the hook and the rules, and the enrolment
@@ -405,23 +400,22 @@ func reportEditableFiles(report *Report, home string, uid int, opts Options) {
 		var paths []string
 		// The tree's own instructions file, which every enrolment writes and no
 		// target names, and then each agent's own.
-		instructions := []agentcfg.SectionTarget{{Path: agentcfg.TreeInstructionsFile(tree.Dir)}}
+		instructions := []string{agentcfg.TreeInstructionsFile(tree.Dir)}
 		for _, name := range tree.Agents {
 			target, known := agentcfg.Targets[name]
 			if !known {
 				continue
 			}
 			paths = append(paths, agentcfg.EditedPaths(target, true, "")...)
-			if rules := target.TreeInstructions; rules.Path != "" {
-				instructions = append(instructions,
-					agentcfg.SectionTarget{Path: filepath.Join(tree.Dir, rules.Path)})
+			if rules := target.TreeInstructions; rules != "" {
+				instructions = append(instructions, filepath.Join(tree.Dir, rules))
 			}
 		}
 		// Deduplicated as the enrolment writes them, so a tree whose CLAUDE.md is
 		// a link to its AGENTS.md is not reported as a file written twice that the
 		// enrolment writes once.
 		for _, file := range agentcfg.OneSectionPerFile(instructions) {
-			if rel, err := filepath.Rel(tree.Dir, file.Path); err == nil {
+			if rel, err := filepath.Rel(tree.Dir, file); err == nil {
 				paths = append(paths, rel)
 			}
 		}

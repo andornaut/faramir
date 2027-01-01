@@ -12,46 +12,52 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/andornaut/faramir/internal/brokercheck"
 	"github.com/andornaut/faramir/internal/escalation"
 	"github.com/andornaut/faramir/internal/fserr"
 )
 
+// checkOutput is the --check report: what init and doctor read back, and what
+// the broker found at each setting it examined.
+type checkOutput struct {
+	brokercheck.CheckReport
+
+	Config string         `json:"config"`
+	SSH    map[string]any `json:"ssh"`
+	Sudo   map[string]any `json:"sudo"`
+}
+
 // CheckOutput is the operator-facing --check report: the refs refused at load,
-// which the agent-facing status op never names, and the state of the configured
-// SSH keys. Both exit non-zero, being a broker that serves without doing the
-// job it was installed for.
+// which the agent-facing status op never names, and the state of everything
+// else the broker needs. The exit code is read off the report, so that a cause
+// cannot fail the check without being in it.
 func (s *Server) CheckOutput() ([]byte, int) {
-	secrets := s.Store.DescribeForOperator()
-	sshInfo, problems := s.describeSSH()
-	escalationInfo, escalationProblems := s.describeEscalation()
-	policy := s.policyProblems()
-	body, err := json.MarshalIndent(map[string]any{
-		"config":  s.Config.Path,
-		"secrets": secrets, "ssh": sshInfo, "sudo": escalationInfo, "policy": policy,
-	}, "", "  ")
+	sshInfo, sshProblems := s.describeSSH()
+	sudoInfo, sudoProblems := s.describeEscalation()
+	report := checkOutput{
+		Secrets:  s.Store.DescribeForOperator(),
+		Policy:   s.policyProblems(),
+		Problems: append(append([]brokercheck.Problem{}, sshProblems...), sudoProblems...),
+		Config:   s.Config.Path, SSH: sshInfo, Sudo: sudoInfo,
+	}
+	// A host whose audit log cannot be written runs no brokered command at all.
+	if reason := s.Audit.Unwritable(); reason != "" {
+		log.Printf("the audit log cannot be written, so every brokered command is refused: %s",
+			reason)
+		report.Problems = append(report.Problems,
+			brokercheck.Problem{Setting: brokercheck.SettingAuditLog, Reason: reason})
+	}
+	body, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		// Non-zero: a report that cannot be rendered is a broker nobody can
 		// check.
 		return []byte("the --check report could not be rendered: " + err.Error() + "\n"), 1
 	}
 
-	code := 0
-	if len(policy) > 0 {
-		for _, problem := range policy {
-			log.Printf("socket policy: %s", problem)
-		}
-		code = 1
-	}
-	// A link that did not load: one ref refused, the broker still serving. Not
-	// logged for the reason below, and non-zero so `doctor` and a converge run
-	// see it rather than waiting for a command to ask for the ref.
-	if len(secrets.DegradedLinks) > 0 {
-		code = 1
-	}
-	if len(secrets.NotRedactable) > 0 {
-		// Nothing logged: loading already named every refused secret, and the JSON
-		// body carries the same set as not_redactable.
-		code = 1
+	// The refs refused and the links that did not load are not logged here:
+	// loading already named each, and the report carries them.
+	for _, problem := range report.Policy {
+		log.Printf("socket policy: %s", problem)
 	}
 	// Reported and not counted. The daemon serves an empty value set, there
 	// being no value for output to carry that the redactor lacks, so an operator
@@ -70,41 +76,33 @@ func (s *Server) CheckOutput() ([]byte, int) {
 	if shadowed := s.Store.ShadowedRefs(); len(shadowed) > 0 {
 		log.Printf("%d ref(s) defined differently in more than one managed file, so run "+
 			"and redact are refused: %v", len(shadowed), shadowed)
-		code = 1
 	}
 	// Every value the broker failed to load is one it cannot redact.
 	if fatal := s.Store.LoadErrors(); len(fatal) > 0 {
 		log.Printf("%d secret load failure(s), and those values are not redacted: %v",
 			len(fatal), fatal)
-		code = 1
 	}
-	if len(problems) > 0 {
-		log.Printf("SSH key unusable: %v\n  place the key, or unset [ssh] key", problems)
-		code = 1
+	if len(sshProblems) > 0 {
+		log.Printf("SSH key unusable: %v\n  place the key, or unset [ssh] key", sshProblems)
 	}
 	// Same weighting as the SSH key: an escalation that cannot be asked for
 	// breaks only the commands that sudo, and those fail at the point of use with
 	// sudo's own error.
-	if len(escalationProblems) > 0 {
+	if len(sudoProblems) > 0 {
 		log.Printf("sudo escalation unavailable: %v\n"+
 			"  re-run `sudo faramir init --allow-sudo`, or without it to remove the grant",
-			escalationProblems)
-		code = 1
+			sudoProblems)
 	}
-	// Not a warning: a host whose audit log cannot be written runs no brokered
-	// command at all.
-	if reason := s.Audit.Unwritable(); reason != "" {
-		log.Printf("the audit log cannot be written, so every brokered command is refused: %s",
-			reason)
-		code = 1
+	if report.Failing() {
+		return body, 1
 	}
-	return body, code
+	return body, 0
 }
 
 // describeEscalation reports whether this host could answer an escalation, and
 // why not when it could not. Files rather than a live probe: putting the
 // question would mean waiting on a human, and `--check` runs from `init`.
-func (s *Server) describeEscalation() (map[string]any, []string) {
+func (s *Server) describeEscalation() (map[string]any, []brokercheck.Problem) {
 	info := map[string]any{"enabled": s.Escalation.Enabled()}
 	if !s.Escalation.Enabled() {
 		// The install that granted no sudoers entry, which is the default one.
@@ -116,11 +114,14 @@ func (s *Server) describeEscalation() (map[string]any, []string) {
 	info["helper"] = cfg.Helper
 	info["notify_command"] = cfg.NotifyCommand
 
-	var problems []string
+	var problems []brokercheck.Problem
+	unusable := func(setting string, err error) {
+		problems = append(problems, brokercheck.Problem{Setting: setting, Reason: err.Error()})
+	}
 	// The helper is what sudo's PAM service execs, as root. Absent, every
 	// escalation fails closed.
 	if _, err := os.Stat(cfg.Helper); err != nil {
-		problems = append(problems, "PAM helper "+fserr.At(cfg.Helper, err).Error())
+		unusable(brokercheck.SettingSudoHelper, fserr.At(cfg.Helper, err))
 	}
 	// The stack that execs it, wherever it is on this host: a service file of
 	// faramir's own where sudo can be sent to one by name, and a block in the
@@ -129,7 +130,7 @@ func (s *Server) describeEscalation() (map[string]any, []string) {
 	// normal host and authenticates anything on one whose `other` is permissive;
 	// doctor checks that too.
 	if stack, err := escalation.Stack(escalation.PamDir, cfg.PamStack, cfg.PamService); err != nil {
-		problems = append(problems, "no PAM stack for "+cfg.ExecUser+": "+err.Error())
+		unusable(brokercheck.SettingPamService, fmt.Errorf("no PAM stack for %s: %w", cfg.ExecUser, err))
 	} else {
 		info["pam_stack"] = stack
 	}
@@ -138,8 +139,7 @@ func (s *Server) describeEscalation() (map[string]any, []string) {
 	// silently.
 	if len(cfg.NotifyCommand) > 0 {
 		if _, err := osexec.LookPath(cfg.NotifyCommand[0]); err != nil {
-			problems = append(problems, "[sudo] notify_command "+
-				fserr.At(cfg.NotifyCommand[0], err).Error())
+			unusable(brokercheck.SettingNotifier, fserr.At(cfg.NotifyCommand[0], err))
 		}
 	}
 	return info, problems
@@ -220,7 +220,7 @@ func unusableReason(data []byte) string {
 // and why not when it cannot. A file check rather than a loaded-key count:
 // --check runs before Ssh.Start, and starting a second agent would replace a
 // running broker's socket.
-func (s *Server) describeSSH() (map[string]any, []string) {
+func (s *Server) describeSSH() (map[string]any, []brokercheck.Problem) {
 	info := map[string]any{"agent_socket": s.Config.Ssh.AgentSocket}
 	path := s.Config.Ssh.Key
 	// Absent is deliberate: the key then lives where the executor can read it.
@@ -233,13 +233,15 @@ func (s *Server) describeSSH() (map[string]any, []string) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		key["readable"] = false
-		return info, []string{fserr.At(path, err).Error()}
+		return info, []brokercheck.Problem{{
+			Setting: brokercheck.SettingSSHKey, Reason: fserr.At(path, err).Error()}}
 	}
 	key["readable"] = true
 	if reason := unusableReason(data); reason != "" {
 		key["usable"] = false
 		key["reason"] = reason
-		return info, []string{path + ": " + reason}
+		return info, []brokercheck.Problem{{
+			Setting: brokercheck.SettingSSHKey, Reason: path + ": " + reason}}
 	}
 	key["usable"] = true
 	return info, nil

@@ -166,7 +166,7 @@ func TestCodexSaysWhatItCannotCheck(t *testing.T) {
 // Project instructions are shared; global paths remain harness-specific.
 func TestCodexIsGivenAFileItReads(t *testing.T) {
 	target := Targets["codex"]
-	if got := target.TreeInstructions.Path; got != "AGENTS.md" {
+	if got := target.TreeInstructions; got != "AGENTS.md" {
 		t.Errorf("tree instructions = %q, want AGENTS.md", got)
 	}
 	if got := target.HomeInstructions; got != ".codex/AGENTS.md" {

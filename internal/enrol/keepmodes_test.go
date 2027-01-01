@@ -56,7 +56,7 @@ func TestTheInstructionsFilesAreKeptFromTheShareToo(t *testing.T) {
 	keep := run.keepModes()
 
 	for _, file := range run.instructionsFiles() {
-		rel, err := filepath.Rel(dir, file.Path)
+		rel, err := filepath.Rel(dir, file)
 		if err != nil {
 			t.Fatal(err)
 		}

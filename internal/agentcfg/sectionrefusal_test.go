@@ -29,7 +29,7 @@ func TestARewordedSectionStopsTheWriteAndKeepsTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changed, err := SectionFile(hostfs.FS{}, path, body, "", hostfs.Keep, hostfs.Keep, "")
+	changed, err := SectionFile(hostfs.FS{}, path, body, hostfs.Keep, hostfs.Keep, "")
 
 	if !errors.Is(err, errStaleSection) {
 		t.Fatalf("sectionFile = (%v, %v), want errStaleSection", changed, err)
@@ -110,7 +110,7 @@ func TestALinkToAFileTheOperatorDoesNotOwnIsRefused(t *testing.T) {
 	}
 
 	// An operator that is not this file's owner, which is what the check asks.
-	_, err := SectionFile(hostfs.FS{}, path, section(t), "", os.Getuid()+1, hostfs.Keep, "")
+	_, err := SectionFile(hostfs.FS{}, path, section(t), os.Getuid()+1, hostfs.Keep, "")
 
 	if !errors.Is(err, hostfs.ErrNotOperators) {
 		t.Fatalf("err = %v, want the link refused", err)
@@ -136,7 +136,7 @@ func TestADanglingLinkIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := SectionFile(hostfs.FS{}, path, section(t), "", hostfs.Keep, hostfs.Keep, "")
+	_, err := SectionFile(hostfs.FS{}, path, section(t), hostfs.Keep, hostfs.Keep, "")
 
 	if !errors.Is(err, hostfs.ErrNotOperators) {
 		t.Fatalf("err = %v, want the link refused", err)
@@ -159,7 +159,7 @@ func TestADryRunSurvivesAnUnreadableInstructionsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changed, err := SectionFile(hostfs.FS{DryRun: true}, path, section(t), "", hostfs.Keep, hostfs.Keep, "")
+	changed, err := SectionFile(hostfs.FS{DryRun: true}, path, section(t), hostfs.Keep, hostfs.Keep, "")
 	if err != nil {
 		t.Fatalf("a dry run stopped on a file it cannot read: %v", err)
 	}

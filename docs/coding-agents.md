@@ -215,9 +215,6 @@ shared files only once. For example, the Antigravity CLI and IDE share
 `~/.gemini/GEMINI.md` and `~/.gemini/config/hooks.json` regardless of which
 agent you select with `--agent`.
 
-When faramir creates a rules file, it includes the frontmatter the agent needs
-to show the file to the model on every run.
-
 ## opencode and pi
 
 These agents have no hook that runs an external program. An in-process plugin

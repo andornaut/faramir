@@ -66,7 +66,7 @@ func TestTheDirectoriesTheInstructionsNeedAreSharedAtEveryLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rules := nestedInstructionTarget().TreeInstructions.Path
+	rules := nestedInstructionTarget().TreeInstructions
 	for dir := filepath.Dir(rules); dir != "."; dir = filepath.Dir(dir) {
 		info, err := os.Stat(filepath.Join(tree, dir))
 		if err != nil {
@@ -229,6 +229,6 @@ func testNoDirectoryThroughALink(t *testing.T, tree, at, link, made string,
 // Exercise directory protections independently of built-in instruction targets.
 func nestedInstructionTarget() *agentcfg.Target {
 	target := *agentcfg.Targets["antigravity"]
-	target.TreeInstructions.Path = ".agents/rules/test.md"
+	target.TreeInstructions = ".agents/rules/test.md"
 	return &target
 }

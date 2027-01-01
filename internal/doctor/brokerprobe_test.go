@@ -6,256 +6,8 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/brokercheck"
+	"github.com/andornaut/faramir/internal/config"
 )
-
-// serves mirrors the daemon's gate, so the probes that run a brokered command
-// are skipped only when it would really be refused. A ref count is the wrong
-// question: values below min_length are refused at load, so a host whose secrets
-// are all too short reads its files and serves while counting zero.
-func TestServesAsksWhatWasReadRatherThanHowMuchLoaded(t *testing.T) {
-	for _, tc := range []struct {
-		name          string
-		files         []string
-		errors        []string
-		unresolved    []string
-		count         int
-		links         int
-		notRedactable map[string]string
-		shadowed      map[string]string
-		want          bool
-	}{
-		// The count varies across these three and the answer does not, which is
-		// what says it is not being consulted. Nor is what matched: the one thing
-		// that refuses is a managed file that was found and did not load.
-		{name: "read one file holding values",
-			files: []string{"a.sops.yml"}, count: 3, want: true},
-		{name: "read one file holding nothing",
-			files: []string{"a.sops.yml"}, count: 0, want: true},
-		{name: "read one file, every value too short to redact",
-			files: []string{"a.sops.yml"}, count: 0,
-			notRedactable: map[string]string{"pin": "shorter than 8 characters"}, want: true},
-		{name: "one entry named nothing, another loaded",
-			files: []string{"a.sops.yml"}, count: 3,
-			unresolved: []string{"/b/*.sops.yml"}, want: true},
-		// An empty value set serves: it holds no value for output to carry, so the
-		// probes that send a brokered command are asked rather than skipped.
-		{name: "nothing matched", unresolved: []string{"/b/*.sops.yml"}, want: true},
-		{name: "nothing configured", want: true},
-		// A host keeping its whole value set in links reads no managed file and
-		// serves. Counting files alone skipped every probe that checks redaction
-		// on one, and gave the broker refusing as the reason.
-		{name: "no managed file, one link",
-			unresolved: []string{"/b/*.sops.yml"}, count: 1, links: 1, want: true},
-		{name: "no managed file, one link, nothing configured to match",
-			count: 1, links: 1, want: true},
-		{name: "one link and a file that did not load",
-			files: []string{"a.sops.yml"}, count: 1, links: 1,
-			errors: []string{"a.sops.yml: bad mac"}, want: false},
-		{name: "a file that did not load",
-			files: []string{"a.sops.yml"}, count: 3,
-			errors: []string{"a.sops.yml: bad mac"}, want: false},
-		{name: "a ref two files define differently",
-			files: []string{"a.sops.yml", "b.sops.yml"}, count: 3,
-			shadowed: map[string]string{"api/token": "a and b"}, want: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var report brokercheck.CheckReport
-			report.Secrets.Files = tc.files
-			report.Secrets.ShadowedRefs = tc.shadowed
-			report.Secrets.Errors = tc.errors
-			report.Secrets.UnresolvedPatterns = tc.unresolved
-			report.Secrets.Count = tc.count
-			report.Secrets.Links = tc.links
-			report.Secrets.NotRedactable = tc.notRedactable
-			if got := report.Serves(); got != tc.want {
-				t.Errorf("serves() = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-// --check exits non-zero for several states at once, so the exit code cannot
-// say which. Refs the redactor refused are the one state that is not about the
-// install: the store loaded, the daemons serve, and a value is too short to
-// cover. Telling it apart is what lets init finish and doctor name it.
-func TestOnlyNotRedactableSeparatesAValueFromAFault(t *testing.T) {
-	loaded := func() brokercheck.CheckReport {
-		var r brokercheck.CheckReport
-		r.Secrets.Count = 3
-		r.Secrets.Files = []string{"app.sops.yml"}
-		r.Secrets.NotRedactable = map[string]string{"short/pin": "shorter than 8 characters"}
-		return r
-	}
-	for _, tc := range []struct {
-		name   string
-		report func() brokercheck.CheckReport
-		want   bool
-	}{
-		{"a short ref and nothing else", loaded, true},
-		{"no short refs at all", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.NotRedactable = nil
-			return r
-		}, false},
-		{"a socket policy problem beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Policy = []string{"[keeper] allowed_user names the wrong account"}
-			return r
-		}, false},
-		{"a file that did not load beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.Errors = []string{"app.sops.yml: bad mac"}
-			return r
-		}, false},
-		// Neither of these makes --check exit non-zero any more: the broker serves
-		// an empty value set, so an entry that named nothing and a store that
-		// loaded nothing are reported and not counted. Answering false here would
-		// leave the short ref beside them looking unaccounted for.
-		{"an entry that named no file beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.UnresolvedPatterns = []string{"/etc/faramir/secrets/*.sops.yml"}
-			return r
-		}, true},
-		{"nothing loaded at all", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.Count = 0
-			return r
-		}, true},
-		{"a shadowed ref beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.ShadowedRefs = map[string]string{"api/token": "defined in a and b"}
-			return r
-		}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.report().OnlyNotRedactable(); got != tc.want {
-				t.Errorf("onlyNotRedactable() = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-// The same distinction for a link that did not load. It is not about the
-// install either: the broker serves every other ref, and the file a link names
-// belongs to another tool, so an install cannot produce it.
-func TestOnlyDegradedLinksSeparatesALinkFromAFault(t *testing.T) {
-	loaded := func() brokercheck.CheckReport {
-		var r brokercheck.CheckReport
-		r.Secrets.Count = 3
-		r.Secrets.Files = []string{"app.sops.yml"}
-		r.Secrets.DegradedLinks = map[string]string{
-			"npm/token": "the file it names is not there"}
-		return r
-	}
-	for _, tc := range []struct {
-		name   string
-		report func() brokercheck.CheckReport
-		want   bool
-	}{
-		{"a link that did not load and nothing else", loaded, true},
-		{"no degraded links at all", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.DegradedLinks = nil
-			return r
-		}, false},
-		{"a socket policy problem beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Policy = []string{"[keeper] allowed_user names the wrong account"}
-			return r
-		}, false},
-		{"a managed file that did not load beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.Errors = []string{"app.sops.yml: bad mac"}
-			return r
-		}, false},
-		{"a ref too short to cover beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.NotRedactable = map[string]string{"short/pin": "shorter than 8 characters"}
-			return r
-		}, false},
-		// Reported and not counted; see onlyNotRedactable's case above.
-		{"an entry that named no file beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.UnresolvedPatterns = []string{"/etc/faramir/secrets/*.sops.yml"}
-			return r
-		}, true},
-		{"a shadowed ref beside it", func() brokercheck.CheckReport {
-			r := loaded()
-			r.Secrets.ShadowedRefs = map[string]string{"api/token": "defined in a and b"}
-			return r
-		}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.report().OnlyDegradedLinks(); got != tc.want {
-				t.Errorf("onlyDegradedLinks() = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-// Which non-zero --check states `init` finishes over, and which one it still
-// fails on. A link that did not load is among the first: a link is one ref by
-// construction, so the broker refuses that ref and serves every other one, and
-// an install that stopped there would answer a fault in one credential by
-// leaving the host without the config the run had already written -- with the
-// repair no closer, the file belonging to a tool `init` cannot write.
-//
-// A managed file that was found and did not load is the one that stays fatal.
-// It names none of its refs until it decrypts, so the broker knows values are
-// missing and not which, and withholds every command's output while it stands.
-func TestWhichCheckFailuresAnInstallFinishesOver(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		report    func() brokercheck.CheckReport
-		carriedOn bool
-	}{
-		{"a link whose file has gone", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Secrets.Count = 3
-			r.Secrets.DegradedLinks = map[string]string{"npm/token": "not there"}
-			return r
-		}, true},
-		{"a value too short to redact", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Secrets.Count = 3
-			r.Secrets.NotRedactable = map[string]string{"short/pin": "shorter than 8"}
-			return r
-		}, true},
-		{"a first install with no secrets written yet", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Secrets.Patterns = []string{"/etc/faramir/secrets/*.sops.yml"}
-			r.Secrets.UnresolvedPatterns = []string{"/etc/faramir/secrets/*.sops.yml"}
-			return r
-		}, true},
-		{"one pattern of two with no file yet", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Secrets.Patterns = []string{"/a/*.sops.yml", "/b/*.sops.yml"}
-			r.Secrets.UnresolvedPatterns = []string{"/b/*.sops.yml"}
-			return r
-		}, false},
-		{"a managed file that did not load", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Secrets.Files = []string{"app.sops.yml"}
-			r.Secrets.Errors = []string{"app.sops.yml: bad mac"}
-			return r
-		}, false},
-		{"a socket policy problem", func() brokercheck.CheckReport {
-			var r brokercheck.CheckReport
-			r.Policy = []string{"[keeper] allowed_user names the wrong account"}
-			return r
-		}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := tc.report()
-			// The three branches stepValidate reports and returns nil for, in the
-			// order it asks them.
-			got := r.NoSecretsYet() || r.OnlyDegradedLinks() || r.OnlyNotRedactable()
-			if got != tc.carriedOn {
-				t.Errorf("carried on = %v, want %v", got, tc.carriedOn)
-			}
-		})
-	}
-}
 
 // Two ref states at once are two named findings, not an unexplained failure:
 // each block accounts for the exit on its own, so their coexistence must not
@@ -301,5 +53,88 @@ func TestAStoreWarningDoesNotExplainACheckFailure(t *testing.T) {
 	}
 	if !report.Failed {
 		t.Error("the swallowed failure did not fail the report")
+	}
+}
+
+// A problem --check names is reported by its reason under the check it belongs
+// to, and beside a refused ref as much as alone.
+func TestAProblemTheCheckNamesIsReportedByItsReason(t *testing.T) {
+	for _, tc := range []struct {
+		setting, name string
+	}{
+		{brokercheck.SettingSSHKey, "ssh agent"},
+		{brokercheck.SettingSudoHelper, "sudo grant"},
+		{brokercheck.SettingPamService, "sudo grant"},
+		{brokercheck.SettingNotifier, "broker"},
+		{brokercheck.SettingAuditLog, "broker"},
+	} {
+		t.Run(tc.setting, func(t *testing.T) {
+			var check brokercheck.CheckReport
+			check.Secrets.NotRedactable = map[string]string{"a/short": "shorter than 8 characters"}
+			check.Problems = []brokercheck.Problem{{Setting: tc.setting, Reason: "the reason given"}}
+
+			var report Report
+			judgeBrokerCheck(&report, "faramir-broker", check, errors.New("exit status 1"))
+
+			named := 0
+			for _, finding := range report.Findings {
+				if strings.Contains(finding.Detail, "the reason given") {
+					named++
+					if finding.Name != tc.name || finding.Status != StatusFailed {
+						t.Errorf("finding = %+v, want %s failed", finding, tc.name)
+					}
+				}
+				if strings.Contains(finding.Detail, "reason not reported above") {
+					t.Errorf("a named cause read as unexplained: %s", finding.Detail)
+				}
+			}
+			if named != 1 {
+				t.Errorf("the reason was reported %d times, want once: %+v", named, report.Findings)
+			}
+		})
+	}
+}
+
+// The grant has a check of its own, which says more where it fails. Where that
+// one passes, what the broker could not reach still has to be said.
+func TestABrokenGrantIsReportedOnce(t *testing.T) {
+	var probe Report
+	probe.addf("sudo grant", StatusFailed, "what the broker found")
+	probe.addf("managed store", StatusOK, "3 ref(s)")
+	for own, want := range map[Status]int{StatusFailed: 1, StatusOK: 2} {
+		var report Report
+		report.addf("sudo grant", own, "what the check found")
+
+		mergeBrokerProbe(&report, probe)
+
+		if got := len(findings(report, "sudo grant")); got != want {
+			t.Errorf("own check %v: %d sudo grant findings, want %d", own, got, want)
+		}
+		if len(findings(report, "managed store")) != 1 || !report.Failed {
+			t.Errorf("own check %v: the rest of the probe was lost: %+v", own, report)
+		}
+	}
+}
+
+// An agent holding no key is what a key the broker cannot load looks like, so
+// the probe is not put once --check has given the cause.
+func TestTheSSHProbeIsNotPutOnceTheCheckNamedTheKey(t *testing.T) {
+	run := func(probe Report) Report {
+		var report Report
+		for _, c := range checks {
+			if c.name == "ssh agent" {
+				c.run(&report, checkCtx{cfg: &config.Config{}, broker: probe})
+			}
+		}
+		return report
+	}
+	var named Report
+	named.addf("ssh agent", StatusFailed, "passphrase-protected")
+
+	if got := run(named); len(got.Findings) != 0 {
+		t.Errorf("findings = %+v, want none beside the cause", got.Findings)
+	}
+	if got := run(Report{}); len(got.Findings) != 1 {
+		t.Errorf("findings = %+v, want the check's own answer", got.Findings)
 	}
 }

@@ -111,7 +111,7 @@ func TestAnExistingInstructionsFileKeepsItsMode(t *testing.T) {
 	if err := os.WriteFile(kept, []byte("# My project\n"), theirs); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SectionFile(hostfs.FS{}, kept, body, "", hostfs.Keep, hostfs.Keep, ""); err != nil {
+	if _, err := SectionFile(hostfs.FS{}, kept, body, hostfs.Keep, hostfs.Keep, ""); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(kept)
@@ -125,7 +125,7 @@ func TestAnExistingInstructionsFileKeepsItsMode(t *testing.T) {
 
 	// A file this creates has no mode of its own to keep.
 	made := filepath.Join(dir, "CLAUDE.md")
-	if _, err := SectionFile(hostfs.FS{}, made, body, "", hostfs.Keep, hostfs.Keep, ""); err != nil {
+	if _, err := SectionFile(hostfs.FS{}, made, body, hostfs.Keep, hostfs.Keep, ""); err != nil {
 		t.Fatal(err)
 	}
 	info, err = os.Stat(made)

@@ -19,57 +19,60 @@ type CheckReport struct {
 	// Policy is the socket-policy problems, which --check also exits non-zero
 	// for. Read here so a caller can tell which reason it is looking at.
 	Policy []string `json:"policy"`
+	// Problems is every other cause --check exits non-zero for. The refs are in
+	// Secrets and the sockets in Policy.
+	Problems []Problem `json:"problems"`
 }
 
-// refStatesOtherThan reports whether any of the three ref-level states --check
-// exits non-zero for is left unaccounted for, each of them being a value this
-// host manages that no redactor holds.
-//
-// It exists because --check exits 1 for several states at once and the exit
-// code cannot say which: a caller that has reported one needs to know whether
-// anything else is still outstanding. The Only* helpers below answer the same
-// question from the other side.
-//
-// An empty value set is deliberately not among them. It stopped being a
-// non-zero exit when the broker started serving one, so counting it here would
-// leave a real finding beside it looking unexplained.
-func (c CheckReport) refStatesOtherThan(mine int) bool {
-	others := 0
-	for _, n := range []int{len(c.Secrets.NotRedactable), len(c.Secrets.DegradedLinks),
-		len(c.Secrets.ShadowedRefs)} {
-		others += n
-	}
-	return others-mine > 0
+// Problem is one setting the broker cannot use, and why.
+type Problem struct {
+	Setting string `json:"setting"`
+	Reason  string `json:"reason"`
 }
+
+func (p Problem) String() string { return p.Setting + ": " + p.Reason }
+
+// The settings a Problem names, spelled as the config does.
+const (
+	SettingSSHKey     = "[ssh] key"
+	SettingSudoHelper = "[sudo] helper"
+	SettingPamService = "[sudo] pam_service"
+	SettingNotifier   = "[sudo] notify_command"
+	SettingAuditLog   = "[audit] log_path"
+)
+
+// causes counts everything --check exits non-zero for.
+//
+// An empty value set is deliberately not among them, nor an entry that named no
+// file: the broker serves both, so counting them here would leave a real
+// finding beside one looking unexplained.
+func (c CheckReport) causes() int {
+	return len(c.Policy) + len(c.Problems) + len(c.Secrets.Errors) +
+		len(c.Secrets.NotRedactable) + len(c.Secrets.DegradedLinks) +
+		len(c.Secrets.ShadowedRefs)
+}
+
+// Failing reports whether --check exits non-zero. The broker takes its exit
+// code from here, so a cause that is not in the report cannot fail the check.
+func (c CheckReport) Failing() bool { return c.causes() > 0 }
 
 // OnlyNotRedactable reports whether a non-zero --check is accounted for by refs
 // the redactor refused and nothing else. The distinction earns its place
 // because this state is not about the install: the store loaded, the daemons
 // are serving, and one value is too short to cover.
 func (c CheckReport) OnlyNotRedactable() bool {
-	return len(c.Secrets.NotRedactable) > 0 &&
-		len(c.Policy) == 0 &&
-		len(c.Secrets.Errors) == 0 &&
-		!c.refStatesOtherThan(len(c.Secrets.NotRedactable))
-}
-
-// NoSecretsYet reports whether every configured managed-file pattern was
-// unresolved, as on an install whose vaults have yet to be created.
-func (c CheckReport) NoSecretsYet() bool {
-	absent := c.Secrets.UnresolvedPatterns
-	return len(absent) > 0 && len(absent) == len(c.Secrets.Patterns)
+	refused := len(c.Secrets.NotRedactable)
+	return refused > 0 && c.causes() == refused
 }
 
 // OnlyDegradedLinks reports whether a non-zero --check is accounted for by
-// links that did not load and nothing else. Like onlyNotRedactable, this is not
+// links that did not load and nothing else. Like OnlyNotRedactable, this is not
 // about the install: the store loaded, the daemons are serving every other ref,
 // and what is missing is a file another tool owns and this command cannot
 // write.
 func (c CheckReport) OnlyDegradedLinks() bool {
-	return len(c.Secrets.DegradedLinks) > 0 &&
-		len(c.Policy) == 0 &&
-		len(c.Secrets.Errors) == 0 &&
-		!c.refStatesOtherThan(len(c.Secrets.DegradedLinks))
+	degraded := len(c.Secrets.DegradedLinks)
+	return degraded > 0 && c.causes() == degraded
 }
 
 // RefusedRefs is the refused refs and their reasons, ordered, for a message.

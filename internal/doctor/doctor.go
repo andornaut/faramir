@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/andornaut/faramir/internal/asaccount"
@@ -214,14 +216,21 @@ var checks = []check{
 	{name: "drop-ins", run: func(r *Report, _ checkCtx) { diagnoseDropIns(r) }},
 	{name: "memory bounds", run: func(r *Report, _ checkCtx) { diagnoseMemoryBounds(r) }},
 	{name: "broker memory", run: func(r *Report, _ checkCtx) { diagnoseBrokerMemory(r) }},
-	{name: "ssh agent", run: func(r *Report, c checkCtx) { diagnoseSSHAgent(r, c.opts, c.cfg, c.serves) }},
+	{name: "ssh agent", run: func(r *Report, c checkCtx) {
+		// --check already said why the key cannot be loaded, which the probe
+		// would report again as an agent holding none.
+		if c.broker.failed(checkSSHAgent) {
+			return
+		}
+		diagnoseSSHAgent(r, c.opts, c.cfg, c.serves)
+	}},
 	{name: "version", run: func(r *Report, c checkCtx) { diagnoseVersion(r, c.opts) }},
 
 	{name: "boundaries", needsRoot: true,
 		run: func(r *Report, c checkCtx) { diagnoseBoundaries(r, c.opts, c.cfg, c.serves) }},
 	{name: "known hosts", needsRoot: true,
 		run: func(r *Report, c checkCtx) { diagnoseKnownHosts(r, c.opts, c.cfg) }},
-	{name: "broker probe", needsRoot: true, run: func(r *Report, c checkCtx) { r.merge(c.broker) }},
+	{name: "broker probe", needsRoot: true, run: func(r *Report, c checkCtx) { mergeBrokerProbe(r, c.broker) }},
 	{name: "sops config", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseSopsConfig(r, c.opts, c.cfg) }},
 	{name: "agent rules", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseAgentRules(r, c.opts) }},
 	{name: "hook reach", needsRoot: true, run: func(r *Report, c checkCtx) { diagnoseHookReach(r, c.opts) }},
@@ -367,10 +376,12 @@ func judgeBrokerCheck(report *Report, brokerUser string, check brokercheck.Check
 			brokercheck.LinkEntries(len(check.Secrets.DegradedLinks)), check.DegradedRefs())
 		explained = true
 	}
-	// --check fails for reasons the switch does not cover: an unusable [ssh] key,
-	// a bound socket with world bits. Judged on whether this function accounted
-	// for the exit code rather than on whether anything else in the report
-	// failed.
+	if len(check.Problems) > 0 {
+		reportProblems(report, brokerUser, check.Problems)
+		explained = true
+	}
+	// Judged on whether this function accounted for the exit code rather than on
+	// whether anything else in the report failed.
 	if checkErr != nil && !explained {
 		report.addf("broker", StatusFailed, "--check failed as %s for a reason not "+
 			"reported above\n%s", brokerUser, childCause(checkErr))
@@ -381,4 +392,56 @@ func judgeBrokerCheck(report *Report, brokerUser string, check brokercheck.Check
 		return servesValues
 	}
 	return servesNothing
+}
+
+// The checks a --check problem is filed under when it is theirs to report.
+const (
+	checkSSHAgent  = "ssh agent"
+	checkSudoGrant = "sudo grant"
+)
+
+// reportProblems names the settings --check found unusable, each under the
+// check that covers it and under "broker" where none does.
+func reportProblems(report *Report, brokerUser string, problems []brokercheck.Problem) {
+	var key, grant, rest []string
+	for _, problem := range problems {
+		switch problem.Setting {
+		case brokercheck.SettingSSHKey:
+			key = append(key, problem.Reason)
+		case brokercheck.SettingSudoHelper, brokercheck.SettingPamService:
+			grant = append(grant, problem.String())
+		default:
+			rest = append(rest, problem.String())
+		}
+	}
+	if len(key) > 0 {
+		report.addf(checkSSHAgent, StatusFailed, "%s cannot load the key; fix it, then "+
+			"run `sudo systemctl restart faramir-broker`\n%s", brokerUser, strings.Join(key, "\n"))
+	}
+	if len(grant) > 0 {
+		report.addf(checkSudoGrant, StatusFailed, "--check as %s found every escalation failing; "+
+			reRunAllowSudo+"\n%s", brokerUser, strings.Join(grant, "\n"))
+	}
+	if len(rest) > 0 {
+		report.addf("broker", StatusFailed, "--check failed as %s\n%s",
+			brokerUser, strings.Join(rest, "\n"))
+	}
+}
+
+// mergeBrokerProbe adds the probe's findings, leaving out its account of the
+// sudo grant where the grant's own check already failed.
+func mergeBrokerProbe(report *Report, probe Report) {
+	if report.failed(checkSudoGrant) {
+		probe.Findings = slices.DeleteFunc(slices.Clone(probe.Findings), func(f Finding) bool {
+			return f.Name == checkSudoGrant
+		})
+	}
+	report.merge(probe)
+}
+
+// failed reports whether a check by this name has failed.
+func (d *Report) failed(name string) bool {
+	return slices.ContainsFunc(d.Findings, func(f Finding) bool {
+		return f.Name == name && f.Status == StatusFailed
+	})
 }

@@ -497,9 +497,8 @@ func TestADeclaredPathIsRefusedWhenBoundToAVariable(t *testing.T) {
 			t.Errorf("%q is allowed, and it names a declared file", cmd)
 		}
 	}
-	// A quoted value that opens with something other than a path character is
-	// prose. Refusing a sentence for holding a word out of a declared path costs
-	// an operator a refusal they cannot act on.
+	// Prose that names no declared path. Refusing a sentence for holding a word
+	// out of one costs an operator a refusal they cannot act on.
 	for _, cmd := range []string{
 		`echo "my secrets talk"`,
 		`git commit -m "rotate the secrets"`,

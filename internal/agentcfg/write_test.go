@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/hostfs"
@@ -192,5 +193,124 @@ func TestASymlinkedParentIsFollowedInAHome(t *testing.T) {
 	}
 	if !strings.Contains(string(body), `"a": 1`) {
 		t.Errorf("the dotfiles copy did not get faramir's keys:\n%s", body)
+	}
+}
+
+// The group is asserted where it is load-bearing and left alone where it is
+// not. A tree's files have to be readable by the client group; in a home the
+// group decides nothing, and asserting it would be one more thing a run changes
+// without being asked to.
+func TestTheGroupIsAssertedOnlyWhereItIsLoadBearing(t *testing.T) {
+	groups, err := os.Getgroups()
+	if err != nil || len(groups) < 2 {
+		t.Skip("this account has no second group to tell the two apart")
+	}
+	other := -1
+	for _, candidate := range groups {
+		if candidate != os.Getgid() {
+			other = candidate
+			break
+		}
+	}
+	if other < 0 {
+		t.Skip("this account has no second group to tell the two apart")
+	}
+	render := func(File) ([]byte, error) { return []byte(`{"a":1}` + "\n"), nil }
+	files := []File{{Path: "settings.json", Mode: 0o640, Merge: true}}
+
+	for _, tc := range []struct {
+		name         string
+		groupMatters bool
+		want         int
+	}{
+		{"a home leaves the group alone", false, other},
+		{"a tree asserts it", true, os.Getgid()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "settings.json")
+			if err := os.WriteFile(path, []byte("{}\n"), 0o640); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chown(path, -1, other); err != nil {
+				t.Skipf("cannot move the file into %d: %v", other, err)
+			}
+
+			if _, _, err := WriteFiles(hostfs.FS{}, nil, root, "", os.Getuid(), os.Getgid(),
+				0o700, tc.groupMatters, render, files); err != nil {
+				t.Fatal(err)
+			}
+
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stat, ok := info.Sys().(*syscall.Stat_t)
+			if !ok {
+				t.Fatalf("FileInfo.Sys() = %T, want a *syscall.Stat_t", info.Sys())
+			}
+			if got := int(stat.Gid); got != tc.want {
+				t.Errorf("gid = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// A link out of an enrolled tree is refused: following it would apply the
+// tree's group and mode to a file the enrolment was never pointed at, so a
+// dotfiles copy would come out readable by the account brokered commands run
+// as. In a home there is no such bound, a dotfiles repository being wherever
+// the operator keeps it.
+func TestALinkOutOfAnEnrolledTreeIsRefused(t *testing.T) {
+	outside := t.TempDir()
+	target := filepath.Join(outside, "settings.json")
+	if err := os.WriteFile(target, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	render := func(File) ([]byte, error) { return []byte(`{"a":1}` + "\n"), nil }
+	files := []File{{Path: ".claude/settings.json", Mode: 0o640, Merge: true}}
+
+	for _, tc := range []struct {
+		name   string
+		inTree bool
+		refuse bool
+	}{
+		{"a tree refuses it", true, true},
+		{"a home follows it", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, ".claude", "settings.json")
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(target, []byte("{}\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			_, _, err := WriteFiles(hostfs.FS{}, nil, root, "", os.Getuid(), os.Getgid(),
+				0o700, tc.inTree, render, files)
+
+			if tc.refuse {
+				if !errors.Is(err, hostfs.ErrNotOperators) {
+					t.Fatalf("err = %v, want the link out of the tree refused", err)
+				}
+				info, statErr := os.Stat(target)
+				if statErr != nil {
+					t.Fatal(statErr)
+				}
+				if info.Mode().Perm() != 0o600 {
+					t.Errorf("the file outside the tree is %04o: the tree's mode "+
+						"reached it", info.Mode().Perm())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("a home refused a link to the operator's own file: %v", err)
+			}
+		})
 	}
 }

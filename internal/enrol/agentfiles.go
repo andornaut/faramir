@@ -264,26 +264,26 @@ func (p *project) writeSections(section string) (bool, []string, []string, error
 		// under a directory none of its config files do -- antigravity's
 		// .agents/rules -- has this as the only thing that creates it, and it
 		// holds a file this wrote, so it is sticky like the rest of them.
-		if err := p.fs.EnsureDirsIn(p.opts.Dir, filepath.Dir(file.Path),
+		if err := p.fs.EnsureDirsIn(p.opts.Dir, filepath.Dir(file),
 			sharedDirMode, sharedDirMode|os.ModeSticky,
 			p.uid, p.gid); err != nil {
 			return changed, written, stale, err
 		}
 		made, err := agentcfg.SectionFile(p.fs,
-			file.Path, section, file.Head, p.uid, p.gid, p.opts.Dir)
+			file, section, p.uid, p.gid, p.opts.Dir)
 		switch {
 		case agentcfg.OutOfDate(err):
 			// Collected rather than returned: an operator fixing these wants every
 			// file named, and one agent's rules file cannot cost the tree its own
 			// instructions.
-			stale = append(stale, agentcfg.SectionProblem(err, file.Path, "`sudo faramir enrol`"))
-			written = append(written, file.Path+" (not written; see the error)")
+			stale = append(stale, agentcfg.SectionProblem(err, file, "`sudo faramir enrol`"))
+			written = append(written, file+" (not written; see the error)")
 			continue
 		case err != nil:
 			return changed, written, stale, err
 		}
 		changed = changed || made
-		written = append(written, file.Path)
+		written = append(written, file)
 	}
 	return changed, written, stale, nil
 }
@@ -291,13 +291,11 @@ func (p *project) writeSections(section string) (bool, []string, []string, error
 // instructionsFiles are the files this enrolment writes the credentials section
 // into: the tree's own, and one per agent that reads none of the names at the
 // tree's root. Absolute, and in a fixed order.
-func (p *project) instructionsFiles() []agentcfg.SectionTarget {
-	out := []agentcfg.SectionTarget{{Path: p.instructionsFile()}}
+func (p *project) instructionsFiles() []string {
+	out := []string{p.instructionsFile()}
 	for _, target := range p.targets {
-		if rules := target.TreeInstructions; rules.Path != "" {
-			out = append(out, agentcfg.SectionTarget{
-				Path: filepath.Join(p.opts.Dir, rules.Path), Head: rules.Head,
-			})
+		if rules := target.TreeInstructions; rules != "" {
+			out = append(out, filepath.Join(p.opts.Dir, rules))
 		}
 	}
 	return agentcfg.OneSectionPerFile(out)
@@ -308,7 +306,7 @@ func (p *project) instructionsFiles() []agentcfg.SectionTarget {
 func (p *project) relativeInstructions() ([]string, error) {
 	var out []string
 	for _, file := range p.instructionsFiles() {
-		rel, err := filepath.Rel(p.opts.Dir, file.Path)
+		rel, err := filepath.Rel(p.opts.Dir, file)
 		if err != nil {
 			return nil, err
 		}

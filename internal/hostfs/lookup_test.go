@@ -3,6 +3,7 @@ package hostfs
 // Looking up what is there.
 
 import (
+	"os"
 	"os/user"
 	"path/filepath"
 	"strconv"
@@ -54,5 +55,35 @@ func TestPrimaryGroupResolvesTheAccountsOwnGroup(t *testing.T) {
 func TestPrimaryGroupRefusesAnAccountThatIsNotThere(t *testing.T) {
 	if _, _, err := PrimaryGroup("no-such-account-faramir-test"); err == nil {
 		t.Error("PrimaryGroup accepted an account that does not exist")
+	}
+}
+
+// Only the last component is resolved. A symlinked ancestor is part of every
+// path on the host, and an entry naming a plain file through one derives
+// nothing rather than a second spelling nobody types.
+func TestASymlinkedAncestorDerivesNothing(t *testing.T) {
+	base := t.TempDir()
+	actual := filepath.Join(base, "actual")
+	if err := os.Mkdir(actual, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(actual, "key"), []byte("k\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(base, "alias")
+	if err := os.Symlink(actual, alias); err != nil {
+		t.Fatal(err)
+	}
+
+	if target, ok := SymlinkTarget(filepath.Join(alias, "key")); ok {
+		t.Errorf("a plain file under a symlinked directory resolved to %q", target)
+	}
+	// A chain is followed to the file, each hop read against its own directory.
+	hop := filepath.Join(alias, "hop")
+	if err := os.Symlink("key", hop); err != nil {
+		t.Fatal(err)
+	}
+	if target, ok := SymlinkTarget(hop); !ok || target != filepath.Join(alias, "key") {
+		t.Errorf("target = %q, %v; want the file the chain ends at, under the spelling typed", target, ok)
 	}
 }

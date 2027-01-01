@@ -410,9 +410,7 @@ func coversPath(entry, inner string) bool {
 
 // blockedWarnings is what one entry is worth saying about once it is written.
 func blockedWarnings(report *Report, refused config.BlockedPath, links []config.Link) {
-	// A name is not asked of the filesystem at all: it is matched against what an
-	// agent names, which is why it reaches a path this host does not have. What
-	// it will match is said instead, that being the thing a wide pattern hides.
+	// A command names no file, so there is nothing on the filesystem to ask about.
 	if refused.Command != "" {
 		return
 	}
@@ -490,10 +488,9 @@ func foldBlocked(existing,
 	return entries, added
 }
 
-// sameBlock is whether two entries ask for the same rule. Every form, and the
-// form counts as well as the string: a path and a name that read alike render
-// different rules, so one does not stand in for the other, and two commands
-// that share an empty path and an empty name are not the same command.
+// sameBlock is whether two entries ask for the same rule. Both forms are
+// compared: a path and a command that read alike render different rules, and
+// two commands share an empty path without being the same command.
 //
 // Not strict, which is how strictly the rule is matched rather than what
 // it names. Two entries for one path is what the loader refuses; blockedWith is

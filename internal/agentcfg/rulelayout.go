@@ -354,11 +354,11 @@ func AssetFor(target *Target, file File, configFile string) ([]byte, error) {
 //
 // The first name wins. A link is followed by the write, so it stays a link
 // whichever name that is.
-func OneSectionPerFile(files []SectionTarget) []SectionTarget {
-	out := make([]SectionTarget, 0, len(files))
+func OneSectionPerFile(files []string) []string {
+	out := make([]string, 0, len(files))
 	claimed := map[string]bool{}
 	for _, file := range files {
-		name := file.Path
+		name := file
 		if resolved, err := filepath.EvalSymlinks(name); err == nil {
 			name = resolved
 		}
@@ -369,13 +369,6 @@ func OneSectionPerFile(files []SectionTarget) []SectionTarget {
 		out = append(out, file)
 	}
 	return out
-}
-
-// SectionTarget is one file the section goes into, with what heads it where
-// this creates it. See SectionFile.
-type SectionTarget struct {
-	Path string
-	Head string
 }
 
 // CredentialsSection is the section `enrol` writes into a tree.

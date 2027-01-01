@@ -305,7 +305,7 @@ func HomeEditedPaths(home string, targets []*Target) []string {
 // entry per file, whether two agents name it alike or a link makes their paths
 // one: the section is the same for every agent, so one write serves them all.
 func HomeInstructionFiles(home string, targets []*Target) []string {
-	var files []SectionTarget
+	var files []string
 	names := map[string]string{}
 	for _, target := range targets {
 		if target.HomeInstructions == "" {
@@ -313,12 +313,12 @@ func HomeInstructionFiles(home string, targets []*Target) []string {
 		}
 		path := filepath.Join(home, target.HomeInstructions)
 		names[path] = target.HomeInstructions
-		files = append(files, SectionTarget{Path: path})
+		files = append(files, path)
 	}
 	files = OneSectionPerFile(files)
 	out := make([]string, 0, len(files))
 	for _, file := range files {
-		out = append(out, names[file.Path])
+		out = append(out, names[file])
 	}
 	return out
 }

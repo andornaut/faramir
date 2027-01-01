@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/andornaut/faramir/internal/hostfs"
 )
 
 // enrolledTree is a tree carrying the evidence each named agent leaves in one,
@@ -260,18 +258,20 @@ func TestRecordingIsRefusedWhenTheRecordMovedUnderIt(t *testing.T) {
 		t.Fatalf("the record holds %d tree(s), want 2", len(trees))
 	}
 
-	// What a collision looks like: something wrote the record between this
-	// enrolment's read and its write. Simulated by moving the file after the
-	// digest is taken, which is what a parallel enrolment does.
-	before, err := recordDigest(dir)
+	// What a collision looks like: another enrolment records itself between this
+	// one's read and its write.
+	trees, before, err := enrolledForUpdate(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("[]\n"), 0o600); err != nil {
+	if err := RecordEnrolment(dir, EnrolledTree{Dir: "/home/op/three", AgentUser: "op"}); err != nil {
 		t.Fatal(err)
 	}
-	body := []byte(`[{"dir":"/home/op/three","agent_user":"op","agents":null}]` + "\n")
-	_, err = (hostfs.FS{}).WriteFileExpecting(path, body, 0o600, before)
+	left, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = writeEnrolment(dir, EnrolledTree{Dir: "/home/op/four", AgentUser: "op"}, trees, before)
 	if err == nil {
 		t.Fatal("a record write onto a record something else had written was accepted")
 	}
@@ -279,7 +279,24 @@ func TestRecordingIsRefusedWhenTheRecordMovedUnderIt(t *testing.T) {
 		t.Errorf("the refusal does not say what happened: %v", err)
 	}
 	// And it wrote nothing, so the record is what the other writer left.
-	if got, _ := os.ReadFile(path); string(got) != "[]\n" {
+	if got, _ := os.ReadFile(path); string(got) != string(left) {
 		t.Errorf("the record is %q, so the refused write landed anyway", got)
+	}
+}
+
+// Writing one tree over a record that does not parse would drop every other
+// tree's entry.
+func TestRecordingIsRefusedOverADamagedRecord(t *testing.T) {
+	dir := t.TempDir()
+	path := EnrolledPath(dir)
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := RecordEnrolment(dir, EnrolledTree{Dir: "/home/op/one", AgentUser: "op"})
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("error = %v, want one naming %s", err, path)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "{" {
+		t.Errorf("the damaged record was replaced with %q", got)
 	}
 }

@@ -2,9 +2,7 @@ package agentcfg
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,44 +50,67 @@ func ReadWrittenRules(configDir string) map[string][]string {
 	return written
 }
 
-// readWrittenRules is ReadWrittenRules for a caller about to replace the
-// record: a file that does not parse is an error there, because writing one
-// entry over it drops every other file's.
+// readWrittenRules is ReadWrittenRules for a caller about to change the files
+// the record describes: a record that does not parse is an error there.
 func readWrittenRules(configDir string) (map[string][]string, error) {
 	path := writtenRulesPath(configDir)
 	body, err := os.ReadFile(path)
 	if err != nil {
 		return map[string][]string{}, nil //nolint:nilerr // a missing or unreadable record is no record
 	}
-	var written map[string][]string
+	return parseWrittenRules(path, body)
+}
+
+func parseWrittenRules(path string, body []byte) (map[string][]string, error) {
+	written := map[string][]string{}
 	if err := json.Unmarshal(body, &written); err != nil {
 		return nil, fmt.Errorf("%s is not valid JSON (%w), so the rules faramir wrote "+
 			"cannot be told from yours; nothing was written\n  repair or delete it, then run this again", path, err)
+	}
+	if written == nil {
+		// The document null.
+		written = map[string][]string{}
 	}
 	return written, nil
 }
 
 // recordWrittenRules replaces this file's entry with what was just rendered
-// into it. Sorted so the record does not churn between runs, and an entry that
-// renders nothing is dropped rather than kept empty.
+// into it.
 func recordWrittenRules(configDir, path string, rules []string) error {
-	// What is on disk now, so the write below refuses a record another run
-	// replaced in between. This is a read-modify-write like the config and the
-	// enrolment record, and it loses the same way: two runs each read the file,
-	// each add their own entry, and the second write drops the first. What goes
-	// with it is doctor's ability to tell faramir's rules from the operator's in
-	// that file, so it stops offering to clean them up.
-	before, err := writtenRulesDigest(configDir)
+	written, before, err := writtenRulesForUpdate(configDir)
 	if err != nil {
 		return err
 	}
-	written, err := readWrittenRules(configDir)
+	return writeWrittenRules(configDir, path, rules, written, before)
+}
+
+// writtenRulesForUpdate is the record for a caller about to replace it, with
+// the digest writeWrittenRules compares. One that does not parse or cannot be
+// read is an error, because writing one entry over it drops every other
+// file's.
+func writtenRulesForUpdate(configDir string) (map[string][]string, []byte, error) {
+	path := writtenRulesPath(configDir)
+	body, digest, err := readRecord(path)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	if written == nil {
-		written = map[string][]string{}
+	if digest == nil {
+		return map[string][]string{}, nil, nil
 	}
+	written, err := parseWrittenRules(path, body)
+	return written, digest, err
+}
+
+// writeWrittenRules puts this file's rules into the entries
+// writtenRulesForUpdate read and replaces the record, unless it has changed
+// since. Sorted so the record does not churn between runs, and an entry that
+// renders nothing is dropped rather than kept empty.
+//
+// Two runs each read the file, each add their own entry, and without the
+// comparison the second write drops the first. What goes with it is doctor's
+// ability to tell faramir's rules from the operator's in that file, so it stops
+// offering to clean them up.
+func writeWrittenRules(configDir, path string, rules []string, written map[string][]string, before []byte) error {
 	if len(rules) == 0 {
 		delete(written, path)
 	} else {
@@ -100,22 +121,11 @@ func recordWrittenRules(configDir, path string, rules []string) error {
 	if len(written) == 0 {
 		// Nothing left to say. Removing it keeps a host that has been uninstalled
 		// from carrying a record of files it no longer writes.
-		//
-		// Held to the same digest as the write below: this run's map is empty
-		// because its own read found one entry and it dropped it, and another
-		// run that added an entry in between would have the whole record removed
-		// under it. Refused rather than removed, which is what the write does.
-		if err := unchangedSince(configDir, before); err != nil {
-			return err
-		}
-		if err := os.Remove(writtenRulesPath(configDir)); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		return nil
+		return removeWrittenRules(configDir, before)
 	}
-	body, marshalErr := json.MarshalIndent(written, "", "  ")
-	if marshalErr != nil {
-		return marshalErr
+	body, err := json.MarshalIndent(written, "", "  ")
+	if err != nil {
+		return err
 	}
 	// Written beside the file and renamed over it, as the enrolment record is:
 	// a run interrupted partway through a truncating write leaves a record that
@@ -124,40 +134,30 @@ func recordWrittenRules(configDir, path string, rules []string) error {
 	return err
 }
 
-// unchangedSince refuses a removal whose caller read a record that has since
-// been replaced. WriteFileExpecting makes the same check for a write, under the
-// temporary name it holds; a removal has no such name to hold, so the window
-// between this and the unlink is open. It is narrower than the one it closes,
-// which spans the caller's whole read-modify-write.
-func unchangedSince(configDir string, expect []byte) error {
-	if expect == nil {
+// removeWrittenRules removes the record the caller read, and refuses one that
+// has since been replaced: another run's entry would go with it.
+// WriteFileExpecting makes the same check for a write, under the temporary name
+// it holds; a removal has no such name to hold, so the window between the check
+// and the unlink is open. It is narrower than the one the check closes, which
+// spans the caller's whole read-modify-write.
+func removeWrittenRules(configDir string, before []byte) error {
+	if before == nil {
+		// The caller read no record, so any there now is another run's.
 		return nil
 	}
-	now, err := writtenRulesDigest(configDir)
+	path := writtenRulesPath(configDir)
+	_, now, err := readRecord(path)
 	if err != nil {
 		return err
 	}
-	if bytes.Equal(now, expect) {
-		return nil
+	if !bytes.Equal(now, before) {
+		return fmt.Errorf("%s changed while this was working on it; nothing was removed. "+
+			"Run this again", path)
 	}
-	return fmt.Errorf("%s changed while this was working on it; nothing was removed. "+
-		"Run this again", writtenRulesPath(configDir))
-}
-
-// writtenRulesDigest is the record as it stands, or nil where there is none: a
-// first run writes the file rather than editing it. A file that will not parse
-// still has a digest, so a run that replaces one is refused the same way as a
-// run that replaces a good one.
-func writtenRulesDigest(configDir string) ([]byte, error) {
-	body, err := os.ReadFile(writtenRulesPath(configDir))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
 	}
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(body)
-	return sum[:], nil
+	return nil
 }
 
 // jsonStrings is every string in a list anywhere in a JSON document, which is

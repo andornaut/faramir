@@ -164,7 +164,7 @@ func (r *runner) writeSections(targets []*agentcfg.Target) (bool, []string, []st
 			filepath.Dir(path), 0o700, r.operatorUID, r.operatorGID, false); err != nil {
 			return changed, written, stale, err
 		}
-		made, err := agentcfg.SectionFile(r.fs, path, section, "", r.operatorUID, r.operatorGID, "")
+		made, err := agentcfg.SectionFile(r.fs, path, section, r.operatorUID, r.operatorGID, "")
 		switch {
 		case agentcfg.OutOfDate(err):
 			// Collected rather than returned, so every other agent's section is

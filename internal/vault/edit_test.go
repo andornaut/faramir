@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -334,39 +335,20 @@ func TestTheEditorThatRunsIsTheResolvedPath(t *testing.T) {
 // that directory's parent is permission to replace the directory. So a clean
 // file in a clean directory is not enough and the walk runs to /.
 func TestEveryDirectoryAboveTheEditorIsChecked(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("building a root-owned directory under a loosened one needs root")
+	// Root-owned, so the image tests/go/run.sh builds holds them. Their own
+	// directories are alike; only the one above differs.
+	const loose, tight = "/opt/faramir-test/loose", "/opt/faramir-test/tight"
+	if _, err := os.Stat(loose); errors.Is(err, os.ErrNotExist) {
+		t.Skip("the fixture is in the image `make test-go` builds")
 	}
-	// Not under /tmp: that is 1777 itself, so the walk would stop there and the
-	// test would pass without ever reaching the directory it is about.
-	//nolint:usetesting // t.TempDir() sits under /tmp, which is the directory
-	// this test cannot use.
-	base, err := os.MkdirTemp("/root", "faramir-editor-")
-	if err != nil {
-		t.Skipf("no writable /root on this host: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(base) })
-	mid := filepath.Join(base, "mid")
-	if err := os.Mkdir(mid, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	ed := filepath.Join(mid, "ed")
-	if err := os.WriteFile(ed, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ResolveEditor(ed); err != nil {
+	if _, err := ResolveEditor(filepath.Join(tight, "mid", "ed")); err != nil {
 		t.Fatalf("a root-owned editor in root-owned directories was refused: %v", err)
 	}
-	// The file and its own directory are untouched; only the one above them is
-	// loosened.
-	if err := os.Chmod(base, 0o777); err != nil {
-		t.Fatal(err)
-	}
-	err = func() error { _, err := ResolveEditor(ed); return err }()
+	_, err := ResolveEditor(filepath.Join(loose, "mid", "ed"))
 	if err == nil {
 		t.Fatal("accepted an editor two levels under a world-writable directory")
 	}
-	if !strings.Contains(err.Error(), base) {
-		t.Errorf("the refusal does not name %s, so the walk stopped short: %v", base, err)
+	if !strings.Contains(err.Error(), loose+" is 0777") {
+		t.Errorf("the refusal does not name %s, so the walk stopped short: %v", loose, err)
 	}
 }

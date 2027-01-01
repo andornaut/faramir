@@ -75,13 +75,15 @@ type Target struct {
 	// hold for both. See install's agentInstructions step.
 	HomeInstructions string
 
-	// TreeInstructions is the project instruction target. Built-in harnesses
-	// share the canonical project file; home instructions remain harness-specific.
+	// TreeInstructions is the project instruction target, relative to the tree,
+	// and empty where the tree's own file is what this agent reads. Built-in
+	// harnesses share the canonical project file; home instructions remain
+	// harness-specific.
 	//
 	// It carries the same section as the tree's own file, so two of these
 	// resolving to one file is one write rather than a refusal: see
 	// OneSectionPerFile.
-	TreeInstructions treeRules
+	TreeInstructions string
 
 	// AutoApprovesBash records what enrolling costs on this agent. Claude Code
 	// is the one that pays it: it refuses the sourced command the rewrite
@@ -108,18 +110,6 @@ type Target struct {
 	// the one that wrote the files. A note the agent itself answers is left out
 	// once it has: see codextrust.NoteStands.
 	NoteStands bool
-}
-
-// treeRules is one agent's own instructions file inside a tree, and what has to
-// head it for the agent to load it at all.
-type treeRules struct {
-	// Path is relative to the tree. Empty where the tree's own AGENTS.md is
-	// what this agent reads.
-	Path string
-	// Head is written before the markers in a file this creates, and only there:
-	// an existing file's first line is its own, and one faramir wrote cannot be
-	// told from one the operator did.
-	Head string
 }
 
 type File struct {
@@ -272,7 +262,7 @@ var Targets = map[string]*Target{
 		Detect:           []string{".claude"},
 		DetectHome:       []string{".claude", ".claude.json"},
 		HomeInstructions: ".claude/CLAUDE.md",
-		TreeInstructions: treeRules{Path: ProjectInstructions},
+		TreeInstructions: ProjectInstructions,
 		AutoApprovesBash: true,
 	},
 	// Codex reads the same hook contract Claude Code does, and its enrolment is
@@ -302,7 +292,7 @@ var Targets = map[string]*Target{
 		DetectsFromHome: true,
 		// Codex's global instructions, loaded wherever it is working.
 		HomeInstructions: ".codex/AGENTS.md",
-		TreeInstructions: treeRules{Path: ProjectInstructions},
+		TreeInstructions: ProjectInstructions,
 		// Same trade as Claude Code, and only in an enrolled tree: the hook has to
 		// approve the command it rewrote, and that approval covers every command
 		// the deny list does not name.
@@ -386,7 +376,7 @@ var Targets = map[string]*Target{
 		DetectHome:       []string{".local/share/pi/pis", ".local/share/pi/install/pi-roam"},
 		DetectsFromHome:  true,
 		HomeInstructions: ".config/pi/AGENTS.md",
-		TreeInstructions: treeRules{Path: ProjectInstructions},
+		TreeInstructions: ProjectInstructions,
 		AutoApprovesBash: false,
 		AccountNote: "a running Pi Roam server is not guarded by this plugin until it restarts. " +
 			"Run `pi-roam restart` for each Pi",
@@ -479,7 +469,7 @@ func antigravityMember(name string, detectHome []string, ownRules []File) *Targe
 		// The family's global rules, applied in every workspace, under ~/.gemini
 		// rather than a second agent's directory. Both halves read the same file.
 		HomeInstructions: ".gemini/GEMINI.md",
-		TreeInstructions: treeRules{Path: ProjectInstructions},
+		TreeInstructions: ProjectInstructions,
 		// The host does not take the hook's allow as an approval, so no prompt
 		// is suppressed; see docs/coding-agents.md#antigravity.
 		AutoApprovesBash: false,

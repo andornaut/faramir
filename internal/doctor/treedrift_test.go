@@ -30,22 +30,22 @@ func enrolTree(t *testing.T, configDir string, names ...string) string {
 		}
 	}
 	// The instruction files every enrolment writes, carrying the credentials
-	// section and, for a rules file, the frontmatter that loads it: the tree
-	// check compares them now, so a fixture without them reads as drifted.
+	// section: the tree check compares them, so a fixture without them reads as
+	// drifted.
 	section := agentcfg.SectionBegin + "\ntest section\n" + agentcfg.SectionEnd + "\n"
 	if err := os.WriteFile(agentcfg.TreeInstructionsFile(tree), []byte(section), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range names {
 		rules := agentcfg.Targets[name].TreeInstructions
-		if rules.Path == "" {
+		if rules == "" {
 			continue
 		}
-		path := filepath.Join(tree, rules.Path)
+		path := filepath.Join(tree, rules)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(rules.Head+section), 0o640); err != nil {
+		if err := os.WriteFile(path, []byte(section), 0o640); err != nil {
 			t.Fatal(err)
 		}
 	}

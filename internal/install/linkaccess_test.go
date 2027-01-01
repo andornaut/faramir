@@ -309,6 +309,32 @@ func TestALinkOperationGrantsNoSudoOfItsOwn(t *testing.T) {
 	}
 }
 
+// An entry edit types no notifier, so one that has since been uninstalled is
+// refused as the installed setting. `link` and `block` both build their runner
+// here.
+func TestAnEntryEditRefusesAMissingNotifierInItsOwnName(t *testing.T) {
+	dir := installDir(t)
+	gone := filepath.Join(dir, "notifier-that-was-uninstalled")
+	body := "[sudo]\nexec_user = \"ex\"\nnotify_command = [\"" + gone + "\", \"{prompt}\"]\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{
+		AgentUser: "operator", ClientGroup: "shared", SecretsGroup: "store",
+		BrokerUser: "br", KeeperUser: "kp", ExecUser: "ex",
+		ConfigFile: config.FileIn(dir),
+	}
+
+	_, err := entryRunner(opts, installedEdit(t, dir))
+
+	if err == nil {
+		t.Fatal("accepted a notifier that is not installed")
+	}
+	if want := "the installed [sudo] notify_command \"" + gone + "\" does not exist"; !strings.Contains(err.Error(), want) {
+		t.Errorf("refusal = %v, want it to say %q", err, want)
+	}
+}
+
 // A config.d beside the file is no longer read at all, so a link written there
 // is not a link. The one file is the whole of it.
 func TestADropInIsNotRead(t *testing.T) {

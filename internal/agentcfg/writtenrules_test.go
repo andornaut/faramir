@@ -2,6 +2,7 @@ package agentcfg
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -223,68 +224,62 @@ func TestADryRunRecordsNoWrittenRules(t *testing.T) {
 // entry, and the second write drops the first. What goes with a lost entry is
 // doctor's ability to tell faramir's rules from the operator's in that file,
 // so it stops offering to clean them up.
+//
+// The removal takes the same guard as the write: this run's own read found one
+// entry and it dropped it, so a run that added an entry in between would have
+// the whole record removed under it.
 func TestRecordingRulesRefusesToClobberAnotherRun(t *testing.T) {
-	dir := t.TempDir()
 	const mine, theirs = "/home/op/.claude/settings.json", "/home/op/.config/opencode/opencode.json"
+	for _, tc := range []struct {
+		name  string
+		rules []string
+	}{
+		{"a write", []string{"a", "c"}},
+		{"a removal", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := recordWrittenRules(dir, mine, []string{"a"}); err != nil {
+				t.Fatal(err)
+			}
+			written, before, err := writtenRulesForUpdate(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := recordWrittenRules(dir, theirs, []string{"b"}); err != nil {
+				t.Fatal(err)
+			}
 
-	if err := recordWrittenRules(dir, mine, []string{"a"}); err != nil {
-		t.Fatal(err)
-	}
-	// What a second run holds: the record as it was before the first wrote.
-	before, err := writtenRulesDigest(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := recordWrittenRules(dir, theirs, []string{"b"}); err != nil {
-		t.Fatal(err)
-	}
+			err = writeWrittenRules(dir, mine, tc.rules, written, before)
+			if err == nil {
+				t.Error("a stale record was accepted")
+			} else if !strings.Contains(err.Error(), "changed while this was working on it") {
+				t.Errorf("error is %q, want it to say the file moved under it", err)
+			}
 
-	// The first run writing now would drop the entry the second added.
-	body, err := json.MarshalIndent(map[string][]string{mine: {"a", "c"}}, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = hostfs.FS{}.WriteFileExpecting(writtenRulesPath(dir), append(body, '\n'), 0o600, before)
-	if err == nil {
-		t.Fatal("a stale write was accepted, so the other run's entry is gone")
-	}
-	if !strings.Contains(err.Error(), "changed while this was working on it") {
-		t.Errorf("error is %q, want it to say the file moved under it", err)
-	}
-
-	// And both entries are still there.
-	written := ReadWrittenRules(dir)
-	for _, path := range []string{mine, theirs} {
-		if len(written[path]) == 0 {
-			t.Errorf("%s lost its entry: %v", path, written)
-		}
+			// And both entries are still there, as the other run left them.
+			want := map[string][]string{mine: {"a"}, theirs: {"b"}}
+			if got := ReadWrittenRules(dir); !maps.EqualFunc(got, want, slices.Equal) {
+				t.Errorf("the record is %v, want %v", got, want)
+			}
+		})
 	}
 }
 
-// The removal branch takes the same guard as the write. This run's map is empty
-// because its own read found one entry and it dropped it, so a run that added
-// an entry in between would have the whole record removed under it: the branch
-// that deletes the file was the one way past the digest.
-func TestRemovingTheLastEntryRefusesToClobberAnotherRun(t *testing.T) {
+// A run that read no record and renders nothing has nothing to remove, so a
+// record another run has created since is kept.
+func TestRecordingNoRulesKeepsARecordCreatedSince(t *testing.T) {
 	dir := t.TempDir()
 	const mine, theirs = "/home/op/.claude/settings.json", "/home/op/.config/opencode/opencode.json"
-
-	if err := recordWrittenRules(dir, mine, []string{"a"}); err != nil {
-		t.Fatal(err)
-	}
-	before, err := writtenRulesDigest(dir)
+	written, before, err := writtenRulesForUpdate(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Another run adds its own entry.
 	if err := recordWrittenRules(dir, theirs, []string{"b"}); err != nil {
 		t.Fatal(err)
 	}
-
-	// The first run now renders nothing for its file. Against the record it
-	// read, that empties the map and removes the file.
-	if err := unchangedSince(dir, before); err == nil {
-		t.Fatal("a stale removal was allowed, so the other run's entry goes with the file")
+	if err := writeWrittenRules(dir, mine, nil, written, before); err != nil {
+		t.Fatal(err)
 	}
 	if got := ReadWrittenRules(dir); len(got[theirs]) == 0 {
 		t.Errorf("%s lost its entry: %v", theirs, got)

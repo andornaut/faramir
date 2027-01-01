@@ -27,7 +27,7 @@ func (r *runner) stepValidate() error {
 	out, checkErr := command("runuser", "-u", r.layout.BrokerUser, "--",
 		"env", "FARAMIR_CONFIG="+r.layout.ConfigFile, broker, "broker", "--check")
 	// Read before the exit code is judged: what the broker could not load decides
-	// whether this is a failure or a host without its secrets yet.
+	// whether the install finishes over it.
 	var report brokercheck.CheckReport
 	if jsonErr := json.Unmarshal([]byte(out), &report); jsonErr != nil {
 		if checkErr != nil {
@@ -36,52 +36,7 @@ func (r *runner) stepValidate() error {
 		return fmt.Errorf("broker --check report unreadable: %w", jsonErr)
 	}
 	if checkErr != nil {
-		// A first install can have no managed files yet. Report the absence
-		// so the operator can finish setting up the store.
-		if report.NoSecretsYet() {
-			absent := report.Secrets.UnresolvedPatterns
-			r.warnf("no managed file matches %s yet", strings.Join(absent, ", "))
-			r.step("validate", false, "no secrets yet")
-			return nil
-		}
-		// Links that did not load. Reported and carried on from, for the reason
-		// the entry is scoped to its own ref in the first place: a link is one ref
-		// by construction, so the broker refuses that ref and serves every other
-		// one, and an install that stopped here would answer a fault in one
-		// credential by leaving the host without the config this run had already
-		// written. That is the same argument the refused refs below make, and it
-		// binds harder here: the file belongs to another tool, so `init` cannot
-		// write it, and failing brings the repair no closer.
-		//
-		// It is not passed over. `faramir status` exits non-zero naming the ref
-		// and `faramir doctor` fails on it, so a host in this state is not one
-		// anything calls healthy, and the remedies are named here rather than
-		// attempted.
-		if report.OnlyDegradedLinks() {
-			r.warnf("%s did not load: %s\n  repair the file, then restart faramir-broker",
-				brokercheck.LinkEntries(len(report.Secrets.DegradedLinks)), report.DegradedRefs())
-			r.step("validate", false, "installed; linked refs to fix")
-			return nil
-		}
-		// Refs the redactor refused. Reported and carried on from, like the links
-		// above and for the same reason: what is wrong is one value rather than
-		// the install, and the run has already written the config.
-		//
-		// This command rewrites config.toml before it validates, and [secret]
-		// min_length is one of the settings it writes. Failing here would make the
-		// bound impossible to raise: `--secret-min-length 12` on a host holding a
-		// shorter value would record the new bound and then fail over the values it
-		// just refused, leaving a run that wrote the config and reported failure.
-		// An install cannot lengthen a secret either. `faramir doctor` fails on
-		// this and `faramir status` exits non-zero over it, so a host in this state
-		// is not one anything calls healthy.
-		if report.OnlyNotRedactable() {
-			r.warnf("%d ref(s) cannot be redacted and are not served: %s",
-				len(report.Secrets.NotRedactable), report.RefusedRefs())
-			r.step("validate", false, "installed; refs to fix")
-			return nil
-		}
-		return failed("the installed config does not load as "+r.layout.BrokerUser, checkErr)
+		return r.judgeFailedCheck(report, checkErr)
 	}
 
 	// A value absent from the set is neither injectable nor redacted, so zero refs
@@ -110,6 +65,51 @@ func (r *runner) stepValidate() error {
 		report.Secrets.Count, len(report.Secrets.Files)))
 
 	return r.checkSSHAgent(report.Serves())
+}
+
+// judgeFailedCheck decides whether an install finishes over a --check that
+// exited non-zero, split from stepValidate so that it can be tested without a
+// broker. A store with no files yet is not among the reasons: --check reports
+// that and exits zero, so a failure beside it has another cause.
+func (r *runner) judgeFailedCheck(report brokercheck.CheckReport, checkErr error) error {
+	// Links that did not load. Reported and carried on from, for the reason
+	// the entry is scoped to its own ref in the first place: a link is one ref
+	// by construction, so the broker refuses that ref and serves every other
+	// one, and an install that stopped here would answer a fault in one
+	// credential by leaving the host without the config this run had already
+	// written. That is the same argument the refused refs below make, and it
+	// binds harder here: the file belongs to another tool, so `init` cannot
+	// write it, and failing brings the repair no closer.
+	//
+	// It is not passed over. `faramir status` exits non-zero naming the ref
+	// and `faramir doctor` fails on it, so a host in this state is not one
+	// anything calls healthy, and the remedies are named here rather than
+	// attempted.
+	if report.OnlyDegradedLinks() {
+		r.warnf("%s did not load: %s\n  repair the file, then restart faramir-broker",
+			brokercheck.LinkEntries(len(report.Secrets.DegradedLinks)), report.DegradedRefs())
+		r.step("validate", false, "installed; linked refs to fix")
+		return nil
+	}
+	// Refs the redactor refused. Reported and carried on from, like the links
+	// above and for the same reason: what is wrong is one value rather than
+	// the install, and the run has already written the config.
+	//
+	// This command rewrites config.toml before it validates, and [secret]
+	// min_length is one of the settings it writes. Failing here would make the
+	// bound impossible to raise: `--secret-min-length 12` on a host holding a
+	// shorter value would record the new bound and then fail over the values it
+	// just refused, leaving a run that wrote the config and reported failure.
+	// An install cannot lengthen a secret either. `faramir doctor` fails on
+	// this and `faramir status` exits non-zero over it, so a host in this state
+	// is not one anything calls healthy.
+	if report.OnlyNotRedactable() {
+		r.warnf("%d ref(s) cannot be redacted and are not served: %s",
+			len(report.Secrets.NotRedactable), report.RefusedRefs())
+		r.step("validate", false, "installed; refs to fix")
+		return nil
+	}
+	return failed("the installed config does not load as "+r.layout.BrokerUser, checkErr)
 }
 
 // checkSSHAgent asks the broker whether it holds a usable key. Asked through

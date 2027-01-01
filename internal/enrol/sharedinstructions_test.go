@@ -158,7 +158,7 @@ func TestEnrolmentLeavesOtherInstructionFilesUnchanged(t *testing.T) {
 func TestBuiltInHarnessesUseOnlyCanonicalProjectInstructions(t *testing.T) {
 	for _, name := range agentcfg.Known() {
 		target := agentcfg.Targets[name]
-		if path := target.TreeInstructions.Path; path != "" && path != "AGENTS.md" {
+		if path := target.TreeInstructions; path != "" && path != "AGENTS.md" {
 			t.Errorf("%s has alternate project target %s", name, path)
 		}
 	}

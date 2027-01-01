@@ -93,16 +93,34 @@ func RecordEnrolment(configDir string, tree EnrolledTree) error {
 	if tree.Dir == "" {
 		return nil
 	}
-	// The record as it stands, compared again at the write. Two enrolments each
-	// read it, add their own tree and write the whole file back, so one entry is
-	// lost and the enrolment that lost it reported success: a tree that is
-	// enrolled and unrecorded is one `faramir init` stops maintaining and
-	// `doctor` stops checking, with nothing said.
-	before, err := recordDigest(configDir)
+	trees, before, err := enrolledForUpdate(configDir)
 	if err != nil {
 		return err
 	}
-	trees := ReadEnrolled(configDir)
+	return writeEnrolment(configDir, tree, trees, before)
+}
+
+// enrolledForUpdate is the record for a caller about to replace it, with the
+// digest writeEnrolment compares. One that does not parse or cannot be read is an
+// error, because writing one tree over it drops every other tree's entry.
+func enrolledForUpdate(configDir string) ([]EnrolledTree, []byte, error) {
+	body, digest, err := readRecord(EnrolledPath(configDir))
+	if err != nil || digest == nil {
+		return nil, nil, err
+	}
+	var trees []EnrolledTree
+	if err := json.Unmarshal(body, &trees); err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", EnrolledPath(configDir), err)
+	}
+	return trees, digest, nil
+}
+
+// writeEnrolment puts tree into the trees enrolledForUpdate read and replaces
+// the record, unless it has changed since. Two enrolments each read it, add
+// their own tree and write the whole file back, so without the comparison one
+// entry is lost: a tree that is enrolled and unrecorded is one `faramir init`
+// stops maintaining and `doctor` stops checking, with nothing said.
+func writeEnrolment(configDir string, tree EnrolledTree, trees []EnrolledTree, before []byte) error {
 	// Use the same enabled-harness rule as the shared instruction write.
 	for _, existing := range trees {
 		if existing.Dir != tree.Dir {
@@ -153,18 +171,19 @@ func StillEnrolled(dir, name string) bool {
 	return false
 }
 
-// recordDigest is the record as it stands, or nil where there is none: a first
-// enrolment writes the file rather than editing it.
-func recordDigest(configDir string) ([]byte, error) {
-	body, err := os.ReadFile(EnrolledPath(configDir))
+// readRecord is a record's bytes and their digest, both nil where there is no
+// record: a first run writes the file rather than editing it. One read for
+// both, so the digest is of what the caller parses.
+func readRecord(path string) (body, digest []byte, err error) {
+	body, err = os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	sum := sha256.Sum256(body)
-	return sum[:], nil
+	return body, sum[:], nil
 }
 
 // EnrolledAgents is every agent named by an enrolment whose tree is still

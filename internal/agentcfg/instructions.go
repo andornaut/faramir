@@ -135,11 +135,9 @@ func appendSection(current []byte, block string) []byte {
 }
 
 // SectionFile writes section into path between the markers, keeping everything
-// outside them. head goes before the markers in a file this creates, for an
-// agent that loads a file only where it carries one: Antigravity's rules take
-// their activation from frontmatter. Every error it returns of its own leaves
-// the file exactly as it was.
-func SectionFile(f hostfs.FS, path, section, head string, uid, gid int, within string) (bool, error) {
+// outside them. Every error it returns of its own leaves the file exactly as it
+// was.
+func SectionFile(f hostfs.FS, path, section string, uid, gid int, within string) (bool, error) {
 	// The mode for a file this creates. Not a parameter: there is one kind of
 	// file here, and an existing one keeps its own below.
 	mode := os.FileMode(instructionsMode)
@@ -164,11 +162,6 @@ func SectionFile(f hostfs.FS, path, section, head string, uid, gid int, within s
 		return false, nil
 	default:
 		return false, err
-	}
-	// What a file this creates opens with. Only where there is nothing there, an
-	// existing file's first line staying its own.
-	if head != "" && len(bytes.TrimSpace(current)) == 0 {
-		current = []byte(head)
 	}
 	place, start, end := placeSection(current, section)
 	switch place {

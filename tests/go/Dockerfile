@@ -1,6 +1,7 @@
 # The Go suite's container: the toolchain go.mod names, the programs the tests
-# run, an editor for the tests that choose one, and a second group for the
-# tests that regroup a file. sops is not here: run.sh mounts the pinned copy `e2e.sh fetch`
+# run, an editor for the tests that choose one, a second group for the tests
+# that regroup a file, and root-owned programs for the editor check: one under a
+# world-writable directory and one not. sops is not here: run.sh mounts the pinned copy `e2e.sh fetch`
 # downloads, so the suite and the e2e stacks test the same binary.
 #
 # The tests run as uid 19001, which owns nothing on the host.
@@ -19,7 +20,11 @@ RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd second \
     && groupadd -g 19001 tester \
-    && useradd -u 19001 -g tester -m -G second tester
+    && useradd -u 19001 -g tester -m -G second tester \
+    && mkdir -p /opt/faramir-test/loose/mid /opt/faramir-test/tight/mid \
+    && install -m 0755 /bin/true /opt/faramir-test/loose/mid/ed \
+    && install -m 0755 /bin/true /opt/faramir-test/tight/mid/ed \
+    && chmod 0777 /opt/faramir-test/loose
 COPY tests/go/inside.sh /usr/local/bin/faramir-go-test
 COPY tests/cgroup.sh /usr/local/bin/faramir-cgroup
 ENTRYPOINT ["/usr/local/bin/faramir-cgroup", "/usr/local/bin/faramir-go-test"]
