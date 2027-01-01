@@ -57,6 +57,9 @@ type Store struct {
 	// values it should have and cannot name which, one file holding any number of
 	// refs, so exec and redact refuse while this is set.
 	loadErrors []string
+	// keptErrors is the load errors of the set kept while the keeper is
+	// unreachable. That set still lacks those values, so it is still refused.
+	keptErrors []string
 
 	// Refs more than one managed file defined; see valueSet.
 	shadowedRefs map[string]string
@@ -131,7 +134,10 @@ func (s *Store) Reload() {
 		// refreshed against a keeper that could not answer is a set that never
 		// existed on disk.
 		s.mu.Lock()
-		s.loadErrors = []string{err.Error()}
+		if !s.unconfirmed {
+			s.keptErrors = s.loadErrors
+		}
+		s.loadErrors = append(append([]string{}, s.keptErrors...), err.Error())
 		s.unresolvedPatterns = nil
 		s.unconfirmed = true
 		s.checkedAt = time.Now()

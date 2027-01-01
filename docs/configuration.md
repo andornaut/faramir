@@ -446,7 +446,7 @@ Running the check as root can hide permission problems because root can read fil
 - **A managed file load failure returns `no_secrets`** with the reason. The broker still starts and answers `status` and `refs` requests.
 - **A ref with different values in two managed files returns `no_secrets`.** Only one of the values would be redacted. `sudo faramir doctor` names the ref and the files. Remove the ref from one file with `sudo faramir vault edit`.
 - **An undefined ref returns `unknown_secret`.** The absence of a particular ref doesn't affect whether the broker serves other requests.
-- **If the keeper becomes unreachable, the broker can reuse the last set.** It marks the set unconfirmed and retries on the first request after the refresh interval. On a cold start, it has no previous set, so it refuses to run commands or redact output and returns `no_secrets`.
+- **If the keeper becomes unreachable, the broker can reuse the last set if it was complete.** It marks the set unconfirmed and retries on the first request after the refresh interval. If a managed file had failed to load or two files disagreed about a ref, the broker keeps refusing. On a cold start, it has no previous set, so it refuses to run commands or redact output and returns `no_secrets`.
 
 Two cases get a warning rather than a refusal:
 

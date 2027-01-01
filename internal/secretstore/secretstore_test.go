@@ -451,3 +451,30 @@ func TestARefTwoManagedFilesDefineDifferentlyIsRefused(t *testing.T) {
 		t.Error("an unreachable keeper cleared the conflict")
 	}
 }
+
+// A set that loaded short stays refused while the keeper is unreachable: the
+// values it lacks are still in no redactor.
+func TestAnUnreachableKeeperDoesNotClearALoadFailure(t *testing.T) {
+	k := keepertest.New(t, map[string]string{"svc/token": "synthetic-loaded-value"})
+	s := newStore(t, k, managedFile(t))
+	k.SetErrors([]string{"broken.sops.yml not decrypted"})
+	s.Reload()
+	if s.Unreadable() == "" {
+		t.Fatal("a managed file that did not load was served over")
+	}
+
+	_ = k.Listener.Close()
+	// Twice: the second failure must not replace what the first one kept.
+	for range 2 {
+		s.Reload()
+		if reason := s.Unreadable(); !strings.Contains(reason, "broken.sops.yml") {
+			t.Fatalf("reason = %q, want the load failure kept", reason)
+		}
+	}
+
+	keepertest.Serve(t, k.Path, map[string]string{"svc/token": "synthetic-loaded-value"})
+	s.Reload()
+	if reason := s.Unreadable(); reason != "" {
+		t.Errorf("still refused after a full load: %s", reason)
+	}
+}

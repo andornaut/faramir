@@ -252,7 +252,7 @@ func (s *Store) Count() int {
 // reason as that link: one of the values is in no redactor.
 //
 // A keeper that could not be reached is the exception, but only once a set has
-// loaded: what is kept then is unconfirmed rather than short.
+// loaded in full: what is kept then is unconfirmed rather than short.
 func (s *Store) Unreadable() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -266,6 +266,8 @@ func (s *Store) unreadableLocked() string {
 	case len(s.shadowedRefs) > 0:
 		return fmt.Sprintf("%d ref(s) are defined differently in more than one managed file",
 			len(s.shadowedRefs))
+	case s.unconfirmed && len(s.keptErrors) > 0:
+		return loadFailure(s.keptErrors)
 	// linkState as well as state: an install whose only secrets are linked holds
 	// its whole value set without the keeper contributing anything.
 	case s.unconfirmed && (len(s.state) > 0 || len(s.linkState) > 0):
@@ -274,7 +276,7 @@ func (s *Store) unreadableLocked() string {
 		return "keeper unreachable and no value set loaded: " +
 			strings.Join(s.loadErrors, "; ")
 	case len(s.loadErrors) > 0:
-		return "a managed file did not load: " + strings.Join(s.loadErrors, "; ")
+		return loadFailure(s.loadErrors)
 	}
 	// An empty value set is not this. Nothing configured, a store not written
 	// yet, and a store on a volume that is not mounted all leave the broker
@@ -282,6 +284,10 @@ func (s *Store) unreadableLocked() string {
 	// it should: there is no value for output to carry that the redactor lacks.
 	// EmptySet is what says so, and it warns rather than refuses.
 	return ""
+}
+
+func loadFailure(errors []string) string {
+	return "a managed file did not load: " + strings.Join(errors, "; ")
 }
 
 // EmptySet reports why the broker holds no values, or "" when it holds some.
