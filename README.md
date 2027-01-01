@@ -46,8 +46,7 @@ Faramir blocks declared paths for every agent through a hook, plugin or extensio
 - Codex's `.rules` files control command execution and cannot specify paths.
 - In opencode and Kilo Code, `deny` entries prompt for approval. Autonomous runs approve them.
 
-> [!NOTE]
-> **Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. [How Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity)
+**Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. Both use the hook to block file tools that name key material. Only the CLI also uses a rule file. See [how Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity).
 
 > [!IMPORTANT]
 > **For Codex, you must trust the hooks and disable its sandbox.** Codex skips new or changed hooks you haven't trusted and prints a startup warning directing you to `/hooks`. In each affected project, open `/hooks` in Codex, review the hooks and trust them. Review them again whenever their definitions change. Both installation and enrolment print reminders until Codex trusts every hook they wrote.
@@ -163,9 +162,9 @@ To upgrade, run the same command again. It is idempotent and [keeps these settin
 2. **Log out and back in.** `init` adds you to the group that can access the broker socket. Existing sessions retain their old group memberships.
 3. **Check the installation** with `sudo faramir doctor`. As root, it also reports what each account can access. Without root, it marks [checks](docs/operating.md#checking-an-install) it cannot perform as unasked rather than passing.
 4. **[Declare what this machine should block](#declaring-blocked-paths-and-commands).** A fresh installation blocks only its own files. Your agent can still read your SSH key until you declare it.
-5. **[Store a value](#onboarding-a-project)** with `sudo faramir vault add svc`. In the editor, enter a YAML mapping such as `svc: {token: "<your token>"}` with your own value. The nested keys determine the ref `faramir://svc/token`. The filename only identifies the file.
+5. **[Store a value](#onboarding-a-project)** with `sudo faramir vault add svc`. In the editor, enter a YAML mapping such as `svc: {token: "<your token>"}` with your own value. The nested keys determine the ref `faramir://svc/token`. A top-level `token` key would give you `faramir://token`, even in `svc.sops.yml`.
 6. **Optionally, enrol a tree.** Review the [permission changes](#supported-agents) before running `sudo faramir enrol <tree>`. Enrolment configures routing and [shares the entire tree](docs/layout.md#sharing-a-working-tree), including `.env` and `.pem` files. You can also [share access alone](#onboarding-a-project). Broker commands work without enrolment.
-7. **Check the ref and run a command.** Look for `faramir://svc/token` in `faramir refs`. The example uses `-C /` so the executor need not enter your current directory.
+7. **Check the ref and run a command.** Look for `faramir://svc/token` in `faramir refs`. If the ref is missing, check [which values the broker refuses](docs/redaction.md#length-limits). The example uses `-C /` so the executor can run it even from a private checkout.
 
 ```bash
 faramir refs
