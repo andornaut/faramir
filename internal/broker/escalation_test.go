@@ -10,6 +10,7 @@ import (
 
 	"github.com/andornaut/faramir/internal/config"
 	"github.com/andornaut/faramir/internal/escalation"
+	"github.com/andornaut/faramir/internal/execclient"
 	"github.com/andornaut/faramir/internal/protocol"
 	"github.com/andornaut/faramir/internal/redact"
 	"github.com/andornaut/faramir/internal/sockutil"
@@ -70,34 +71,24 @@ func TestExecGivesTheChildNothingOfTheEscalations(t *testing.T) {
 
 // A run is dropped when its command ends, so a request that arrives after it is
 // refused rather than answered against a finished command. The executor stops
-// owning the process at the same moment, so both halves have to fail closed.
+// owning the process at the same moment; this is the broker's half.
 func TestARunDoesNotOutliveItsCommand(t *testing.T) {
 	s, rec := execServer(t)
 	allowSudo(t, s)
 
 	exec(t, s, map[string]any{"cmd": []any{"/bin/true"}})
-	if rec.only(t).RunID == "" {
+	runID := rec.only(t).RunID
+	if runID == "" {
 		t.Fatal("the executor was given no run id, so this proves nothing")
 	}
-	// The command has ended, so the broker holds no run and the executor owns no
-	// process. Any ancestry at all is unattributable now.
-	ancestry := []int{os.Getpid()}
-	if approved, _, _ := s.Escalation.Ask(ancestry); approved {
-		t.Error("an escalation was approved after its command ended")
-	}
-}
-
-// There is no credential to redact, and that is the property rather than an
-// omission: an escalation is a decision, so nothing a child holds could be
-// printed back or carried anywhere.
-func TestEscalationAddsNothingToTheValueSet(t *testing.T) {
-	s, rec := execServer(t)
-	allowSudo(t, s)
-	rec.output = "sudo: authenticating\n"
-
-	response := exec(t, s, map[string]any{"cmd": []any{"/bin/true"}})
-	if redactions, _ := response["redactions"].([]redact.Count); len(redactions) != 0 {
-		t.Errorf("redactions = %v, want none: escalation holds no value", redactions)
+	// An executor still naming the run, so the broker having dropped it is the
+	// only thing left to refuse. The code says which refusal it was: a run still
+	// held would put a question and expire, which is not an approval either.
+	s.Escalation.Owner = func([]int) (string, string) { return runID, "the test forked it" }
+	approved, code, _ := s.Escalation.Ask([]int{os.Getpid()})
+	if approved || code != escalation.CodeUnownedRun {
+		t.Errorf("approved = %v, code = %q after the command ended, want a refusal as %q",
+			approved, code, escalation.CodeUnownedRun)
 	}
 }
 
@@ -293,22 +284,27 @@ func askInBackground(t *testing.T, s *Server, runID string) <-chan bool {
 
 // raiseAndWait registers a run and puts its question, returning the run's id,
 // the question as root sees it, and the channel the blocked sudo answers on.
-// One copy of the poll, so every test here drives the protocol the same way.
 func raiseAndWait(t *testing.T, s *Server, logID string) (string, escalation.Question, <-chan bool) {
 	t.Helper()
 	token, _ := s.Escalation.Register(escalation.Run{
 		Argv: []string{"ansible-playbook", "site.yml"}, Cwd: "/srv", LogID: logID,
 	})
 	granted := askInBackground(t, s, token)
+	return token, waitForQuestion(t, s), granted
+}
+
+// waitForQuestion polls as root until a question is waiting, and returns it.
+func waitForQuestion(t *testing.T, s *Server) escalation.Question {
+	t.Helper()
 	root := &sockutil.Peer{PID: 1, UID: 0, GID: 0}
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 		response := handle(s, map[string]any{"op": "escalations", "wait_sec": 1}, root)
 		if questions, _ := response["questions"].([]escalation.Question); len(questions) > 0 {
-			return token, questions[0], granted
+			return questions[0]
 		}
 	}
 	t.Fatal("no question reached root")
-	return "", escalation.Question{}, nil
+	return escalation.Question{}
 }
 
 // After a yes, the terminal that gave root away is told what became of the run.
@@ -380,26 +376,33 @@ func TestAnExecReportsWhyItsSudoWasRefused(t *testing.T) {
 	s, _ := execServer(t)
 	allowSudo(t, s)
 	root := &sockutil.Peer{PID: 1, UID: 0, GID: 0}
-
-	held, question, granted := raiseAndWait(t, s, "log-r")
-	if response := handle(s, map[string]any{
-		"op": "answer", "id": question.ID, "approved": false}, root); response["error"] != nil {
-		t.Fatalf("root could not refuse the run: %v", response["error"])
-	}
-	if <-granted {
-		t.Fatal("a refused run was approved")
-	}
-
-	code, _ := s.Escalation.Refusal(held)
-	if code != escalation.CodeRejected {
-		t.Errorf("the run kept %q, want %q", code, escalation.CodeRejected)
+	s.exec = func(_ *redact.Redactor, _ func(string), req execclient.Request) (*execclient.Result, error) {
+		granted := askInBackground(t, s, req.RunID)
+		if response := handle(s, map[string]any{
+			"op": "answer", "id": waitForQuestion(t, s).ID, "approved": false}, root); response["error"] != nil {
+			t.Fatalf("root could not refuse the run: %v", response["error"])
+		}
+		if <-granted {
+			t.Fatal("a refused run was approved")
+		}
+		return &execclient.Result{ExitCode: 1}, nil
 	}
 
-	// And it is gone with the run, so a later command carries no answer of
-	// somebody else's.
-	s.Escalation.Release(held, escalation.Outcome{})
-	if code, _ := s.Escalation.Refusal(held); code != "" {
-		t.Errorf("a released run still reports %q", code)
+	response := exec(t, s, map[string]any{"cmd": []any{"/bin/true"}})
+	record := lastRecord(t, s)
+	for where, fields := range map[string]map[string]any{"response": response, "record": record} {
+		if fields["escalation_code"] != escalation.CodeRejected {
+			t.Errorf("the %s carries escalation_code %v, want %q",
+				where, fields["escalation_code"], escalation.CodeRejected)
+		}
+		if reason, _ := fields["escalation"].(string); reason == "" {
+			t.Errorf("the %s does not say why the sudo was refused: %v", where, fields)
+		}
+		// Present rather than positive: the answer can come back in under the
+		// half millisecond the field rounds to.
+		if _, ok := fields["waited_sec"]; !ok {
+			t.Errorf("the %s does not say how long the run waited: %v", where, fields)
+		}
 	}
 }
 
@@ -418,15 +421,7 @@ func TestAQuestionNamesTheAccountThatAsked(t *testing.T) {
 	})
 	askInBackground(t, s, token)
 
-	root := &sockutil.Peer{PID: 1, UID: 0, GID: 0}
-	var question escalation.Question
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		response := handle(s, map[string]any{"op": "escalations", "wait_sec": 1}, root)
-		if questions, _ := response["questions"].([]escalation.Question); len(questions) > 0 {
-			question = questions[0]
-			break
-		}
-	}
+	question := waitForQuestion(t, s)
 	if question.Caller == "" {
 		t.Fatal("the question names no caller, so nothing says who asked")
 	}

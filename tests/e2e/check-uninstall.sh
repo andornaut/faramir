@@ -29,8 +29,7 @@ if ! grep -q '^\[sudo\]' $CFGDIR/config.toml; then
   waitfor 15 answers op
 fi
 
-# The tree enrolled again: the doctor suite's uninstall unenrolled it, and
-# section 5 is about what an uninstall takes out of an enrolled tree.
+# Section 5 is about what an uninstall takes out of an enrolled tree.
 faramir enrol --agent claude $PROJECT >/tmp/u-enrol.log 2>&1 \
   || { echo "could not enrol $PROJECT"; tail -3 /tmp/u-enrol.log; exit 1; }
 HOOKS=$PROJECT/.claude/settings.local.json
@@ -57,6 +56,10 @@ sec_sum=$(sha256sum $SECRETS | cut -d' ' -f1)
 log_lines=$(wc -l <$LOG)
 [ "$log_lines" -gt 0 ] || { echo "the log is empty, so section 2 would prove nothing"; exit 1; }
 refs_before=$(runuser -u op -- faramir refs 2>/dev/null | wc -l)
+# shellcheck disable=SC2034  # read by lib.sh's snap
+JSON=/tmp/u-doctor.json
+failedChecks() { snap; jq -r '.findings[]|select(.status=="failed")|.check' "$JSON" | sort -u; }
+failed_before=$(failedChecks)
 echo "before: $refs_before ref(s), $log_lines log line(s), grant installed"
 
 # --------------------------------------------------------------------------
@@ -109,12 +112,7 @@ head_ "3. the sudo grant goes, all of it"
 gone /etc/sudoers.d/faramir "the sudoers entry"
 gone /etc/pam.d/faramir-sudo "the PAM service"
 gone /usr/local/libexec/faramir "the libexec directory, helper included"
-# Uninstall leaves the accounts, which is what makes the three above matter: a
-# leftover sudoers entry would name a uid that still exists and still be live.
-id faramir-exec >/dev/null 2>&1 \
-  && ok "the account it named is still here, which is why removing them matters" \
-  || bad "faramir-exec is gone, so uninstall removed an account it reports keeping"
-# Nothing anywhere else grants it either.
+# The account the entry named is kept, so nothing anywhere else may grant it.
 if sudo -l -U faramir-exec 2>/dev/null | grep -qiE 'may run|NOPASSWD'; then
   bad "faramir-exec still holds a sudo grant from somewhere: $(sudo -l -U faramir-exec 2>/dev/null | tail -2 | tr '\n' ' ')"
 else
@@ -152,9 +150,6 @@ if [ -d $PROJECT ]; then
     || bad "the tree is $owner, want 2770 op:faramir-client"
   getent group faramir-client >/dev/null && ok "and the group it is shared with still exists" \
     || bad "the client group was removed, orphaning the tree's group"
-  id -nG faramir-exec 2>/dev/null | grep -qw dev \
-    && note "so faramir-exec, which is kept, can still enter it" \
-    || note "and faramir-exec is not in that group"
   # The tree's hook, its credentials section and its record. The deny rules
   # beside the hook stay, as unenrol keeps them.
   grep -q 'faramir guard' $HOOKS 2>/dev/null && bad "the tree's hook survived in $HOOKS" \
@@ -232,6 +227,12 @@ grep -q '«SECRET:db/password»' <<<"$out" && ok "and a brokered command still g
 # The grant does not come back on its own: it is --allow-sudo's, per install.
 [ -e /etc/sudoers.d/faramir ] && bad "a plain init restored the sudo grant" \
   || ok "and a plain init does not restore the sudo grant"
+# What failed before the uninstall is the fixture's own. Nothing new may.
+failed_after=$(failedChecks)
+added=$(comm -13 <(echo "$failed_before") <(echo "$failed_after") | tr '\n' ' ')
+[ "$(jq '.findings|length' "$JSON")" -gt 20 ] && [ -z "${added// /}" ] \
+  && ok "and doctor finds no fault on the rebuilt host that was not there before" \
+  || bad "the rebuilt host fails doctor on: [$added]"
 
 # --------------------------------------------------------------------------
 head_ "8. and from an archive, onto a host with nothing left of the install"
@@ -242,7 +243,9 @@ head_ "8. and from an archive, onto a host with nothing left of the install"
 tar czf /tmp/faramir-backup.tgz -C / etc/faramir 2>/dev/null \
   && ok "the config directory archives" || bad "could not archive /etc/faramir"
 
-faramir uninstall >/dev/null 2>&1
+out=$(faramir uninstall 2>&1); code=$?
+[ $code -eq 0 ] && ok "a host installed without the sudo grant uninstalls too" \
+  || bad "uninstall without the grant exited $code: $(head -c 150 <<<"$out")"
 rm -rf /etc/faramir
 for account in faramir-keeper faramir-broker faramir-exec; do
   userdel "$account" >/dev/null 2>&1

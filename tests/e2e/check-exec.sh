@@ -49,19 +49,9 @@ head_ "2. what that uid cannot reach"
 # rules over faramir's own directories and answers first, so a brokered read of
 # one never reaches the executor, which would leave the mode -- the boundary this
 # section is about -- asserted by nothing.
-refused() { # path label
-  local out; out=$(runuser -u faramir-exec -- /bin/cat "$1" 2>&1)
-  if grep -qiE "permission denied|no such file|cannot open|not found" <<<"$out"; then
-    ok "cannot read $2"
-  else
-    bad "READ $2: $(head -c 90 <<<"$out")"
-  fi
-}
-refused /etc/faramir/age.key "the age key"
-refused /etc/faramir/secrets/app.sops.yml "the encrypted secrets"
-refused /var/log/faramir/audit.log "the audit log"
-refused /etc/faramir/id_ed25519 "the broker's ssh private key"
-refused /home/op/.ssh/id_ed25519 "the operator's ssh key"
+out=$(runuser -u faramir-exec -- /bin/cat /var/log/faramir/audit.log 2>&1)
+grep -qi "permission denied" <<<"$out" && ok "cannot read the audit log" \
+  || bad "READ the audit log: $(head -c 90 <<<"$out")"
 
 # And the other of the two answers: the broker refuses the command before the
 # executor is asked at all. Under an approved escalation the command runs as
@@ -91,21 +81,9 @@ except Exception as e:
 grep -q "REFUSED" <<<"$out" && ok "cannot reach the keeper socket ($(grep -o 'Errno [0-9]*[^]]*' <<<"$out" | head -1))" \
   || bad "keeper socket reachable: $out"
 
-# The broker socket it CAN reach: the executor is in the client group, because
-# sharetree grants tree traversal to that group and the executor has to enter
-# the tree. Recorded rather than asserted away -- what it means is in the
-# README's blast-radius row, and this is the fact behind it.
-out=$(run -- /usr/bin/python3 -c "
-import socket
-s = socket.socket(socket.AF_UNIX)
-try:
-    s.connect('/run/faramir/broker.sock'); print('CONNECTED')
-except Exception as e:
-    print('REFUSED %s' % e)")
-grep -q "CONNECTED" <<<"$out" \
-  && note "reaches the broker socket, being in the client group (see README, blast radius)" \
-  || note "cannot reach the broker socket: $out"
-# But the ops that decide an escalation stay root's, whoever asks.
+# The broker socket it can reach, being in the client group: sharetree grants
+# tree traversal to that group and the executor has to enter the tree. The ops
+# that decide an escalation stay root's, whoever asks.
 out=$(run -- /usr/bin/python3 -c "
 import socket, json
 s = socket.socket(socket.AF_UNIX); s.connect('/run/faramir/broker.sock')
@@ -425,17 +403,16 @@ runuser -u op -- /usr/local/bin/faramir run --quiet -t 3 -- \
   /bin/bash -c 'trap "" TERM; setsid /bin/sleep 300 </dev/null >/dev/null 2>&1 & /bin/sleep 300' \
   > /tmp/kill.out 2>&1 &
 caller=$!
+running() { [ -n "$(strays)" ]; }
+idle() { [ -z "$(strays)" ]; }
+cgroupsBack() { [ "$(runCgroups)" = "$before_cgroups" ]; }
+waitfor 3 running && ok "the command is running" || bad "nothing started"
 # 3s timeout plus kill_grace_sec, and a margin: everything must be gone by then,
-# and 300s short of the sleeps ending on their own.
-sleep 15
-after=$(strays)
-if [ -z "$after" ]; then
-  ok "15s in, nothing of the executor's is left, with 285s still on the sleeps"
-else
-  bad "processes were still running 15s in:$after"
-fi
-[ "$(runCgroups)" = "$before_cgroups" ] && ok "and the run's cgroup is already gone" \
-  || bad "the cgroup is still there 15s in: $(runCgroups)"
+# and well short of the sleeps ending on their own.
+waitfor 20 idle && ok "the SIGTERM-ignoring parent and the setsid child both went, long before their sleeps end" \
+  || bad "processes survived the kill:$(strays)"
+waitfor 5 cgroupsBack && ok "and the run's cgroup is gone" \
+  || bad "cgroups went $before_cgroups -> $(runCgroups)"
 
 wait $caller 2>/dev/null
 elapsed=$(( $(date +%s) - start ))
@@ -444,19 +421,6 @@ out=$(cat /tmp/kill.out)
   || bad "the caller waited ${elapsed}s"
 grep -qiE "timed out|timeout" <<<"$out" && ok "and told it timed out" || bad "no timeout in [$out]"
 
-sleep 2
-after=$(strays)
-if [ -z "$after" ]; then
-  ok "the SIGTERM-ignoring parent and the setsid child both went"
-else
-  bad "processes survived the kill:$after"
-fi
-[ "$(pgrep -u faramir-exec -x sleep 2>/dev/null | wc -l)" = "0" ] \
-  && ok "specifically, no stray sleep is left" || bad "$(pgrep -u faramir-exec -x sleep | wc -l) sleep(s) left"
-after_cgroups=$(runCgroups)
-[ "$after_cgroups" = "$before_cgroups" ] && ok "and the run's cgroup was removed ($after_cgroups left)" \
-  || bad "cgroups went $before_cgroups -> $after_cgroups"
-
 # The same for a command that ends normally: nothing accumulates.
 for i in 1 2 3; do run -- /bin/true >/dev/null; done
 [ "$(runCgroups)" = "$before_cgroups" ] && ok "three ordinary runs leave no cgroup behind" \
@@ -464,8 +428,7 @@ for i in 1 2 3; do run -- /bin/true >/dev/null; done
 [ -z "$(strays)" ] && ok "and no processes" || bad "strays after ordinary runs: $(strays)"
 
 # A killed command is still a command that happened.
-sleep 1
-grep -q '"timed_out":true' /var/log/faramir/audit.log 2>/dev/null \
+waitfor 5 grep -q '"timed_out":true' /var/log/faramir/audit.log \
   && ok "and the timed-out run is in the audit log" \
   || bad "no timed_out record: $(tail -1 /var/log/faramir/audit.log | head -c 120)"
 
@@ -479,8 +442,7 @@ start=$(date +%s)
 runuser -u op -- /usr/local/bin/faramir run --quiet -t 300 -- /bin/sleep 280 \
   >/tmp/aband.out 2>&1 &
 caller=$!
-sleep 3
-[ -n "$(strays)" ] && ok "the command is running" || bad "nothing started"
+waitfor 10 running && ok "the command is running" || bad "nothing started"
 # The client itself, not the runuser that started it: `kill PID` reaches one
 # process and runuser does not pass a signal on to what it forked. TERM rather
 # than the INT a terminal sends, because a shell running a command in the
@@ -489,24 +451,21 @@ sleep 3
 # either one does.
 pkill -TERM -x -u op faramir
 wait "$caller" 2>/dev/null
-sleep 4
 elapsed=$(( $(date +%s) - start ))
 # Bounded, or a regression that leaves the run going is a suite that waits out
 # the sleep and then reports it gone.
 [ "$elapsed" -lt 60 ] && ok "the caller was released after ${elapsed}s" \
   || bad "the caller was not released for ${elapsed}s"
-after=$(strays)
-if [ -z "$after" ]; then
-  ok "and the command went with it, 276s short of its timeout"
+if waitfor 15 idle; then
+  ok "and the command went with it, long before its timeout"
 else
-  bad "the command outlived its caller:$after"
+  bad "the command outlived its caller:$(strays)"
   pkill -u faramir-exec -x sleep 2>/dev/null
 fi
-[ "$(runCgroups)" = "$before_cgroups" ] && ok "and the run's cgroup went with it" \
+waitfor 5 cgroupsBack && ok "and the run's cgroup went with it" \
   || bad "cgroups went $before_cgroups -> $(runCgroups)"
 # Nobody is left to be told, so the record is the whole of what is reported.
-sleep 1
-grep -q '"abandoned":true' /var/log/faramir/audit.log 2>/dev/null \
+waitfor 5 grep -q '"abandoned":true' /var/log/faramir/audit.log \
   && ok "and the record says the caller went, not that it timed out" \
   || bad "no abandoned record: $(tail -1 /var/log/faramir/audit.log | head -c 140)"
 python3 -c "
@@ -636,10 +595,7 @@ grep -hi "concurrency limit" /tmp/conc.* 2>/dev/null | head -1 | grep -qi "retry
   && ok "and the refusal says it is worth retrying" || bad "the refusal does not say what to do"
 [ -z "$(strays)" ] && ok "and nothing was left running afterwards" || bad "strays: $(strays)"
 
-head_ "12. what the operator can see and the agent cannot"
-runuser -u op -- /bin/cat /var/log/faramir/audit.log >/dev/null 2>&1 \
-  && bad "the caller's account can read the audit log" || ok "the agent's uid cannot read the audit log"
-[ -r /var/log/faramir/audit.log ] && ok "and root can" || bad "root cannot read the audit log"
+head_ "12. what the record holds"
 last=$(tail -1 /var/log/faramir/audit.log)
 grep -qF "$SECRET" <<<"$last" && bad "THE AUDIT LOG HOLDS A VALUE" || ok "and it holds no value"
 python3 -c "

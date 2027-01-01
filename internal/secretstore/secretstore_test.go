@@ -95,19 +95,6 @@ func TestAnOversizedValueCarriesOneFix(t *testing.T) {
 	}
 }
 
-// A value long enough to redact is carried whatever it looks like. The store
-// refuses what it cannot cover, not what it disapproves of: a weak credential
-// is the operator's to fix, and refusing to serve one would leave a project
-// with no value where it expected one and nothing this end could do about it.
-func TestALowEntropyValueIsCarried(t *testing.T) {
-	k := keepertest.New(t, map[string]string{"flat": "abababababababab"})
-	s := newStore(t, k)
-	s.Reload()
-	if _, err := s.Snapshot().Value("flat"); err != nil {
-		t.Fatalf("a long but low-entropy value was refused: %v", err)
-	}
-}
-
 // A refused ref must not read as a typo.
 func TestAnUnknownRefIsNotReportedAsRefused(t *testing.T) {
 	k := keepertest.New(t, map[string]string{"a/b": "hunter2-correct-horse"})

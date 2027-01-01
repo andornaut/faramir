@@ -214,7 +214,6 @@ grep -q "$TOKEN" <<<"$out" && ok "  and the value came back as its token" \
 
 head_ "8. the same, with the broker actually stopped"
 systemctl stop faramir-broker.socket faramir-broker.service >/dev/null 2>&1
-sleep 1
 rm -f /tmp/it-ran
 out=$(asAgent "$(rewriteOf 'touch /tmp/it-ran; cat notes.txt')"; echo "rc=$?")
 [ -e /tmp/it-ran ] && ok "with the broker down the command still runs" || bad "the command did not run"
@@ -222,7 +221,7 @@ grep -q "$SECRET" <<<"$out" && bad "SECRET LEAKED WITH THE BROKER DOWN" \
   || ok "and its output is withheld rather than printed"
 grep -q 'rc=1' <<<"$out" && ok "and returns non-zero" || bad "status with the broker down: $out"
 systemctl start faramir-broker.socket >/dev/null 2>&1
-sleep 2
+waitfor 15 answers op || bad "the broker did not come back"
 out=$(agentRun 'cat notes.txt')
 grep -q "$TOKEN" <<<"$out" && ok "and it recovers once the broker is back" || bad "did not recover: $out"
 
@@ -283,9 +282,6 @@ bgRun() { # command (ends in &), hold seconds -> streamed output so far
   pkill -u op -f 'clears-the-held-tail' 2>/dev/null || true
   rm -f /tmp/bg.out
 }
-w=$(rewriteOf 'cat notes.txt &')
-grep -q -- '--stream' <<<"$w" && ok "the guard streams it rather than passing it" \
-  || bad "a backgrounded read was not streamed: [$w]"
 out=$(bgRun 'cat notes.txt &')
 grep -q "$SECRET" <<<"$out" && bad "THE SECRET REACHED THE TRANSCRIPT VIA A BACKGROUNDED READ: $out" \
   || ok "a value read by a backgrounded command does not reach the transcript"

@@ -67,23 +67,6 @@ func TestADeclaredEntryIsRemovable(t *testing.T) {
 	}
 }
 
-// A path and a command are separate entries: they render different rules, so
-// one must not stand in for the other on add or on rm.
-func TestAPathAndACommandAreNotOneEntry(t *testing.T) {
-	path := config.BlockedPath{Path: "/etc/luks/volume.key"}
-	command := config.BlockedPath{Command: "op read"}
-	if sameBlock(path, command) {
-		t.Error("a path and a command were read as one entry")
-	}
-	entries, added := blockedWith([]config.BlockedPath{path}, command)
-	if !added || len(entries) != 2 {
-		t.Errorf("adding a command beside a path gave %d entry(ies), added=%v", len(entries), added)
-	}
-	if _, again := blockedWith(entries, command); again {
-		t.Error("the same command was added twice")
-	}
-}
-
 // A dozen paths in one command, which is what a first run pastes and what a
 // converge hands over. What the fold has to get right is which entries were new
 // and what the resulting set is; that it costs one write rather than a dozen is

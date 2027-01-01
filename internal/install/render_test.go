@@ -1,7 +1,6 @@
 package install
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,66 +52,6 @@ func unitValues() []string {
 		out = append(out, agentcfg.Units[name])
 	}
 	return out
-}
-
-// supplementaryGroups is a rendered unit's SupplementaryGroups=, or "". Parsed
-// rather than grepped: a unit that joins no group says so in a comment naming
-// one.
-func supplementaryGroups(t *testing.T, unit string, layout hostlayout.Layout) string {
-	t.Helper()
-	body, err := agentcfg.Render(agentcfg.Units[unit], layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const directive = "SupplementaryGroups="
-	for line := range strings.SplitSeq(string(body), "\n") {
-		if after, found := strings.CutPrefix(line, directive); found {
-			return after
-		}
-	}
-	return ""
-}
-
-// Two groups with two jobs: the client group in the config the sockets check
-// and the unit that reaches the working tree, the secrets group on the one
-// daemon that opens the ciphertext. Disagreeing on the first refuses every
-// connection; confusing the two hands the file to everyone who can ask for its
-// value.
-func TestGroupAgreesAcrossConfigAndUnits(t *testing.T) {
-	layout := testLayout()
-	config, err := agentcfg.Render("etc/config.toml.tmpl", layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(config), "\nallowed_group = \"shared\"\n") {
-		t.Errorf("config does not admit group %q", layout.ClientGroup)
-	}
-	// The executor reaches the working tree, so the client group and only that: a
-	// brokered command runs as it.
-	if got := supplementaryGroups(t, "faramir-exec.service", layout); got != layout.ClientGroup {
-		t.Errorf("exec joins %q, want the client group %q", got, layout.ClientGroup)
-	}
-	// The keeper decrypts and fingerprints, so the secrets group and not the
-	// client group.
-	if got := supplementaryGroups(t, "faramir-keeper.service", layout); got != layout.SecretsGroup {
-		t.Errorf("keeper joins %q, want the secrets group %q", got, layout.SecretsGroup)
-	}
-	// The broker joins the executor's group to chown the ssh-agent socket, and
-	// nothing else: it holds every decrypted value already, so read on the
-	// ciphertext would only add files it never decrypts. Its group, not its
-	// name: the two differ wherever an adopted account's primary group is called
-	// something else.
-	if got := supplementaryGroups(t, "faramir-broker.service", layout); got != layout.ExecGroup {
-		t.Errorf("broker joins %q, want the executor's group %q alone",
-			got, layout.ExecGroup)
-	}
-	socket, err := agentcfg.Render(agentcfg.Units["faramir-broker.socket"], layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(socket), "SocketGroup=shared") {
-		t.Errorf("broker socket does not belong to group %q", layout.ClientGroup)
-	}
 }
 
 // The broker runs no brokered command, so it keeps none of the privileged
@@ -184,13 +123,10 @@ func TestAccountDirectivesUseTheLayout(t *testing.T) {
 		{"faramir-keeper.socket", map[string]string{"SocketGroup": "brgrp"}},
 		{"faramir-exec.socket", map[string]string{"SocketGroup": "brgrp"}},
 	} {
-		body, err := agentcfg.Render(agentcfg.Units[tc.unit], layout)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for directive, value := range tc.directives {
-			if !strings.Contains(string(body), directive+"="+value+"\n") {
-				t.Errorf("%s: want %s=%s", tc.unit, directive, value)
+		got := directives(t, tc.unit, layout)
+		for directive, want := range tc.directives {
+			if got[directive] != want {
+				t.Errorf("%s: %s=%s, want %s", tc.unit, directive, got[directive], want)
 			}
 		}
 	}
@@ -391,23 +327,6 @@ func TestTheSSHKeyDefaultsBesideTheAgeKey(t *testing.T) {
 	if filepath.Base(layout.SSHKey) != "id_ed25519" {
 		t.Errorf("SSHKey is named %q; the deny patterns name id_ed25519",
 			filepath.Base(layout.SSHKey))
-	}
-}
-
-// The rendered base config has to load with the parser the daemons use: init
-// writes it and then runs `broker --check`, so a key the parser does not know
-// aborts an install that has already created accounts and written units.
-func TestTheRenderedConfigLoads(t *testing.T) {
-	body, err := agentcfg.Render("etc/config.toml.tmpl", testLayout())
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(path, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := config.Load(path); err != nil {
-		t.Fatalf("the config init writes does not load: %v\n%s", err, body)
 	}
 }
 

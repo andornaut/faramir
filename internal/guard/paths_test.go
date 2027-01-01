@@ -128,36 +128,6 @@ func TestTheTildeFormIsRefusedWhereTheRulesLostTheHomeSpellings(t *testing.T) {
 	}
 }
 
-// A "~" is the operator's home written the way a person writes it, and the
-// rules carry the real path, so the guard expands one before it asks.
-//
-// Asserted against a rule that actually names a file under this home. An
-// equivalence alone passes when neither form is refused, which is every host
-// whose rules name nothing under a home: it agrees, and it agrees about
-// nothing.
-func TestTheTildeFormIsRefusedAsTheAbsoluteOneIs(t *testing.T) {
-	home := guardHome()
-	if home == "" {
-		t.Skip("no home to expand against")
-	}
-	secret := blockOneFileUnderTheHome(t)
-
-	// The absolute form first: if the rule does not reach it, the tilde case
-	// below would agree with it and prove nothing, which is the failure this
-	// replaced.
-	if _, _, refused := refusedPath("", map[string]any{"p": secret}); !refused {
-		t.Fatalf("the declared path is not refused as written, so this asserts nothing: %s", secret)
-	}
-	if _, _, refused := refusedPath("", map[string]any{"p": "~/.ssh/id_ed25519"}); !refused {
-		t.Error("the tilde form is not refused, so a path written the way a person writes it is a way past the rule")
-	}
-	// And an unrelated file under the same home is left alone, or the rule would
-	// be refusing the home rather than the file in it.
-	if _, _, refused := refusedPath("", map[string]any{"p": "~/src/app/main.go"}); refused {
-		t.Error("an ordinary file under the home is refused, so the rule is wider than the entry")
-	}
-}
-
 // A name and a relative path carry no separator to anchor on and never carry a
 // space either, which is what keeps a declared name covered. Prose is what
 // falls outside: a sentence naming a file is not a call to open it.

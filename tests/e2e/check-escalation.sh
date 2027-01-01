@@ -104,17 +104,11 @@ ID=$(waitq)
 wait $RUN 2>/dev/null
 grep -q 'uid=0(root)' /tmp/dn.out && bad "a REFUSED command became root anyway" \
   || ok "a refused command does not become root"
-quiesce
-
 # Which no it was, at the tool boundary. sudo reports the same authentication
 # failure for a refusal and for a question nobody answered, and the two differ in
 # whether running the command again is worth anything.
-sudoRun /tmp/dnwhy.out /usr/bin/sudo /usr/bin/id
-ID=$(waitq)
-/usr/local/bin/faramir sudo reject "$ID" >/dev/null 2>&1
-wait $RUN 2>/dev/null
-grep -q 'escalation rejected' /tmp/dnwhy.out && ok "and the caller is told a human refused it" \
-  || bad "the refusal reaches the caller unnamed: $(tr '\n' ' ' </tmp/dnwhy.out | cut -c1-150)"
+grep -q 'escalation rejected' /tmp/dn.out && ok "and the caller is told a human refused it" \
+  || bad "the refusal reaches the caller unnamed: $(tr '\n' ' ' </tmp/dn.out | cut -c1-150)"
 quiesce
 
 # --------------------------------------------------------------------------
@@ -298,10 +292,9 @@ grep -q 'uid=0\|^root$' /tmp/to.out && bad "*** an unanswered command became roo
 [ "$(q)" = "" ] && ok "and the question is not left outstanding" || bad "the question outlived its timeout"
 # And the caller is told which of the two it was, the command having seen the
 # same authentication failure either way.
-runuser -u op -- /usr/local/bin/faramir run --quiet -t 40 -- /usr/bin/sudo /usr/bin/id -un >/tmp/towhy.out 2>&1
-grep -q 'escalation expired' /tmp/towhy.out && ok "and told under --quiet, which is how an agent runs one" \
-  || bad "an expiry is not told from a refusal: $(tr '\n' ' ' </tmp/towhy.out | cut -c1-150)"
-grep -q 'escalation rejected' /tmp/towhy.out && bad "an expiry was reported as a refusal" \
+grep -q 'escalation expired' /tmp/to.out && ok "and told under --quiet, which is how an agent runs one" \
+  || bad "an expiry is not told from a refusal: $(tr '\n' ' ' </tmp/to.out | cut -c1-150)"
+grep -q 'escalation rejected' /tmp/to.out && bad "an expiry was reported as a refusal" \
   || ok "and not as one somebody typed"
 # The host is usable again straight after, the serialisation having ended with it.
 out=$(runuser -u op -- /usr/local/bin/faramir run --quiet -t 10 -- /bin/echo after 2>&1)
@@ -411,8 +404,6 @@ quiesce
 # --------------------------------------------------------------------------
 head_ "11. the record"
 
-[ "$(grep -c '"approved":true' $LOG)" -ge 1 ] && ok "an escalation is recorded" || bad "no escalation recorded"
-[ "$(grep -c '"approved":false' $LOG)" -ge 1 ] && ok "a refusal is recorded" || bad "no refusal recorded"
 # Both answers read as answers in the listing, not as blank rows.
 /usr/local/bin/faramir logs --color never -n 80 | grep -q approved && ok "an escalation reads as approved in faramir logs" \
   || bad "an escalation renders with no outcome"
@@ -471,7 +462,6 @@ grep -q "$SECRET" "$NOTIFY" && bad "*** an announcement carries the plaintext va
 # file would truncate at: section 15 shows that, and this that it is left out.
 if /usr/local/bin/faramir init --allow-sudo --agent-user op \
     --command-env 'FARAMIR_E2E_HASH=a#b' >/tmp/notify-rerun.log 2>&1; then
-  sleep 2
   grep -q 'FARAMIR_E2E_HASH left out of' /tmp/notify-rerun.log \
     && ok "a [command] env value holding '#' is reported as left out" \
     || bad "no warning for a value holding '#': $(grep -i 'left out' /tmp/notify-rerun.log || echo none)"
@@ -878,11 +868,6 @@ STACK=$(sed -n '/^\[sudo\]/,/^\[/{s/^pam_stack *= *"\(.*\)".*/\1/p}' $CFG | head
 grep -q "pam_env.so envfile=$ENVFILE" "$STACK" \
   && ok "and it reads the environment file with pam_env" \
   || bad "$STACK does not read $ENVFILE"
-# Under libexec rather than the config directory, which an uninstall keeps and so
-# must never remove whole. A file at the old path would pass every check above.
-[ -e /etc/faramir/sudo-env ] \
-  && bad "a sudo-env is in the config directory, which uninstall must not remove" \
-  || ok "and it is not in the config directory"
 
 # The claim itself: a value the file names reaches root, having been discarded on
 # the way in. printenv rather than a shell, so what is asserted is the
@@ -1129,7 +1114,7 @@ restore_sudo() {
 }
 
 if [ ! -x "$OTHER_SUDO" ]; then
-  note "$OTHER_NAME is not installed here, so the second arrangement went untested"
+  bad "$OTHER_NAME is not installed here, so the second arrangement went untested"
 else
   # What the stock stacks say before faramir touches them, so the claim that
   # everything outside the block survives is measured rather than asserted.

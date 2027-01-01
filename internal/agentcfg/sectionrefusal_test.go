@@ -93,33 +93,6 @@ func TestAnErrorThatIsNoneOfThemIsReportedAsItIs(t *testing.T) {
 	}
 }
 
-// Both signs are needed to call an unmarked file stale. The heading alone is
-// something an operator may write about their own credentials, and naming the
-// tool alone is the file the markers exist to unblock. A section with no
-// heading at all marks nothing, and this says so rather than matching every
-// file that mentions faramir.
-func TestWhatCountsAsAnUndelimitedSection(t *testing.T) {
-	body := section(t)
-	heading, _, _ := strings.Cut(body, "\n")
-	for _, tc := range []struct {
-		name    string
-		current string
-		body    string
-		want    bool
-	}{
-		{"the heading and the tool", heading + "\n\nWe use faramir here.\n", body, true},
-		{"the heading alone", heading + "\n\nMy own keys.\n", body, false},
-		{"the tool alone", "# Notes\n\nWe use faramir here.\n", body, false},
-		{"a section with no heading to find", "faramir\n", "", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := carriesAStaleSection([]byte(tc.current), tc.body); got != tc.want {
-				t.Errorf("carriesAStaleSection = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 // A link is followed only to a regular file the operator owns. `init` runs as
 // root on a path inside a directory the account the agent runs as can write, so
 // a link re-pointed at a file root can write would otherwise turn this into an

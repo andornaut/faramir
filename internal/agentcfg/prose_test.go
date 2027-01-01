@@ -51,45 +51,6 @@ func TestTheEscalationParagraphIsWrittenOnlyOnASudoHost(t *testing.T) {
 	}
 }
 
-// What the home section claims about the deny rules has to be true of the agent
-// it is written for. An agent told it is refused everywhere, and finding it is
-// not, has no reason to believe the next claim.
-func TestTheHomeSectionClaimsOnlyWhatTheAgentHas(t *testing.T) {
-	const everywhere = "wherever you are working"
-	seen := map[bool]int{}
-	for _, name := range Known() {
-		target := Targets[name]
-		body, err := HomeSection(true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		flat := collapse(body)
-		hasRules := len(target.AccountFiles) > 0
-		seen[hasRules]++
-		switch claims := strings.Contains(flat, everywhere); {
-		case hasRules && !claims:
-			t.Errorf("%s has account-wide rules and its section does not say so", name)
-		case !hasRules && claims:
-			t.Errorf("%s has no account-wide rules and its section says its file "+
-				"tools are refused %q", name, everywhere)
-		}
-		// Either way the policy stands: the rules are the enforcement and this is
-		// what the agent is told, and pi is told it in a tree faramir has never
-		// enrolled as much as the rest are.
-		if !strings.Contains(flat, "Never route around a refusal") {
-			t.Errorf("%s is not told the rule that survives having no enforcement", name)
-		}
-	}
-	// One shape now: every agent has something account-wide, so the section makes
-	// the same claim for all of them. A second shape reappearing means an agent
-	// was added without account-wide cover, which is what the section would then
-	// have to hedge about.
-	if seen[false] != 0 {
-		t.Errorf("%d agent(s) have nothing account-wide, so the section cannot "+
-			"claim what it claims", seen[false])
-	}
-}
-
 // Each section still says what only it can, so neither is a copy of the other
 // and neither depends on the other being there.
 func TestEachSectionSaysWhatOnlyItCan(t *testing.T) {
@@ -98,6 +59,8 @@ func TestEachSectionSaysWhatOnlyItCan(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"faramir run", "faramir refs",
+		// An invocation as well as a name, or the model invents the flags.
+		"--env",
 		"Never write a value down", "Use values only for authorized authentication",
 		"not the security boundary"} {
 		if !strings.Contains(collapse(project), want) {
@@ -115,39 +78,12 @@ func TestEachSectionSaysWhatOnlyItCan(t *testing.T) {
 	// the host's rather than any tree's, and an agent that backgrounds the
 	// command loses the approval.
 	for _, want := range []string{"faramir run", "faramir refs",
-		"faramir run -C", "Never background it"} {
-		if !strings.Contains(home, want) {
+		"faramir run -C", "Never background it",
+		// True of every agent: see TestEveryAgentIsCoveredAccountWide.
+		"wherever you are working", "Never route around a refusal"} {
+		if !strings.Contains(collapse(home), want) {
 			t.Errorf("the home section does not say %q", want)
 		}
-	}
-	// And it does not send the agent to the operator for a value it can fetch
-	// itself, which is what it had to do when the route was registered per tree.
-	if strings.Contains(home, "Outside one there is no such route") {
-		t.Error("the home section still says there is no route outside an enrolled " +
-			"tree, which the binary makes untrue")
-	}
-}
-
-// The section is prose and the route is a subcommand, so nothing but this holds
-// the two together: a section that stops naming the route leaves an agent told
-// it is refused and not told what to do instead, which is the shape that
-// invites a workaround.
-//
-// The route is named rather than counted. What each command is for is the
-// section's to say; that both are named at all is this.
-func TestTheTreeSectionNamesTheRoute(t *testing.T) {
-	body := section(t)
-	for _, want := range []string{"faramir run", "faramir refs"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("the section does not name `%s`, so a refused agent is told "+
-				"nothing to do instead: agent/instructions.md.snippet", want)
-		}
-	}
-	// And it shows one being used. A name alone leaves the model to invent the
-	// flags, which is the thing a tool schema used to do for it.
-	if !strings.Contains(body, "--env") {
-		t.Error("the section names the route and shows no invocation of it: " +
-			"agent/instructions.md.snippet")
 	}
 }
 

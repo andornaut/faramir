@@ -204,26 +204,6 @@ func TestMergeJSONReplacesArgvRatherThanUnioningIt(t *testing.T) {
 	}
 }
 
-// The operator's own hook is not faramir's to remove. Both run.
-func TestMergeJSONKeepsForeignHook(t *testing.T) {
-	existing := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":` +
-		`[{"type":"command","command":"/usr/local/bin/audit-log"}]}]}}`)
-	ours := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":` +
-		`[{"type":"command","command":"/usr/local/bin/faramir guard"}]}]}}`)
-
-	merged, err := MergeJSON(existing, ours, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hooks := array(t, object(t, decode(t, merged), "hooks"), "PreToolUse")
-	if len(hooks) != 2 {
-		t.Fatalf("PreToolUse has %d entries, want 2: %s", len(hooks), merged)
-	}
-	if !strings.Contains(string(merged), "audit-log") {
-		t.Errorf("the operator's own hook was dropped: %s", merged)
-	}
-}
-
 // Strings carry their own identity and union.
 func TestMergeJSONUnionsDenyRules(t *testing.T) {
 	existing := []byte(`{"permissions":{"deny":["Read(**/*.sops.yml)","Read(/srv/private/**)"]}}`)

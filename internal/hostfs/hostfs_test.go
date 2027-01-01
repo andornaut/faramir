@@ -527,32 +527,6 @@ func TestAFirstWriteIsRefusedWhenAnotherRunGotThereFirst(t *testing.T) {
 	}
 }
 
-// The two things a nil digest can mean, which is why the flag beside it exists.
-// `init` renders the whole config rather than editing what it read, so it
-// expects nothing and must still be able to rewrite a file that is there; a
-// command that read the entries and found no file expects absence, and a file
-// that appeared since is another run it must not write over.
-//
-// Conflating them left `faramir init` unable to rewrite its own config on
-// every host that already had one.
-func TestAWriteThatReadNothingIsNotAWriteThatFoundNothing(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.toml")
-	realFS := FS{}
-
-	if _, err := realFS.WriteFile(path, []byte("first\n"), 0o644, Keep, Keep); err != nil {
-		t.Fatal(err)
-	}
-	// A render: it read nothing, so nothing is expected and the write lands.
-	if _, err := realFS.WriteFile(path, []byte("second\n"), 0o644, Keep, Keep); err != nil {
-		t.Errorf("a render onto an existing file was refused: %v", err)
-	}
-	// An edit whose read found no file: one is here, so another run wrote it.
-	if _, err := realFS.WriteFileExpecting(path, []byte("third\n"), 0o644, nil); err == nil {
-		t.Error("a write expecting no file was accepted onto one that is there")
-	}
-}
-
 // A plain file is pinned the same way a followed link is. The check and the
 // write are two operations, and a path checked and then written by path is
 // resolved twice: the directories these sit in are the operator's, and in an

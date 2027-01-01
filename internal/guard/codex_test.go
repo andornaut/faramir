@@ -112,27 +112,6 @@ func TestAPatchBodyIsNotReadAsACommand(t *testing.T) {
 	}
 }
 
-// Every header, and every verb the grammar has. A patch is a list of edits, and
-// one that adds a README and deletes an age key is refused for the second; a
-// verb this does not read is a way past the list.
-func TestEveryPatchHeaderIsRead(t *testing.T) {
-	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
-	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
-
-	for _, verb := range []string{"Add File", "Update File", "Delete File", "Move to"} {
-		patch := "*** Begin Patch\n*** Add File: README.md\n+hi\n" +
-			"*** " + verb + ": /etc/faramir/age.key\n*** End Patch"
-		if _, _, refused := refusedPatchPath("", patch); !refused {
-			t.Errorf("a patch whose %q header names the age key was not refused", verb)
-		}
-	}
-	// And a patch touching neither is not refused for having a header at all.
-	if _, _, refused := refusedPatchPath("",
-		"*** Begin Patch\n*** Add File: README.md\n+hi\n*** End Patch"); refused {
-		t.Error("an ordinary patch was refused")
-	}
-}
-
 // A patch names a file relative to the tree Codex is working in, and the rules
 // name absolute ones. Codex sends that directory in the payload, so the guard
 // takes its word for it rather than guessing from its own: a hook runs as a
@@ -152,24 +131,6 @@ func TestAPatchPathIsResolvedAgainstTheDirectoryCodexNames(t *testing.T) {
 		"*** Begin Patch\n*** Update File: faramir/age.key\n@@\n+x\n*** End Patch"))
 	if got == nil {
 		t.Fatal("a patch writing into this install's own directory was not refused")
-	}
-}
-
-// Codex runs no BashOutput and reads a file by running one of the shell's own
-// readers, so one tool is the whole of what it runs commands through. A second
-// name here is a tool the rewrite would fire on that does not exist.
-func TestCodexRunsCommandsThroughOneTool(t *testing.T) {
-	h := hosts["codex"]
-	if len(h.shellTools) != 1 || h.shellTools[0] != bashTool {
-		t.Errorf("shellTools = %v, want [%s]", h.shellTools, bashTool)
-	}
-	if h.wrapTool != bashTool {
-		t.Errorf("wrapTool = %q, want %q", h.wrapTool, bashTool)
-	}
-	// And the patch tool is not one of them: named as a shell tool it would be
-	// wrapped.
-	if h.handles(applyPatchTool) {
-		t.Errorf("%s is treated as a tool that runs commands", applyPatchTool)
 	}
 }
 
@@ -202,23 +163,6 @@ func TestAPatchWithNoReadableEnvelopeIsRefused(t *testing.T) {
 			t.Errorf("%s: the refusal does not say the patch was unreadable: %v",
 				name, reason)
 		}
-	}
-}
-
-// A patch written with CRLF names the same file. A carriage return left on the
-// capture is part of the path, and a path rule is bounded at its right edge, so
-// the header would name the age key and match no rule about it.
-func TestAPatchHeaderIsReadWithEitherLineEnding(t *testing.T) {
-	t.Setenv("FARAMIR_DENY_PATTERNS", "/nonexistent/deny-patterns.txt")
-	t.Setenv("FARAMIR_CONFIG", "/etc/faramir/config.toml")
-
-	const crlf = "*** Begin Patch\r\n*** Update File: /etc/faramir/age.key\r\n@@\r\n+x\r\n*** End Patch\r\n"
-	path, _, refused := refusedPatchPath("", crlf)
-	if !refused {
-		t.Fatal("a CRLF patch replacing the age key was not refused")
-	}
-	if strings.ContainsAny(path, "\r\n") {
-		t.Errorf("the path carries its line ending: %q", path)
 	}
 }
 

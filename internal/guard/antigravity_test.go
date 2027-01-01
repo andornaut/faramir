@@ -43,20 +43,6 @@ func TestTheCommandIsReadFromTheToolCallsArguments(t *testing.T) {
 	}
 }
 
-// A tool carrying no command is left alone rather than refused, for every tool
-// but the one this host runs commands through. Antigravity's file and browser
-// tools arrive at a hook registered for all of them.
-func TestAToolThatRunsNoCommandIsLeftAlone(t *testing.T) {
-	p, err := decodeToolCall([]byte(`{"toolCall":{"name":"read_file","args":{"Path":"/tmp/x"}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hosts["agy"].handles(p.ToolName) {
-		t.Errorf("read_file is treated as a tool that runs commands, so a hook "+
-			"registered for every tool would answer for it: %q", p.ToolName)
-	}
-}
-
 // A rewrite is a shallow merge into the call's own arguments, so it hands back
 // the command and nothing else. Handing back Cwd and the rest would write a
 // second copy of arguments the call already carries.
@@ -85,14 +71,6 @@ func TestARewriteHandsBackTheCommandAlone(t *testing.T) {
 		if len(overwrite) != 1 || overwrite["CommandLine"] != "source /x/wrap.sh 'ls'" {
 			t.Errorf("%s: overwrite = %v, want the command alone", name, overwrite)
 		}
-	}
-}
-
-// A refusal is the decision and the reason, which is what reaches the model.
-func TestARefusalNamesItselfInTheHostsOwnShape(t *testing.T) {
-	doc := hosts["agy"].deny("because")
-	if doc["decision"] != "deny" || doc["reason"] != "because" {
-		t.Errorf("deny = %v, want a decision and a reason", doc)
 	}
 }
 

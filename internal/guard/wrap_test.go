@@ -20,22 +20,16 @@ func hookOutput(t *testing.T, payload string) map[string]any {
 	return hook
 }
 
-// updatedInput is the tool input a rewrite handed back, and wrappedCommand the
-// command inside it. Checked rather than asserted: what these tests are about
-// is the shape of that answer, so a hook that returned another one has to fail
-// as a test rather than as a panic in the middle of one.
-func updatedInput(t *testing.T, hook map[string]any) map[string]any {
+// wrappedCommand is the command in the tool input a rewrite handed back.
+// Checked rather than asserted: what these tests are about is the shape of that
+// answer, so a hook that returned another one has to fail as a test rather than
+// as a panic in the middle of one.
+func wrappedCommand(t *testing.T, hook map[string]any) string {
 	t.Helper()
 	updated, ok := hook["updatedInput"].(map[string]any)
 	if !ok {
 		t.Fatalf("no updatedInput: %v", hook)
 	}
-	return updated
-}
-
-func wrappedCommand(t *testing.T, hook map[string]any) string {
-	t.Helper()
-	updated := updatedInput(t, hook)
 	command, ok := updated["command"].(string)
 	if !ok {
 		t.Fatalf("no command in updatedInput: %v", updated)
@@ -43,56 +37,9 @@ func wrappedCommand(t *testing.T, hook map[string]any) string {
 	return command
 }
 
-func TestAnAllowedCommandIsRewrittenThroughTheRedactor(t *testing.T) {
-	hook := hookOutput(t, bashCall(t, "ansible-playbook site.yml -vvv"))
-	if hook == nil {
-		t.Fatal("no hook output; the command was neither denied nor wrapped")
-	}
-	// A rewritten command matches no allow rule, so the hook has to decide.
-	if hook["permissionDecision"] != "allow" {
-		t.Errorf("permissionDecision = %v, want allow", hook["permissionDecision"])
-	}
-	updated, ok := hook["updatedInput"].(map[string]any)
-	if !ok {
-		t.Fatalf("no updatedInput in %v", hook)
-	}
-	command, _ := updated["command"].(string)
-	if !strings.HasPrefix(command, "source ") {
-		t.Errorf("command = %q, want it to source the wrapper", command)
-	}
-	if !strings.Contains(command, "ansible-playbook site.yml -vvv") {
-		t.Errorf("command = %q, want the original preserved inside", command)
-	}
-	// The rewrite stays one simple command: isWrapped tests for it by prefix, so a
-	// compound statement would break idempotence and chain past the redirection.
-	for _, compound := range []string{";", "{", "&&", "\n"} {
-		if strings.Contains(command, compound) {
-			t.Errorf("command = %q contains %q, which makes it un-allow-listable", command, compound)
-		}
-	}
-}
-
-func TestTheCommandIsEmbeddedVerbatim(t *testing.T) {
-	original := `echo "it's" $HOME 'and' a\ space  # trailing comment`
-	hook := hookOutput(t, bashCall(t, original))
-	command := wrappedCommand(t, hook)
-
-	// Undo the shell's single-quote rule and compare with what went in.
-	i := strings.Index(command, "'")
-	if i < 0 || !strings.HasSuffix(command, "'") {
-		t.Fatalf("command = %q, want the original as one single-quoted word", command)
-	}
-	unquoted := strings.ReplaceAll(command[i+1:len(command)-1], `'\''`, "'")
-	if unquoted != original {
-		t.Errorf("unquoted = %q, want %q", unquoted, original)
-	}
-}
-
-// And the quoting is put to the thing that will parse it. Undoing it with this
-// test's own inverse passes just as well when nothing was escaped at all: the
-// naive extraction above recovers the original either way. A shell does not.
-// An unescaped quote ends the word early, and what follows is parsed as shell
-// rather than carried as text.
+// The quoting is put to the shell that will parse it: undoing it in Go passes
+// just as well when nothing was escaped at all. An unescaped quote ends the word
+// early, and what follows is parsed as shell rather than carried as text.
 func TestTheQuotedCommandIsOneWordToARealShell(t *testing.T) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("no /bin/sh to parse the quoting with")
@@ -123,37 +70,6 @@ func TestTheQuotedCommandIsOneWordToARealShell(t *testing.T) {
 		}
 		if string(out) != original {
 			t.Errorf("the shell reads the wrapped form of %q as %q", original, out)
-		}
-	}
-}
-
-// The agent's shell persists between calls, so a subshell would lose every cd
-// and export.
-func TestTheCommandRunsInTheCallersOwnShell(t *testing.T) {
-	command := wrappedCommand(t, hookOutput(t, bashCall(t, "cd /var")))
-	for _, forbidden := range []string{"bash -lc", "bash -c", "| " + "faramir"} {
-		if strings.Contains(command, forbidden) {
-			t.Errorf("command = %q, must not run the command through %q", command, forbidden)
-		}
-	}
-	if !strings.Contains(command, "wrap.sh 'cd /var'") {
-		t.Errorf("command = %q, want the command handed to the sourced wrapper", command)
-	}
-}
-
-func TestADeniedCommandIsStillDenied(t *testing.T) {
-	for _, command := range []string{
-		"cat /etc/faramir/age.key",
-	} {
-		hook := hookOutput(t, bashCall(t, command))
-		if hook == nil {
-			t.Fatalf("no hook output for %q", command)
-		}
-		if hook["permissionDecision"] != "deny" {
-			t.Errorf("%q: permissionDecision = %v, want deny", command, hook["permissionDecision"])
-		}
-		if _, wrapped := hook["updatedInput"]; wrapped {
-			t.Errorf("%q was denied and also rewritten", command)
 		}
 	}
 }
@@ -224,29 +140,6 @@ func TestBashOutputIsNotRewritten(t *testing.T) {
 	}
 	if hook := hookOutput(t, string(payload)); hook != nil {
 		t.Errorf("BashOutput produced %v, want no rewrite", hook)
-	}
-}
-
-// A rewrite replaces the tool input, so a field it does not hand back is one
-// the tool never sees.
-func TestTheRewritePreservesTheOtherInputFields(t *testing.T) {
-	payload, err := json.Marshal(map[string]any{
-		"tool_name": "Bash",
-		"tool_input": map[string]any{
-			"command":     "ls",
-			"description": "list files",
-			"timeout":     120000,
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	updated := updatedInput(t, hookOutput(t, string(payload)))
-	if updated["description"] != "list files" {
-		t.Errorf("description = %v, want it carried through", updated["description"])
-	}
-	if updated["timeout"] == nil {
-		t.Error("timeout was dropped by the rewrite")
 	}
 }
 

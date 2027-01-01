@@ -104,22 +104,13 @@ func TestTheEndingsCarryTheSameColoursAsTheLog(t *testing.T) {
 			if !strings.Contains(out, tc.want) {
 				t.Errorf("the ending is not painted %q:\n%q", tc.want, out)
 			}
+			if tc.want != sgrGreen && strings.Contains(out, sgrGreen) {
+				t.Errorf("an ending that was not clean is painted as one:\n%q", out)
+			}
 			if !strings.Contains(out, sgrDim+tc.outcome.LogID+sgrReset) {
 				t.Errorf("the log id is not dimmed:\n%q", out)
 			}
 		})
-	}
-}
-
-// A clean ending is green and nothing else is, which is the whole of what a
-// watcher left running all afternoon is scanned for.
-func TestOnlyACleanEndingIsGreen(t *testing.T) {
-	out, _ := testio.CaptureStdout(t, func() int {
-		PrintOutcome(escalation.Outcome{LogID: "log-2", ExitCode: new(2), DurationSec: 1.2}, termuitest.Always(t))
-		return 0
-	})
-	if strings.Contains(out, sgrGreen) {
-		t.Errorf("a failed run was painted as a clean one:\n%q", out)
 	}
 }
 

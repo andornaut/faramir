@@ -7,6 +7,7 @@ import (
 
 	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/config"
+	"github.com/andornaut/faramir/internal/hostfs"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/layouttest"
 )
@@ -115,20 +116,30 @@ func TestANamedGroupTakesTheSudoGrantOnlyFromTheSameInstall(t *testing.T) {
 // than each against its own fixture.
 func TestTheSectionFollowsTheGrantTheEnrolmentRead(t *testing.T) {
 	const marker = "escalation_in_progress"
-	run := &project{opts: Options{
-		ConfigDir: layouttest.ConfigDir(t,
-			sharedGroupConfig+"\n[sudo]\nexec_user = \"faramir-exec\"\n"),
-	}}
-	if err := run.resolveGroup(); err != nil {
-		t.Fatal(err)
-	}
-
-	body, err := agentcfg.CredentialsSection(run.allowSudo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(body, marker) {
-		t.Errorf("a tree enrolled on a sudo host is not told about %s", marker)
+	for _, tc := range []struct {
+		name, config string
+		want         bool
+	}{
+		{"a sudo grant", sharedGroupConfig + "\n[sudo]\nexec_user = \"faramir-exec\"\n", true},
+		{"no sudo grant", sharedGroupConfig, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := t.TempDir()
+			run := &project{
+				opts: Options{Dir: tree, ConfigDir: layouttest.ConfigDir(t, tc.config)},
+				uid:  hostfs.Keep, gid: hostfs.Keep,
+			}
+			if err := run.resolveGroup(); err != nil {
+				t.Fatal(err)
+			}
+			if err := run.instructions(); err != nil {
+				t.Fatal(err)
+			}
+			body := readUnenrolFile(t, tree, agentcfg.ProjectInstructions)
+			if got := strings.Contains(string(body), marker); got != tc.want {
+				t.Errorf("the tree is told about %s = %v, want %v", marker, got, tc.want)
+			}
+		})
 	}
 }
 

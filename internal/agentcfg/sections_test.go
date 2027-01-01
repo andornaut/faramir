@@ -98,27 +98,6 @@ func TestAnEmptyFileGetsTheSectionAlone(t *testing.T) {
 	}
 }
 
-// Changing the shipped snippet must not give an already-enrolled tree a second
-// section. The wording changes; the heading is what an older copy is found by,
-// so a change that drops it silently turns every such file into a duplicate.
-func TestARewordedSectionIsNeverAppendedBesideTheOldOne(t *testing.T) {
-	body := section(t)
-	heading, _, ok := strings.Cut(body, "\n")
-	if !ok || !strings.HasPrefix(heading, "#") {
-		t.Fatalf("the section does not open with a heading (%q), which is what an "+
-			"older copy of it is recognised by", heading)
-	}
-	// What an earlier snippet left behind: this heading, this tool, other words.
-	older := "# My project\n\n" + heading + "\n\nWhatever the last version said about " +
-		"faramir run.\n"
-
-	place, _, _ := placeSection([]byte(older), body)
-	if place != placeStale {
-		t.Errorf("placeSection = %v, want %v: an older section would be left in "+
-			"place beside a new one", place, placeStale)
-	}
-}
-
 // faramir owns the block between the markers, not the file it sits in, and the
 // block is documentation rather than something enforcement rests on. So an
 // instructions file that is already there keeps the mode it has, and only one
@@ -189,15 +168,12 @@ func TestBothSectionsStateTheSharedRulesIdentically(t *testing.T) {
 	if !strings.Contains(project, shared) {
 		t.Errorf("the tree's section does not carry the shared rules verbatim:\n%s", project)
 	}
-	for _, name := range Known() {
-		home, err := HomeSection(true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(home, shared) {
-			t.Errorf("%s's home section does not carry the shared rules verbatim:\n%s",
-				name, home)
-		}
+	home, err := HomeSection(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(home, shared) {
+		t.Errorf("the home section does not carry the shared rules verbatim:\n%s", home)
 	}
 }
 

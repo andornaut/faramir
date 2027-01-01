@@ -13,7 +13,7 @@ func FuzzExtractAnswersWhateverTheFileHolds(f *testing.F) {
 	f.Add("ini", "//registry.npmjs.org/:_authToken", "[x]\n//registry.npmjs.org/:_authToken=abc\n")
 	f.Add("yaml", "github.com/oauth_token", "github.com:\n  oauth_token: abc\n")
 	f.Add("json", "a/b", "{\"a\":{\"b\":\"c\"}}")
-	f.Add("env", "TOKEN", "TOKEN=abc\n")
+	f.Add("toml", "TOKEN", "TOKEN = \"abc\"\n")
 
 	kinds := map[string]bool{}
 	for _, k := range Kinds() {
@@ -45,7 +45,7 @@ func FuzzKeysNamesKeysAndNeverPanics(f *testing.F) {
 	f.Add("ini", "[x]\na=b\n")
 	f.Add("yaml", "a:\n  b: c\n")
 	f.Add("json", "{\"a\":1}")
-	f.Add("env", "A=b\n")
+	f.Add("toml", "A = \"b\"\n")
 
 	kinds := map[string]bool{}
 	for _, k := range Kinds() {

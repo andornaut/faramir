@@ -219,8 +219,8 @@ grep -qF "$SECRET" <<<"$out" && bad "a restart mid-stream leaked the value" \
 # was interrupted part way, rather than having failed before it started.
 grep -q "HEAD" <<<"$out" && ok "and what was redacted before it died was kept" \
   || bad "nothing came back at all, so this tested a stream that never began: $(head -c 120 <<<"$out")"
-systemctl start faramir-broker.socket >/dev/null 2>&1; sleep 2
-answers op && ok "and the broker is usable again afterwards" || bad "the broker did not come back"
+systemctl start faramir-broker.socket >/dev/null 2>&1
+waitfor 15 answers op && ok "and the broker is usable again afterwards" || bad "the broker did not come back"
 
 head_ "8. another op arriving in the middle of a stream"
 # A stream holds a redactor with a tail held back. Whatever a confused client
@@ -303,14 +303,14 @@ wait
 
 head_ "11. the audit log tells the truth about a stream"
 log=/var/log/faramir/audit.log
-before=$(grep -c '"op":"redact"' $log 2>/dev/null || echo 0)
+before=$(grep -c '"op":"redact"' $log 2>/dev/null)
 python3 -c "
 import os,sys
 s=os.environ['SECRET']
 sys.stdout.write((s+' '+'.'*30000+'\n')*4)" | redact > /tmp/audit.out
 sleep 1
 after=$(grep -c '"op":"redact"' $log)
-added=$(( after - before ))
+added=$(( after - ${before:-0} ))
 [ "$added" -eq 1 ] && ok "a four-chunk stream wrote exactly one audit record" \
   || bad "a stream wrote $added records, want 1"
 record=$(grep '"op":"redact"' $log | tail -1)
@@ -336,7 +336,7 @@ wrapped() {
     | runuser -u op -- /usr/local/bin/faramir guard \
     | jq -r '.hookSpecificOutput.updatedInput.command'
 }
-agent_leak=0
+agent_leak=0 untokened=0
 for delta in -20 -12 -1 0; do
   offset=$(( CHUNK + delta ))
   python3 -c "
@@ -345,9 +345,12 @@ open('/home/op/project/probe.txt','w').write('.'*$offset + os.environ['SECRET'] 
   out=$(runuser -u op -- env HOME=/home/op XDG_RUNTIME_DIR="$RUNDIR" \
         bash -c "cd /home/op/project; $(wrapped 'cat probe.txt')" 2>&1)
   grep -qF "$SECRET" <<<"$out" && agent_leak=1
+  grep -qF "$TOKEN" <<<"$out" || untokened=$((untokened+1))
 done
 [ "$agent_leak" -eq 0 ] && ok "four straddle offsets through guard + wrap.sh, none leaked" \
   || bad "the agent path still leaks at a chunk boundary"
+[ "$untokened" -eq 0 ] && ok "and every one came back as its token" \
+  || bad "$untokened of 4 offsets produced no token, so those prove nothing: $(head -c 120 <<<"$out")"
 rm -f /home/op/project/probe.txt
 
 summary

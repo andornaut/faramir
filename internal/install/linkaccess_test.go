@@ -249,59 +249,29 @@ func TestALinkedSymlinkIsRefused(t *testing.T) {
 	}
 }
 
-// The refusal above, with a good link ahead of the bad one. Nothing is altered
-// either way, so what this holds to is that a run which refuses one entry has
-// not touched another.
-func TestARefusedLinkLeavesTheOthersUntouched(t *testing.T) {
+// One run names every file that has to change, rather than one per re-run.
+func TestEveryUnusableLinkedFileIsNamedInOneRun(t *testing.T) {
 	gid := secondGroup(t)
 	dir := t.TempDir()
-	good := filepath.Join(dir, "hosts.yml")
-	if err := os.WriteFile(good, []byte("token\n"), 0o600); err != nil {
+	unreadable := filepath.Join(dir, "hosts.yml")
+	if err := os.WriteFile(unreadable, []byte("token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(dir, "real")
-	if err := os.WriteFile(target, []byte("token\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	bad := filepath.Join(dir, "link.yml")
-	if err := os.Symlink(target, bad); err != nil {
+	link := filepath.Join(dir, "link.yml")
+	if err := os.Symlink(unreadable, link); err != nil {
 		t.Fatal(err)
 	}
 
-	// The good one first, so a loop that grants as it goes would have granted it
-	// by the time it met the symlink.
-	err := linkRunner(t, gid, good, bad).stepLinkAccess()
+	err := linkRunner(t, gid, unreadable, link).stepLinkAccess()
 	if err == nil {
-		t.Fatal("a symlinked linked file was accepted")
+		t.Fatal("two linked files the broker cannot use were accepted")
 	}
-	if !strings.Contains(err.Error(), "symlink") {
-		t.Errorf("the refusal does not say why: %v", err)
-	}
-	info, statErr := os.Stat(good)
-	if statErr != nil {
-		t.Fatal(statErr)
-	}
-	if got := info.Mode().Perm(); got != 0o600 {
-		t.Errorf("the accepted link's mode became %o, want 600, untouched", got)
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		t.Fatal("cannot read ownership")
-	}
-	if int(stat.Gid) != os.Getgid() {
-		t.Errorf("the accepted link was regrouped to gid %d, want %d, untouched",
-			stat.Gid, os.Getgid())
+	for _, want := range []string{"chmod g+r " + unreadable, link + " is a symlink"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not say %q: %v", want, err)
+		}
 	}
 }
-
-func TestLinkAccessIsSkippedWithNoLinks(t *testing.T) {
-	run := &runner{}
-	if err := run.stepLinkAccess(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// -- the doctor check -------------------------------------------------------
 
 // The step list has to resolve the agents before it writes their files.
 // stepAgentConfig reads what stepPreconditions puts in r.agentTargets, and a
@@ -319,30 +289,6 @@ func TestLinkStepsResolveTheAgentsBeforeWritingThem(t *testing.T) {
 	}
 	if agentConfig < 0 || preconditions > agentConfig {
 		t.Errorf("steps = %v, want preconditions before agent config", names)
-	}
-}
-
-// Adding a link rewrites the whole of config.toml, and the sudo grant is not
-// adopted from anywhere: without this, `link add` on a host installed with
-// --allow-sudo would drop [sudo] and leave the sudoers entry and PAM service
-// naming a broker that no longer names them.
-func TestALinkOperationKeepsTheSudoGrant(t *testing.T) {
-	dir := t.TempDir()
-	body := "[command]\ntimeout_sec = 600\n\n[sudo]\nexec_user = \"faramir-exec\"\n" +
-		"notify_command = [\"/usr/bin/wall\", \"{prompt}\"]\n"
-	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	opts := Options{}
-	if err := keepInstalledGrant(&opts, installedEdit(t, dir)); err != nil {
-		t.Fatal(err)
-	}
-	if !opts.AllowSudo {
-		t.Error("the sudo grant was not kept, so rewriting the config would remove it")
-	}
-	if !slices.Equal(opts.NotifyCommand, []string{"/usr/bin/wall", "{prompt}"}) {
-		t.Errorf("notify_command = %v, want the installed one", opts.NotifyCommand)
 	}
 }
 

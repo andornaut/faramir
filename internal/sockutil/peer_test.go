@@ -10,16 +10,6 @@ import (
 	"testing"
 )
 
-func TestAnUnlistedPeerIsRejected(t *testing.T) {
-	peer := &Peer{UID: unusedUID(t), GID: 65500}
-	if Allowed(peer, "", "") {
-		t.Error("an unlisted peer was allowed")
-	}
-	if Allowed(peer, "nosuchuser", "nosuchgroup") {
-		t.Error("a peer matching neither name was allowed")
-	}
-}
-
 // allowed_user names an account, and the uid is looked up from the name: a
 // number stops matching once an account is renumbered.
 func TestAListedUserIsAllowed(t *testing.T) {

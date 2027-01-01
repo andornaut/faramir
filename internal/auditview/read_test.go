@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/andornaut/faramir/internal/testio"
 )
 
 func writeLog(t *testing.T, lines ...string) string {
@@ -114,28 +116,6 @@ func TestTailRecordsCounts(t *testing.T) {
 	}
 }
 
-// An interior line that does not parse is a record that was lost. The writer
-// takes back a write that lands short, so one of these means the log was
-// written by something else or damaged afterwards, and either way the listing
-// must say so rather than look complete.
-func TestTailRecordsCountsInteriorLinesItSkipped(t *testing.T) {
-	path := writeLog(t,
-		`{"log_id":"a","op":"run"}`,
-		`{"log_id":"torn","op":"run","output":"ZZZ`+`{"log_id":"eaten","op":"run"}`,
-		`{"log_id":"b","op":"run"}`,
-	)
-	records, skipped, err := Tail(path, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if skipped != 1 {
-		t.Errorf("skipped = %d, want 1: the glued line is a record nobody will see", skipped)
-	}
-	if len(records) != 2 {
-		t.Fatalf("got %d records, want 2", len(records))
-	}
-}
-
 // Every line that ends properly and yields no record is counted, whatever shape
 // it is. "null" is the one that unmarshals without an error and leaves no
 // record behind, so a reader testing only the error shows a listing that looks
@@ -157,6 +137,20 @@ func TestTailRecordsCountsEveryLineThatIsNotARecord(t *testing.T) {
 		}
 		if len(records) != 2 {
 			t.Errorf("got %d records around a line of %s, want 2", len(records), line)
+		}
+	}
+}
+
+// The count goes to stderr, where it does not mix with the records or the JSON on
+// stdout, and a log with nothing missing says nothing.
+func TestReportSkippedWarnsOnlyOfLinesNotShown(t *testing.T) {
+	for skipped, want := range map[int]string{
+		0: "",
+		2: "warning: /var/log/audit.log: 2 line(s) do not parse and are not shown\n",
+	} {
+		got, _ := testio.CaptureStderr(t, func() int { ReportSkipped("/var/log/audit.log", skipped); return 0 })
+		if got != want {
+			t.Errorf("ReportSkipped(%d) wrote %q to stderr, want %q", skipped, got, want)
 		}
 	}
 }
@@ -185,14 +179,15 @@ func TestTailRecordsDoesNotCountALineStillBeingAppended(t *testing.T) {
 	}
 }
 
-// Find scans the log and keeps the match and nothing else, so a lookup
-// costs the same on a log of any length.
+// A lookup reads past the records before the one it was asked for, a damaged
+// line among them, and counts the damage.
 func TestFindRecordScansForTheMatchingLine(t *testing.T) {
 	path := writeLog(t,
 		`{"log_id":"w5vq7dbf000001","op":"run"}`,
+		`garbage`,
 		`{"log_id":"w5vq7dbg000002","op":"run"}`,
 	)
-	record, _, err := Find(path, "w5vq7dbg000002")
+	record, skipped, err := Find(path, "w5vq7dbg000002")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +196,9 @@ func TestFindRecordScansForTheMatchingLine(t *testing.T) {
 	}
 	if str(record, "log_id") != "w5vq7dbg000002" {
 		t.Errorf("found %q, want the second record", str(record, "log_id"))
+	}
+	if skipped != 1 {
+		t.Errorf("skipped = %d, want the damaged line counted", skipped)
 	}
 
 	// Nothing, rather than the first line or an error: an id nobody wrote is a

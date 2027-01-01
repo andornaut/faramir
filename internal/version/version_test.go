@@ -142,20 +142,6 @@ func TestBuildIsTheRevisionOfAnUnstampedBinary(t *testing.T) {
 	}
 }
 
-// Folding the build into Version would refuse every running daemon and
-// agent on every rebuild: Mismatch turns a difference into a refusal on all
-// three sockets, and it is meant to fire at a release rather than at a build.
-func TestTheBuildIsNotPartOfTheVersion(t *testing.T) {
-	if Build != "" && strings.Contains(Version, Build) {
-		t.Errorf("Version %q carries the build %q, which makes Mismatch refuse "+
-			"a caller from the previous build rather than the previous release",
-			Version, Build)
-	}
-	if Mismatch(Version) != "" {
-		t.Error("this binary's own version is a mismatch with itself")
-	}
-}
-
 // The version a caller claims comes off the wire, so the refusal that quotes it
 // back is as long as whatever was sent and carries whatever bytes were in it.
 // The answer goes to a terminal, and a quarter of a megabyte of escape

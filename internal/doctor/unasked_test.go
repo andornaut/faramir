@@ -134,53 +134,36 @@ func TestLogRotationIsReportedWithoutRoot(t *testing.T) {
 	}
 }
 
-// A warn either says a question could not be put, and is counted under the
-// totals, or it is a finding about this host and is not. Nothing but the call
-// it goes through decides which, so this is what keeps them paired: a check that
-// says it did not ask, and does not count itself, reports a host as examined
-// that was not.
-func TestEveryWarnThatSaysItDidNotAskCountsItself(t *testing.T) {
-	// The phrasings a check uses when the question was not put. Read from the
-	// findings rather than listed per check, so a new one is covered the day it
-	// is written.
-	didNotAsk := []string{"not asked", "not checked", "not made", "not exercised",
-		"unknown"}
+// A warn that stands for a question nobody put is counted under the totals.
+// Each state here puts none, so a check that warns without counting reports a
+// host as examined that was not.
+func TestAWarnForAQuestionNotPutIsCounted(t *testing.T) {
 	for _, probe := range []struct {
 		name string
-		run  func(*Report)
+		run  func(*testing.T, *Report)
 	}{
-		{"no systemd", func(r *Report) {
+		{"no systemd", func(t *testing.T, r *Report) {
+			t.Helper()
 			original := hostunit.Running
 			hostunit.Running = func() bool { return false }
-			defer func() { hostunit.Running = original }()
+			t.Cleanup(func() { hostunit.Running = original })
 			diagnoseUnits(r, Options{})
 		}},
-		{"no broker", func(r *Report) { diagnoseVersion(r, Options{}) }},
-		{"no operator", func(r *Report) { diagnoseOperatorKeys(r, Options{}) }},
-		{"no root", func(r *Report) {
+		{"no broker", func(_ *testing.T, r *Report) { diagnoseVersion(r, Options{}) }},
+		{"no operator", func(_ *testing.T, r *Report) { diagnoseOperatorKeys(r, Options{}) }},
+		{"no root", func(t *testing.T, r *Report) {
+			t.Helper()
 			if os.Geteuid() == 0 {
-				return // the branch under test is the one a caller without root takes
+				t.Skip("this asserts what a run without root reports")
 			}
 			diagnoseBoundaries(r, Options{}, &config.Config{}, servesUnknown)
 		}},
 	} {
 		t.Run(probe.name, func(t *testing.T) {
 			var report Report
-			probe.run(&report)
-			for _, finding := range report.Findings {
-				if finding.Status != StatusWarn {
-					continue
-				}
-				said := false
-				for _, phrase := range didNotAsk {
-					if strings.Contains(finding.Detail, phrase) {
-						said = true
-					}
-				}
-				if said && report.NotAsked == 0 {
-					t.Errorf("%q says the question was not put and nothing was counted: %s",
-						finding.Name, finding.Detail)
-				}
+			probe.run(t, &report)
+			if report.NotAsked == 0 {
+				t.Errorf("nothing was counted as unasked: %+v", report.Findings)
 			}
 		})
 	}

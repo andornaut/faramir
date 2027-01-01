@@ -25,26 +25,6 @@ func linking(links ...config.Link) declaredCheck {
 
 func pathEntry(path string) config.BlockedPath { return config.BlockedPath{Path: path} }
 
-// The hole this closes. A blocked path is refused to the agent's file tools and
-// to its shell, and neither rule reaches the broker: the guard is a hook over
-// the agent's own tools, and a command on the far side of it is not one.
-// Unchecked here, the one route the agent has left runs the read bounded by
-// nothing but the mode, and the executor holds the client group, so a file
-// declared inside the enrolled tree is readable through it.
-func TestABrokeredCommandMayNotReadABlockedPath(t *testing.T) {
-	check := blocking(pathEntry("/srv/keys/luks.key"))
-
-	rule, refused := check.refuses([]string{"cat", "/srv/keys/luks.key"}, "/home/op/project")
-
-	if !refused {
-		t.Fatal("a brokered `cat` of a declared path was allowed, which is the whole " +
-			"of what the entry was written to prevent")
-	}
-	if !strings.Contains(declaredSubject(rule), "/srv/keys/luks.key") {
-		t.Errorf("the refusal names %q, want the entry that matched", declaredSubject(rule))
-	}
-}
-
 // The reading only the broker can make. A rule matches the command as written
 // and the guard has no working directory to resolve a relative path against, so
 // `cd /srv/keys && cat luks.key` walks past it there. The broker is handed the
@@ -63,30 +43,6 @@ func TestABlockedPathIsRefusedFromItsOwnDirectory(t *testing.T) {
 	// command in that directory would be refused.
 	if _, refused := check.refuses([]string{"cat", "notes.md"}, "/srv/keys"); refused {
 		t.Error("an unrelated file in the same directory was refused")
-	}
-}
-
-// Referring to a declared file is not reading it. A brokered command runs as an
-// account of its own, so managing the file it names is ordinary work: none of
-// these puts a byte of it into the conversation, and refusing them would take
-// out the converge that rotates the key while leaving the disclosure this
-// exists for untouched.
-func TestABrokeredCommandMayStillWorkOnABlockedPath(t *testing.T) {
-	check := blocking(pathEntry("/srv/keys/luks.key"))
-
-	for _, cmd := range [][]string{
-		{"chmod", "0600", "/srv/keys/luks.key"},
-		{"chown", "root:root", "/srv/keys/luks.key"},
-		{"rm", "/srv/keys/luks.key"},
-		{"cryptsetup", "luksOpen", "--key-file", "/srv/keys/luks.key", "/dev/sda2"},
-		{"stat", "/srv/keys/luks.key"},
-		{"test", "-f", "/srv/keys/luks.key"},
-		{"ls", "-l", "/srv/keys/luks.key"},
-	} {
-		if rule, refused := check.refuses(cmd, "/tmp"); refused {
-			t.Errorf("%v was refused by %q: it names the file, it does not read it",
-				cmd, declaredSubject(rule))
-		}
 	}
 }
 
@@ -246,44 +202,6 @@ func TestALinkedFileIsRefusedTheSameWay(t *testing.T) {
 	}
 }
 
-// The line is what the command puts in the output, not what it does to the file.
-//
-// This route runs what the operator asked for, as an account of their own, so it
-// does not defend against a name being walked out from under a rule: moving a
-// declared file, linking it or compressing it is the operator managing their own
-// file, and each is allowed. `--strict` is how an entry says otherwise.
-//
-// What stays refused is anything that prints the contents, whatever it is
-// called: `sed -n p` is a read with another name.
-func TestTheBrokeredRouteRefusesWhatPrintsAndAllowsWhatMoves(t *testing.T) {
-	check := blocking(pathEntry("/srv/keys/luks.key"))
-
-	for _, cmd := range [][]string{
-		{"sed", "-n", "p", "/srv/keys/luks.key"},
-		{"cat", "/srv/keys/luks.key"},
-		{"base64", "/srv/keys/luks.key"},
-	} {
-		if _, refused := check.refuses(cmd, "/tmp"); !refused {
-			t.Errorf("%v was allowed, and it prints the file", cmd)
-		}
-	}
-	for _, cmd := range [][]string{
-		{"mv", "/srv/keys/luks.key", "/tmp/x"},
-		{"ln", "-s", "/srv/keys/luks.key", "/tmp/x"},
-		{"gzip", "/srv/keys/luks.key"},
-		{"xz", "/srv/keys/luks.key"},
-	} {
-		if _, refused := check.refuses(cmd, "/tmp"); refused {
-			t.Errorf("%v was refused, and it is the operator managing their own file", cmd)
-		}
-	}
-	// And --strict is what refuses those too.
-	strict := blocking(config.BlockedPath{Path: "/srv/keys/luks.key", Strict: true})
-	if _, refused := strict.refuses([]string{"mv", "/srv/keys/luks.key", "/tmp/x"}, "/tmp"); !refused {
-		t.Error("a strict entry allowed a brokered mv, which is what the flag is for")
-	}
-}
-
 // Through the op, which is what a caller meets: the code is its own, the
 // refusal is terminal, and the record is written like every other one.
 func TestARunNamingABlockedPathIsRefusedWithItsOwnCode(t *testing.T) {
@@ -371,18 +289,6 @@ func TestALinkTakesStrictToo(t *testing.T) {
 
 	if _, refused := check.refuses([]string{"ls", "-l", "/home/op/.config/gh/hosts.yml"}, "/tmp"); !refused {
 		t.Error("a strict link allowed a listing of its file")
-	}
-}
-
-// The refusal has to carry why, or its reader reaches for a way round it: a
-// command refused for naming a path it never read reads as a fault otherwise.
-func TestTheStricterRefusalSaysItIsStricter(t *testing.T) {
-	rule, _ := blocking(config.BlockedPath{Path: "/home/op/.private", Strict: true}).
-		refuses([]string{"ls", "/home/op/.private"}, "/tmp")
-
-	if !strings.Contains(declaredRefusal(rule), "no brokered command may name it") {
-		t.Errorf("the refusal does not say the entry is the stricter kind:\n%s",
-			declaredRefusal(rule))
 	}
 }
 

@@ -32,10 +32,15 @@ func TestTheVersionNoteFiresOnlyWhereTheVersionIsTheCause(t *testing.T) {
 	for version, want := range map[string]string{
 		"sudo-rs 0.2.2":         "sudo-rs 0.2.9",
 		"sudo-rs 0.1.0":         "sudo-rs 0.2.9",
+		"visudo version 0.2.2":  "sudo-rs 0.2.9", // names no implementation
 		"Sudo version 1.9.5p2":  "sudo 1.9.10",
+		"Sudo version 1.9.9":    "sudo 1.9.10",
 		"Sudo version 1.8.31":   "sudo 1.9.10",
+		"sudo-rs 0.2.9":         "", // the floor itself
+		"visudo version 0.2.10": "",
 		"sudo-rs 0.2.13":        "",
 		"visudo-rs 0.2.14":      "",
+		"Sudo version 1.9.10":   "", // the floor itself
 		"Sudo version 1.9.15p5": "",
 		"Sudo version 1.9.17p2": "",
 		"some other sudo":       "",
@@ -181,8 +186,8 @@ func TestThePermitEndsTheStackItIsIn(t *testing.T) {
 // sudo and nothing says so.
 func TestOneMechanismCarriesTheEnvironmentAcrossSudo(t *testing.T) {
 	layout := layouttest.Layout()
-	// Whichever file is the stack on that host reads it with pam_env, and the
-	// grant names it on neither: sudo-rs has no env_file.
+	// Whichever file is the stack on that host reads it with pam_env. That the
+	// grant names no env_file is TestTheGrantCarriesOnlyWhatThisSudoParses.
 	for _, asset := range []string{"etc/pam.d.tmpl", "etc/pam.d-sudo.tmpl"} {
 		stack, err := agentcfg.Render(asset, layout)
 		if err != nil {
@@ -190,16 +195,6 @@ func TestOneMechanismCarriesTheEnvironmentAcrossSudo(t *testing.T) {
 		}
 		if !strings.Contains(layouttest.Uncommented(string(stack)), "pam_env.so") {
 			t.Errorf("%s does not read the environment file", asset)
-		}
-	}
-	for _, rs := range []bool{false, true} {
-		layout.SudoRs = rs
-		grant, err := agentcfg.Render("etc/sudoers.tmpl", layout)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(layouttest.Uncommented(string(grant)), "env_file=") {
-			t.Errorf("sudo-rs=%v: the grant names an env_file", rs)
 		}
 	}
 }
@@ -231,34 +226,6 @@ func TestTheProbeAgainstEveryRealBanner(t *testing.T) {
 	} {
 		if got := bannerIsRs(banner); got != want {
 			t.Errorf("bannerIsSudoRs(%q) = %v, want %v", banner, got, want)
-		}
-	}
-}
-
-// The version floor, against those same real banners: only a release below the
-// floor draws a note, and it names the right product's floor. noninteractive_auth
-// landed in sudo 1.9.10 and sudo-rs 0.2.9, so 0.2.9 itself is not below it.
-func TestTheFloorAgainstEveryRealBanner(t *testing.T) {
-	for banner, wantFloor := range map[string]string{
-		"sudo-rs 0.2.2":         "sudo-rs 0.2.9", // below: noninteractive_auth not yet there
-		"visudo version 0.2.2":  "sudo-rs 0.2.9",
-		"sudo-rs 0.2.9":         "", // the floor itself: fine
-		"sudo-rs 0.2.14":        "",
-		"visudo version 0.2.10": "",
-		"Sudo version 1.9.5p2":  "sudo 1.9.10",
-		"Sudo version 1.9.9":    "sudo 1.9.10", // below: the release before it
-		"Sudo version 1.9.10":   "",
-		"Sudo version 1.9.17p2": "",
-	} {
-		note := VersionNote(fakeVisudo(t, banner))
-		if wantFloor == "" {
-			if note != "" {
-				t.Errorf("%q is at or above the floor but drew a note: %s", banner, note)
-			}
-			continue
-		}
-		if !strings.Contains(note, wantFloor) {
-			t.Errorf("%q drew %q, want a note naming %q", banner, note, wantFloor)
 		}
 	}
 }

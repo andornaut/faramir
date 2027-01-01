@@ -57,8 +57,10 @@ func TestAValueIsLimitedByWhatItRegisters(t *testing.T) {
 // The needle limit refuses nothing the size limit admits. These are the shapes
 // that register the most per byte: every byte escaped by every encoder, in
 // lines just long enough to register on their own, and no two lines alike, so
-// none is registered once for several.
+// none is registered once for several. What a value registers grows with its
+// length, so an eighth of the largest value is held to an eighth of the limit.
 func TestNoValueUnderTheSizeLimitReachesTheNeedleLimit(t *testing.T) {
+	const scale = 8
 	policy := defaultPolicy()
 	rng := seeded(3)
 	for name, units := range map[string][]string{
@@ -72,7 +74,7 @@ func TestNoValueUnderTheSizeLimitReachesTheNeedleLimit(t *testing.T) {
 	} {
 		for _, width := range []int{policy.MinLength, 64} {
 			var b strings.Builder
-			for b.Len()+width*len(units[0])+1 < MaxValueBytes {
+			for b.Len()+width*len(units[0])+1 < MaxValueBytes/scale {
 				for range width {
 					b.WriteString(units[rng.IntN(len(units))])
 				}
@@ -87,6 +89,10 @@ func TestNoValueUnderTheSizeLimitReachesTheNeedleLimit(t *testing.T) {
 			total := 0
 			for _, needle := range needles {
 				total += len(needle)
+			}
+			if total > MaxNeedleBytes/scale {
+				t.Errorf("%s in lines of %d: %d bytes register %d, over the limit at full size",
+					name, width, len(value), total)
 			}
 			t.Logf("%s in lines of %d: %d bytes register %d, %d per byte",
 				name, width, len(value), total, total/len(value))

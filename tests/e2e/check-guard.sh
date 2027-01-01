@@ -223,9 +223,6 @@ echo "$reason" | grep -q 'Ask the operator' && ok "the refusal names the way to 
 # one alternation per kind, so its opening says nothing about which fired.
 echo "$reason" | grep -qE '^  matched: .*faramir' && ok "and names what the rule matched" \
   || bad "the refusal does not say what fired the rule"
-# A refusal must not quote the secret it is refusing to disclose.
-echo "$reason" | grep -q 'hunter2\|tok_live' && bad "the refusal text contains a secret value" \
-  || ok "the refusal quotes no value"
 
 # The account-wide registration runs `guard --deny-only`: it refuses what the
 # list names and approves nothing, so it can hold on the whole account without

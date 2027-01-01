@@ -13,18 +13,19 @@ import (
 // bytes cover a value that does not end the input.
 func TestAValueInsideABasicHeaderIsRedacted(t *testing.T) {
 	for _, value := range []string{"synthetic-value-0123", "synthetic-value-0123x", "synthetic-value-0123xy"} {
+		values := NewValues([]Secret{{Ref: "api/key", Value: value}}, defaultPolicy())
 		for userLen := 1; userLen <= 6; userLen++ {
 			for _, trailing := range []string{"", "\n", ":more"} {
 				for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding} {
 					user := strings.Repeat("u", userLen)
 					header := "Authorization: Basic " + enc.EncodeToString([]byte(user+":"+value+trailing)) + "\r\n"
-					r := New([]Secret{{Ref: "api/key", Value: value}}, defaultPolicy())
+					r := values.Redactor()
 					whole := r.RedactText(header)
 					assertValueGone(t, "whole", whole, value, userLen, trailing)
 
 					// And split at every offset, which is where a stream cuts it.
 					for cut := 1; cut < len(header); cut++ {
-						s := New([]Secret{{Ref: "api/key", Value: value}}, defaultPolicy())
+						s := values.Redactor()
 						got := s.Feed(header[:cut]) + s.Feed(header[cut:]) + s.Flush()
 						if got != whole {
 							t.Fatalf("user of %d, trailing %q, cut at %d:\n got  %q\n want %q",

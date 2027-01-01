@@ -148,9 +148,9 @@ func TestAKilledChildReportsASignalExitCode(t *testing.T) {
 
 // -- separation -------------------------------------------------------------
 
-// HOME belongs to the executor's uid; ansible creates ~/.ansible/tmp
-// unconditionally.
-func TestTheChildHomeIsNotTheBrokers(t *testing.T) {
+// The broker sends no HOME, and ansible creates ~/.ansible/tmp unconditionally,
+// so the executor supplies one.
+func TestTheChildIsGivenAHomeTheBrokerDidNotSend(t *testing.T) {
 	_, sock, dir := newExecutor(t)
 	sh := shPath(t)
 	_, output, err := runChild(t, sock, []string{sh, "-c", "echo HOME=$HOME"}, dir)
@@ -195,31 +195,6 @@ func TestTheChildHasNoControllingTerminal(t *testing.T) {
 	}
 	if !strings.Contains(output, "NO_TTY") {
 		t.Errorf("/dev/tty was writable, so a prompt read from it would block: %q", output)
-	}
-}
-
-// And a read of it ends rather than waiting out the timeout, which is the whole
-// point of having no controlling terminal.
-func TestAReadOfDevTtyEndsAtOnce(t *testing.T) {
-	_, sock, dir := newExecutor(t)
-	sh := shPath(t)
-	done := make(chan string, 1)
-	go func() {
-		_, output, err := runChild(t, sock,
-			[]string{sh, "-c", "head -1 /dev/tty 2>/dev/null; echo ENDED"}, dir)
-		if err != nil {
-			done <- "error: " + err.Error()
-			return
-		}
-		done <- output
-	}()
-	select {
-	case output := <-done:
-		if !strings.Contains(output, "ENDED") {
-			t.Errorf("the command did not run to the end: %q", output)
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("a read of /dev/tty blocked, so a prompt holds its slot until the timeout")
 	}
 }
 

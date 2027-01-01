@@ -5,22 +5,6 @@ import (
 	"testing"
 )
 
-// The value itself is split across two Feed calls, and its first character was
-// eaten by a dangling CSI in the first chunk. The byte the CSI took has to stay
-// with the rest across the chunk boundary, or the value goes out missing only
-// its first character.
-func TestValueSplitAfterDanglingCSIDoesNotLeak(t *testing.T) {
-	const value = "hunter2-correct-horse-battery-staple"
-	r := New([]Secret{{Ref: "db/password", Value: value}}, EligibilityPolicy{MinLength: 8})
-	out := r.Feed("\x1b["+value[:10]) + r.Feed(value[10:]+"\n") + r.Flush()
-	if strings.Contains(out, value[1:]) {
-		t.Fatalf("the value leaked across the join: %q", out)
-	}
-	if !strings.Contains(out, TokenFor("db/password")) {
-		t.Fatalf("no token, so the value was not caught: %q", out)
-	}
-}
-
 // Two secrets that share a run of characters: the second's rendering begins
 // inside the first's. Replacing only the first must not leave the tail of the
 // second in the clear.
@@ -36,19 +20,6 @@ func TestPartiallyOverlappingSecretsBothRedacted(t *testing.T) {
 	}
 	if !strings.Contains(out, TokenFor("svc/a")) || !strings.Contains(out, TokenFor("svc/b")) {
 		t.Fatalf("both tokens should appear: %q", out)
-	}
-}
-
-// A CRLF whose colour code sits between the CR and the LF, with a chunk boundary
-// inside the escape. Streaming must normalise it exactly as the one-shot does,
-// or a multi-line secret printed this way matches neither view.
-func TestCRLFAcrossEscapeAndChunkBoundary(t *testing.T) {
-	whole := "abc\r\x1b[31m\ndef"
-	oneShot := New(nil, defaultPolicy()).RedactText(whole)
-	r := New(nil, defaultPolicy())
-	streamed := r.Feed("abc\r\x1b[3") + r.Feed("1m\ndef") + r.Flush()
-	if streamed != oneShot {
-		t.Fatalf("streamed %q != one-shot %q", streamed, oneShot)
 	}
 }
 

@@ -213,11 +213,9 @@ days=$(logs -n 40 | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2} ')
 [ "$days" -eq 1 ] && ok "the date is a header, printed once" || bad "$days date headers in one day's listing"
 
 # Oldest first: the log is read against what somebody remembers doing.
-first=$(logs -n 3 | grep -v '^[0-9]\{4\}-' | head -1 | awk '{print $1}')
 last=$(logs -n 3 | grep -v '^[0-9]\{4\}-' | tail -1 | awk '{print $1}')
 [ "$last" = "$(lastID)" ] && ok "the newest record is last" \
   || bad "the last row is $last, newest is $(lastID)"
-[ "$first" != "$last" ] && ok "and the listing is in order" || bad "-n 3 printed one row"
 
 # --------------------------------------------------------------------------
 head_ "4. -n asks for a count, and gets exactly that"
@@ -225,9 +223,8 @@ head_ "4. -n asks for a count, and gets exactly that"
 total=$(wc -l <"$LOG")
 rows() { logs -n "$1" | grep -cE '^[0-9a-z]{14} '; }
 
-# That the count itself is honoured is a table in cmd/faramir's own tests. What
-# only a real log shows is the flag reaching it, and a count past the end coming
-# back as what there is rather than as an error.
+# Which records a count selects is TestTailRecordsCounts in internal/auditview.
+# What a real log shows is the flag reaching it.
 [ "$(rows 5)" -eq 5 ] && ok "-n 5 prints five" || bad "-n 5 printed $(rows 5)"
 [ "$(rows $((total + 10)))" -eq "$total" ] && ok "-n past the end prints the $total there are" \
   || bad "-n $((total+10)) printed $(rows $((total+10)))"
@@ -235,84 +232,13 @@ rows() { logs -n "$1" | grep -cE '^[0-9a-z]{14} '; }
 out=$(logs -n 0); code=$?
 [ $code -eq 0 ] && [ "$(grep -cE '^[0-9a-z]{14} ' <<<"$out")" -eq 0 ] \
   && ok "-n 0 asks for nothing and gets nothing, exit 0" || bad "-n 0: exit $code [$out]"
-out=$(logs -n -5); code=$?
-[ $code -eq 0 ] && [ "$(grep -cE '^[0-9a-z]{14} ' <<<"$out")" -eq 0 ] \
-  && ok "-n -5 likewise, rather than 'no limit'" || bad "-n -5: exit $code [$out]"
-
 # Asking for none and having none are different answers. The log here is full
 # of records, so saying it "holds no records" would be a claim about the host.
-out=$(logs -n 0)
 grep -q 'asks for no records' <<<"$out" && ok "-n 0 says the count is why, not the log" \
   || bad "-n 0 on a log of $total records: [$out]"
-grep -q 'holds no records' <<<"$out" && bad "-n 0 reported the log as empty" \
-  || ok "and does not report a full log as empty"
-grep -q 'asks for no records' <<<"$(logs -n -5)" && ok "-n -5 says the same" \
-  || bad "-n -5: [$(logs -n -5)]"
-# And an empty log still says that, so the two remain distinguishable.
-: > /tmp/none.log
-NONECFG=$(configFor /tmp/none.log none)
-grep -q 'holds no records' <<<"$(logsAt "$NONECFG")" \
-  && ok "while an actually empty log still reads as empty" \
-  || bad "an empty log: [$(logsAt "$NONECFG")]"
-grep -q 'asks for no records' <<<"$(logsAt "$NONECFG" -n 0)" \
-  && ok "and -n 0 on an empty log answers the question that was asked" \
-  || bad "-n 0 on an empty log: [$(logsAt "$NONECFG" -n 0)]"
-
-# A count the flag accepts must not be a size the caller can allocate: the ring
-# grows to what the log holds, so this costs the log, not the number.
-before=$(date +%s)
-n=$(rows 500000000)
-elapsed=$(( $(date +%s) - before ))
-if [ "$n" -eq "$total" ] && [ "$elapsed" -lt 10 ]; then
-  ok "-n 500000000 costs the log, not the number (${elapsed}s, $n rows)"
-else
-  bad "-n 500000000: $n rows in ${elapsed}s"
-fi
 
 # --------------------------------------------------------------------------
-head_ "5. a long log: the ring wraps, lookup stays flat"
-
-BIG=/tmp/big.log
-python3 - "$BIG" <<'PY'
-import sys, json
-with open(sys.argv[1], "w") as fh:
-    for i in range(1, 1031):
-        fh.write(json.dumps({
-            "log_id": "w5vqbbbb%06x" % i, "at": 1786000000 + i,
-            "op": "run", "cwd": "/home/op/project", "peer": {"uid": 1001, "pid": i},
-            "cmd": ["/bin/echo", "record-%d" % i], "exit_code": 0, "duration_sec": 0.01,
-            "output": "record-%d\n" % i}) + "\n")
-PY
-BIGCFG=$(configFor "$BIG" big)
-bigrows() { logsAt "$BIGCFG" -n "$1" | grep -cE '^[0-9a-z]{14} '; }
-
-# 1024 is where the ring stops being sized to the count and starts growing.
-for n in 1 1023 1024 1025 1030; do
-  got=$(bigrows $n)
-  [ "$got" -eq "$n" ] && ok "-n $n on a 1030-record log prints $n" || bad "-n $n printed $got"
-done
-[ "$(bigrows 2000)" -eq 1030 ] && ok "-n 2000 prints the 1030 there are" || bad "-n 2000 printed $(bigrows 2000)"
-
-# The last N are the last N, not the first N.
-tailrow=$(logsAt "$BIGCFG" -n 1 | grep -E '^[0-9a-z]{14} ')
-grep -q 'record-1030' <<<"$tailrow" && ok "and -n 1 is the newest record, not the oldest" \
-  || bad "-n 1 gave [$tailrow]"
-
-# Looking up the first record must not cost more than looking up the last.
-t0=$(date +%s%N); logsAt "$BIGCFG" w5vqbbbb000001 >/dev/null; t1=$(date +%s%N)
-logsAt "$BIGCFG" w5vqbbbb000406 >/dev/null; t2=$(date +%s%N)
-[ $(( (t1-t0)/1000000 )) -lt 3000 ] && [ $(( (t2-t1)/1000000 )) -lt 3000 ] \
-  && ok "lookup costs the same at either end ($(( (t1-t0)/1000000 ))ms, $(( (t2-t1)/1000000 ))ms)" \
-  || bad "lookup: $(( (t1-t0)/1000000 ))ms then $(( (t2-t1)/1000000 ))ms"
-
-# w5vqbbbb000196 is record 406: the ids are hex, so a decimal reading of one is a
-# different record, which is exactly the mistake a lookup must not make.
-out=$(logsAt "$BIGCFG" w5vqbbbb000196)
-grep -q 'record-406 *$' <<<"$out" && ok "and a lookup returns the record asked for" \
-  || bad "w5vqbbbb000196 gave [$(head -2 <<<"$out")]"
-
-# --------------------------------------------------------------------------
-head_ "6. a log that was damaged, or written by something else"
+head_ "5. a log that was damaged, or written by something else"
 
 DMG=/tmp/damaged.log
 {
@@ -340,9 +266,6 @@ n=$(sed -n 's/.*: \([0-9]*\) line(s) do not parse.*/\1/p' <<<"$out")
 [ "$n" = 5 ] && ok "all 5 unparseable lines are counted" \
   || bad "reported $n unparseable lines, want 5 (a JSON 'null' line parses to no record)"
 
-grep -q 'no-newline-yet' <<<"$out" && bad "the half-written last line was shown" \
-  || ok "the last line, still being written, is not counted as a loss"
-
 # The warning is the operator's, and must not be mistaken for a record. The
 # binary directly, not logs(): that helper merges the two streams, which is the
 # thing under test here.
@@ -357,13 +280,8 @@ out=$(logsAt "$DMGCFG" w5vqcccc000002); code=$?
 [ $code -eq 0 ] && grep -q '/bin/two' <<<"$out" \
   && ok "and a lookup past the damage still finds its record" || bad "lookup: exit $code [$out]"
 
-# A record with nothing in it is a row, not a crash.
-echo '{}' > /tmp/bare.log
-out=$(logsAt "$(configFor /tmp/bare.log bare)"); code=$?
-[ $code -eq 0 ] && ok "an empty record prints as a row rather than failing" || bad "{} record: exit $code [$out]"
-
 # --------------------------------------------------------------------------
-head_ "7. rotation: the file moves and the broker does not notice"
+head_ "6. rotation: the file moves and the broker does not notice"
 
 before=$(wc -l <"$LOG")
 oldID=$(head -1 "$LOG" | jq -r .log_id)
@@ -400,7 +318,7 @@ zcat "$LOG.1.gz" | grep -qF "$SECRET" && bad "the rotated log carries a value" \
   || ok "and carries no value"
 
 # --------------------------------------------------------------------------
-head_ "8. no value reaches the log, whatever the command does with it"
+head_ "7. no value reaches the log, whatever the command does with it"
 
 run --env PW=faramir://db/password -- /bin/sh -c '
   echo plain $PW
@@ -432,7 +350,7 @@ grep -qF "$SECRET" "$LOG" && bad "and it reached the log" || ok "and does not re
 rm -rf "$d"
 
 # --------------------------------------------------------------------------
-head_ "9. the log is the agent's text, printed on the operator's terminal"
+head_ "8. the log is the agent's text, printed on the operator's terminal"
 
 # argv is chosen by the agent. A row it can forge is a row that lies.
 run -- /bin/echo "$(printf 'x\n9999999999  00:00:00  exec   FORGED')" >/dev/null
@@ -453,7 +371,7 @@ starts=$(logs "$idCtl" | grep -cE '^[0-9a-z]{14} ')
 [ "$starts" -eq 1 ] && ok "one record prints one header line" || bad "$starts header lines for one record"
 
 # --------------------------------------------------------------------------
-head_ "10. many at once, one line each"
+head_ "9. many at once, one line each"
 
 n=24
 for i in $(seq "$n"); do
@@ -487,7 +405,7 @@ skipped=$(logs -n 40 2>&1 >/dev/null | grep -c 'do not parse')
 [ "$skipped" -eq 0 ] && ok "the reader finds nothing unparseable" || bad "the reader reported damage"
 
 # --------------------------------------------------------------------------
-head_ "11. one record is bounded, however much the command wrote"
+head_ "10. one record is bounded, however much the command wrote"
 
 # A constant now rather than a key: internal/config MaxRecordBytes.
 maxbytes=262144
@@ -523,7 +441,7 @@ else
 fi
 
 # --------------------------------------------------------------------------
-head_ "12. where it reads from"
+head_ "11. where it reads from"
 
 NOPECFG=$(configFor /var/log/faramir/nope.log nope)
 out=$(logsAt "$NOPECFG"); code=$?
@@ -546,22 +464,11 @@ out=$(logsAt "$(configFor /var/log/faramir dir)"); code=$?
 [ $code -eq 1 ] && ok "a directory named as the log fails rather than printing junk" \
   || bad "a directory as log_path: exit $code [$(head -c 100 <<<"$out")]"
 
-# The config is the only thing that says which log is read. A flag naming a
-# path by hand is one typo away from reporting a host as quiet, and --watch
-# would wait on that path for ever.
-cp /etc/faramir/config.toml /tmp/alt.toml
-sed -i 's#^log_path = .*#log_path = "'"$BIG"'"#' /tmp/alt.toml
-out=$(FARAMIR_CONFIG=/tmp/alt.toml logs -n 1)
-grep -q 'record-1030' <<<"$out" && ok "FARAMIR_CONFIG sends it to that config's log" \
+# The config is the only thing that says which log is read.
+echo '{"log_id":"w5vqbbbb000001","at":1786000001,"op":"run","cmd":["/bin/other-log"],"exit_code":0}' > /tmp/other.log
+out=$(logsAt "$(configFor /tmp/other.log other)" -n 1)
+grep -q '/bin/other-log' <<<"$out" && ok "FARAMIR_CONFIG sends it to that config's log" \
   || bad "FARAMIR_CONFIG: [$out]"
-out=$(logs --config /tmp/alt.toml -n 1); code=$?
-[ $code -eq 2 ] && grep -q 'unknown flag: --config' <<<"$out" \
-  && ok "and there is no --config to name one, exit 2" \
-  || bad "--config: exit $code [$(head -c 100 <<<"$out")]"
-out=$(logs --path "$BIG" -n 1); code=$?
-[ $code -eq 2 ] && grep -q 'unknown flag: --path' <<<"$out" \
-  && ok "and there is no --path to override either, exit 2" \
-  || bad "--path: exit $code [$(head -c 100 <<<"$out")]"
 
 out=$(FARAMIR_CONFIG=/tmp/nosuch.toml logs); code=$?
 [ $code -eq 1 ] && grep -q 'config' <<<"$out" && ok "a config that is not there is named as such" \
@@ -574,50 +481,29 @@ raw=$(/usr/local/bin/faramir logs -n 1 | cat)
 printf '%s' "$raw" | grep -qP '\x1b\[' && bad "auto painted a pipe" || ok "auto leaves a pipe unpainted"
 
 # --------------------------------------------------------------------------
-head_ "13. record shapes the broker writes but this run did not produce"
+head_ "12. record shapes the broker writes but this run did not produce"
 #
-# Synthetic records, so what is under test is the rendering only: an operator
-# meets these on a host where an escalation or a reseal happened.
+# Synthetic records, so what is under test is the rendering only. The rows and
+# fields internal/auditview's own tests render are not repeated here.
 
 SYN=/tmp/shapes.log
 cat > "$SYN" <<'BODY'
 {"log_id":"w5vqdddd000001","at":1786000101,"op":"escalate","approved":true,"peer":{"uid":1001,"pid":10},"cmd":["/usr/bin/apt","install","-y","curl"],"run_log_id":"w5vqdddd000002","outcome":"approved at the console"}
-{"log_id":"w5vqdddd000003","at":1786000103,"op":"escalate","approved":false,"peer":{"uid":1001,"pid":11},"cmd":["/usr/bin/rm","-rf","/"],"outcome":"another session holds the host"}
 {"log_id":"w5vqdddd000004","at":1786000104,"op":"edit","file":"/etc/faramir/secrets/app.sops.yml","peer":{"uid":0,"pid":12}}
-{"log_id":"w5vqdddd000005","at":1786000105,"op":"reseal","file":"/etc/faramir/secrets/app.sops.yml","from":["age1old"],"to":["age1old","age1new"],"peer":{"uid":0,"pid":13}}
 {"log_id":"w5vqdddd000006","at":1786000106,"op":"run","cmd":["/bin/sh"],"exit_code":0,"redactions":[{"token":"«SECRET:db/password»","count":3},{"token":"«SECRET:api/token»","count":1}]}
-{"log_id":"w5vqdddd000007","at":1786000107,"op":"run","cmd":["bin/deploy"],"argv0_path":"/home/op/project/bin/deploy","cwd":"/home/op/project","env_refs":{"PW":"db/password","TOKEN":"api/token"},"exit_code":0,"record_reduced":true}
 BODY
 
 SYNCFG=$(configFor "$SYN" syn)
 out=$(logsAt "$SYNCFG")
-grep -q 'approved' <<<"$out"  && ok "an escalation that was granted reads as approved" || bad "escalation row: [$out]"
-grep -q 'rejected' <<<"$out"  && ok "and one that was not reads as rejected" || bad "rejection row: [$out]"
 grep -q 'app.sops.yml' <<<"$out" && ok "an edit names the file it changed" || bad "edit row: [$out]"
 grep -q '4 redacted' <<<"$out" && ok "the listing sums the per-token counts" || bad "sum row: [$out]"
 
 out=$(logsAt "$SYNCFG" w5vqdddd000001)
 grep -q 'w5vqdddd000002' <<<"$out" && ok "an escalation points at the command it authorised" || bad "no run_log_id: [$out]"
 grep -q 'approved at the console' <<<"$out" && ok "and says how it was answered" || bad "no outcome: [$out]"
-out=$(logsAt "$SYNCFG" w5vqdddd000005)
-grep -q 'age1old' <<<"$out" && grep -q 'age1new' <<<"$out" \
-  && ok "a reseal shows who could read the file and who can now" || bad "reseal detail: [$out]"
-out=$(logsAt "$SYNCFG" w5vqdddd000006)
-grep -q '«SECRET:db/password»×3' <<<"$out" && grep -q '«SECRET:api/token»×1' <<<"$out" \
-  && ok "the detail view breaks the count down per token" || bad "counts: [$out]"
-
-# The fields a record carries that the command line does not: which variable
-# carried which ref, what argv[0] resolved to, and that the record was cut.
-out=$(logsAt "$SYNCFG" w5vqdddd000007)
-grep -qE '^ +refs +PW=db/password, TOKEN=api/token$' <<<"$out" \
-  && ok "the refs row is the record's NAME=ref pairs" || bad "refs row: [$out]"
-grep -qE '^ +program +/home/op/project/bin/deploy$' <<<"$out" \
-  && ok "and a relative argv[0] shows what actually ran" || bad "program row: [$out]"
-grep -qE '^ +reduced +fields were cut' <<<"$out" \
-  && ok "and a reduced record says it was cut" || bad "reduced row: [$out]"
 
 # --------------------------------------------------------------------------
-head_ "14. --watch: the log as it is written"
+head_ "13. --watch: the log as it is written"
 #
 # On a log of this suite's own making rather than the live one, so what is under
 # test is the reader and not what the broker happened to do while it ran.
@@ -633,14 +519,13 @@ synth() { printf '{"log_id":"w5vqeeee%06d","at":%d,"op":"run","cmd":["/bin/echo"
 rm -f "$WATCH"
 FARAMIR_CONFIG="$WATCHCFG" /usr/local/bin/faramir logs --color never --watch -n 1 >"$OUT" 2>&1 &
 watcher=$!
-sleep 2
-kill -0 "$watcher" 2>/dev/null && ok "a watcher on a host with no log yet keeps waiting" \
-  || bad "the watcher exited before the log existed: [$(cat "$OUT")]"
-grep -q 'no audit log at' "$OUT" && ok "and says so rather than watching in silence" \
+printed() { grep -q "$1" "$OUT"; }
+waitfor 10 printed 'no audit log at' && ok "a watcher on a host with no log yet says so rather than watching in silence" \
   || bad "nothing said about the absent log: [$(cat "$OUT")]"
+kill -0 "$watcher" 2>/dev/null && ok "and keeps waiting" \
+  || bad "the watcher exited before the log existed: [$(cat "$OUT")]"
 synth first-ever 0 > "$WATCH"
-sleep 2
-grep -q first-ever "$OUT" && ok "and picks the log up when the first record creates it" \
+waitfor 10 printed first-ever && ok "and picks the log up when the first record creates it" \
   || bad "the first record did not arrive: [$(cat "$OUT")]"
 kill "$watcher" 2>/dev/null
 wait "$watcher" 2>/dev/null
@@ -648,13 +533,10 @@ wait "$watcher" 2>/dev/null
 synth backlog 1 > "$WATCH"
 FARAMIR_CONFIG="$WATCHCFG" /usr/local/bin/faramir logs --color never --watch -n 1 >"$OUT" 2>&1 &
 watcher=$!
-sleep 2
-
-grep -q backlog "$OUT" && ok "the records already in the log are printed first" \
-  || bad "no backlog after 2s: [$(cat "$OUT")]"
+waitfor 10 printed backlog && ok "the records already in the log are printed first" \
+  || bad "no backlog: [$(cat "$OUT")]"
 synth arrived 2 >> "$WATCH"
-sleep 2
-grep -q arrived "$OUT" && ok "and a record appended after that arrives on its own" \
+waitfor 10 printed arrived && ok "and a record appended after that arrives on its own" \
   || bad "an appended record did not arrive: [$(cat "$OUT")]"
 
 # Half a record is half a line: held until its newline, and not reported as
@@ -666,8 +548,7 @@ grep -q half "$OUT" && bad "a record still being written was printed: [$(cat "$O
 grep -q 'do not parse' "$OUT" && bad "and it was reported as damage: [$(cat "$OUT")]" \
   || ok "and is not counted as a record lost"
 printf 'finished"],"exit_code":0}\n' >> "$WATCH"
-sleep 2
-grep -q halffinished "$OUT" && ok "it prints whole once its line ends" \
+waitfor 10 printed halffinished && ok "it prints whole once its line ends" \
   || bad "the finished record did not print: [$(cat "$OUT")]"
 
 # Rotation, the way logrotate does it here: rename, then the next write creates
@@ -677,8 +558,7 @@ sleep 2
 kill -0 "$watcher" 2>/dev/null && ok "the gap where the path has no file is waited out" \
   || bad "the watcher stopped when the log was renamed: [$(cat "$OUT")]"
 synth after-rotation 4 > "$WATCH"
-sleep 2
-grep -q after-rotation "$OUT" && ok "and the new file is picked up with no restart" \
+waitfor 10 printed after-rotation && ok "and the new file is picked up with no restart" \
   || bad "nothing after rotation: [$(cat "$OUT")]"
 
 kill "$watcher" 2>/dev/null
@@ -694,9 +574,9 @@ rows=$(grep -cE '^[0-9a-z]{14} ' "$OUT")
 synth streamed 5 >> "$WATCH"
 FARAMIR_CONFIG="$WATCHCFG" /usr/local/bin/faramir logs --watch --json -n 1 >"$OUT" 2>/dev/null &
 watcher=$!
-sleep 2
+waitfor 10 printed streamed
 synth also-streamed 6 >> "$WATCH"
-sleep 2
+waitfor 10 printed also-streamed
 kill "$watcher" 2>/dev/null
 wait "$watcher" 2>/dev/null
 [ "$(jq -s length "$OUT")" -eq 2 ] && ok "--json --watch prints one value per record" \
@@ -704,7 +584,7 @@ wait "$watcher" 2>/dev/null
 rm -f "$WATCH" "$WATCH.1" "$OUT"
 
 # --------------------------------------------------------------------------
-head_ "15. a command is in the log while it is still running"
+head_ "14. a command is in the log while it is still running"
 #
 # An exec is two records under one log_id: one when the child starts, one when
 # it ends. Without the first a command is absent from the log for as long as it

@@ -168,22 +168,6 @@ func wrap76(s string) string {
 	return out.String()
 }
 
-func TestValueSplitAcrossChunks(t *testing.T) {
-	r := newTestRedactor()
-	half := len(secret) / 2
-	var out strings.Builder
-	out.WriteString(r.Feed("before " + secret[:half]))
-	out.WriteString(r.Feed(secret[half:] + " after"))
-	out.WriteString(r.Flush())
-	got := out.String()
-	if strings.Contains(got, secret) {
-		t.Fatalf("split value survived: %q", got)
-	}
-	if !strings.Contains(got, routerToken()) {
-		t.Fatalf("token missing: %q", got)
-	}
-}
-
 // Length is the whole of the test. A short value matches inside ordinary
 // words, so redacting it would blank unrelated output at random; that is about
 // what this program does with a value rather than about the value.

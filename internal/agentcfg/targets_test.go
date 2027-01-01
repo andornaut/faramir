@@ -43,25 +43,6 @@ func TestEveryAgentIsCoveredAccountWide(t *testing.T) {
 	}
 }
 
-// Nothing is auto-approved on its behalf: there is no allow to return, and a
-// report claiming the Bash trade was taken would be naming a cost this agent
-// does not pay.
-func TestAnAgentWithNoHookTakesNothingAway(t *testing.T) {
-	target := Targets["antigravity"]
-	if target.AutoApprovesBash {
-		t.Error("antigravity claims to auto-approve Bash, having no hook that could")
-	}
-	// What it writes account-wide is a hook, not a permission rule: its lists are
-	// the IDE's own state, and an install that wrote one would be writing a file
-	// the agent does not read.
-	for _, file := range target.AccountFiles {
-		if !strings.HasSuffix(file.Path, "hooks.json") {
-			t.Errorf("antigravity writes %s account-wide, which is not a file it "+
-				"reads: its permission lists are the IDE's own state", file.Path)
-		}
-	}
-}
-
 // A path outside the home, or one an agent does not read, is a section written
 // where nothing loads it. Checked here because it is not visible at runtime:
 // the file is written, and the agent never says anything different.

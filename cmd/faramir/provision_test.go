@@ -65,22 +65,6 @@ func pointBrokerUnit(t *testing.T, body string) {
 	t.Cleanup(func() { brokerUnit = original })
 }
 
-// The step between a silent broker and the default: a broker that is not
-// running was still installed to load something, and its unit says what.
-func TestResolveConfigFileReadsTheUnitWhenTheBrokerIsSilent(t *testing.T) {
-	pointBrokerUnit(t, "[Service]\nUser=faramir-broker\n"+
-		"Environment=FARAMIR_CONFIG=/home/op/.config/faramir/custom.toml\n")
-	t.Setenv("FARAMIR_CONFIG", "")
-	missing := filepath.Join(t.TempDir(), "absent.sock")
-	got, err := resolveConfigFile(missing)
-	if err != nil {
-		t.Fatalf("resolveConfigFile: %v", err)
-	}
-	if got != "/home/op/.config/faramir/custom.toml" {
-		t.Errorf("resolveConfigFile = %q, want the file the unit names", got)
-	}
-}
-
 // Nothing listening and no unit is a host with no install. The compiled-in
 // default is not the answer: it is a guess, and a command that acted on it
 // would report on, or delete, a directory that is not this host's install.

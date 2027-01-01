@@ -95,7 +95,7 @@ func TestARequestTooLargeToSendNamesWhichHalfIsBig(t *testing.T) {
 	if err == nil {
 		t.Fatal("a long command alone was accepted")
 	}
-	if strings.Contains(err.Error(), "input") {
+	if strings.Contains(err.Error(), "stdin") {
 		t.Errorf("the refusal blames an input the caller never gave: %v", err)
 	}
 }

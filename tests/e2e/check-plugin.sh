@@ -13,11 +13,10 @@
 # believes is enrolled, and nobody notices at all.
 #
 # Every case drives the real hook with the real binary and a live broker behind
-# it. The stub matrix is here too (a guard that exits non-zero, answers with
-# something that is not JSON, or returns a decision it does not understand),
-# driven through the enrolled file rather than a template rendered against a
-# stand-in: what each host does with an answer it cannot use is the host's own
-# contract, and only the installed plugin under a real agent shows it.
+# it. What the opencode plugin and pi's extension do with a guard that answers
+# badly is the Go tests' (TestPluginFailsClosed and TestPiExtensionFailsClosed in
+# internal/install), which run the same file against a stand-in guard. The stubs
+# here are the answers those do not send.
 #
 # Run as root in the e2e container.
 set -u
@@ -132,16 +131,11 @@ for API in server setup; do
   run "$plugin" guard-missing-throws
   mv "$ASIDE" "$REAL"
 
-  # The guard running and answering badly. Every one of these must fail closed
-  # but the silent one, which is how the guard says it has nothing to change.
-  withStub 'exit 3' "$plugin" guard-nonzero-throws
-  withStub 'printf %s "not json"' "$plugin" guard-garbage-throws
+  # The guard running and answering in a way the Go tests do not send.
   # The one stub that deliberately does not drain stdin, which is the whole
   # case: it answers and exits while the payload is still being written.
   rawStub 'printf %s "{\"decision\":\"deny\",\"reason\":\"refused-by-the-stub\"}"' \
     "$plugin" guard-answering-without-reading-is-obeyed
-  withStub 'printf %s ""' "$plugin" guard-silent-allows
-  withStub 'printf %s "{\"decision\":\"maybe\"}"' "$plugin" unknown-decision-throws
   # A rewrite is the one answer that changes the call, so an incomplete one has
   # to stop it: assigning nothing would run the command as the model wrote it.
   withStub 'printf %s "{\"decision\":\"rewrite\"}"' "$plugin" rewrite-without-command-throws

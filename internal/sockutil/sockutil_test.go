@@ -30,26 +30,3 @@ func TestReadLineRefusesALineOverTheLimit(t *testing.T) {
 		t.Errorf("err = %v, want ErrTooLarge", err)
 	}
 }
-
-func TestReadLineReturnsALineInsideTheLimit(t *testing.T) {
-	line, err := ReadLine(pipeWriting(t, "{\"op\":\"status\"}\nsecond line\n"), 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The first line only, without its newline.
-	if string(line) != `{"op":"status"}` {
-		t.Errorf("line = %q", line)
-	}
-}
-
-// The CLI closes its write half rather than terminating the line, so refusing
-// this would refuse every call it makes.
-func TestReadLineAcceptsALineEndedByEOF(t *testing.T) {
-	line, err := ReadLine(pipeWriting(t, `{"op":"status"}`), 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(line) != `{"op":"status"}` {
-		t.Errorf("line = %q", line)
-	}
-}

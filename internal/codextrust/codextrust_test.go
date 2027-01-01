@@ -36,54 +36,17 @@ func seconds(count int64) *int64 {
 	return new(count)
 }
 
-// registered is the command the assets register, with the flags that tell the
-// two halves apart.
-func registered(flags string) string {
+// registered is the command the tree's asset registers.
+func registered() string {
 	return "sh -c 'out=$(timeout -s KILL 8 " + hostlayout.DefaultBinDir +
-		"/faramir guard --host codex" + flags + `) && printf %s "$out" && exit 0; ` +
+		`/faramir guard --host codex) && printf %s "$out" && exit 0; ` +
 		`echo "faramir: call not made: the guard did not answer. ` +
 		`Do not make the call again: tell the operator." >&2; exit 2'`
 }
 
-// The hash faramir computes is the one Codex records, or every hook reads as
-// modified and doctor fails a host that is doing its job. Both halves, the two
-// differing only in the approval flag.
-func TestTrustHashIsWhatCodexRecords(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		command string
-		want    string
-	}{
-		{
-			name:    "the account-wide hook",
-			command: registered(" --deny-only"),
-			want:    accountHookHash,
-		},
-		{
-			name:    "the tree's hook",
-			command: registered(""),
-			want:    treeHookHash,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := trustHash(star(), handler{
-				Type: "command", Command: tc.command, Timeout: seconds(10),
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tc.want {
-				t.Errorf("hash = %s, want %s: Codex would report this hook as modified "+
-					"on every host that trusts it", got, tc.want)
-			}
-		})
-	}
-}
-
 // The assets are what an enrolment installs, so a change to either one drops
-// trust wherever it was granted. Asserted against the same two identities the
-// hash test names: the two are one claim, and a template edited without the
-// constants moving would otherwise pass here and fail on every host.
+// trust wherever it was granted, and a hash that is not the one Codex records
+// reports every trusted hook as modified.
 func TestTheShippedCodexHooksHashToWhatIsRecorded(t *testing.T) {
 	target := agentcfg.Targets["codex"]
 	for _, tc := range []struct {
@@ -174,7 +137,7 @@ func TestTrustHashNormalizesTheHookCodexParsed(t *testing.T) {
 func TestGuardHooksAreKeyedByWhereTheySit(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "hooks.json")
-	command, err := json.Marshal(registered(""))
+	command, err := json.Marshal(registered())
 	if err != nil {
 		t.Fatal(err)
 	}

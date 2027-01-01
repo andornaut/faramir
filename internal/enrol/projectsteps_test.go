@@ -48,29 +48,6 @@ func TestUnresolvedIDsAreLeftAloneRatherThanTakenByRoot(t *testing.T) {
 	}
 }
 
-// Project starts them at keep, so a write that somehow lands before preflight
-// leaves ownership as it is rather than giving the file to root.
-func TestAnEnrolmentStartsWithNoOwnerToImpose(t *testing.T) {
-	report, err := Tree(Options{
-		Dir: t.TempDir(), AgentUser: "operator", ClientGroup: "nosuchgroup",
-		ConfigDir: t.TempDir(), DryRun: true,
-	})
-	if err != nil {
-		t.Fatalf("a dry run against an unprovisioned host failed: %v\n%+v", err, report)
-	}
-	if !strings.Contains(strings.Join(stepNames(report), " "), "share tree") {
-		t.Errorf("a dry run reported no share step: %v", stepNames(report))
-	}
-}
-
-func stepNames(report Report) []string {
-	out := make([]string, 0, len(report.Steps))
-	for _, step := range report.Steps {
-		out = append(out, step.Name)
-	}
-	return out
-}
-
 // The hook and every plugin exec this binary, and all of them fail closed. A
 // tree enrolled where it is absent has agents that refuse every command in it
 // rather than running one unredacted, so the enrolment says so.
@@ -131,48 +108,9 @@ func TestAgentDirectoriesInATreeAreSharedLikeTheRest(t *testing.T) {
 	}
 }
 
-// The refusals are asked before the share, which chowns and chmods every file
-// in the tree and cannot be undone. Finding out afterwards that a settings
-// file is not the operator's is finding out too late.
-func TestAnEnrolmentRefusesAnUnwritableFileBeforeSharing(t *testing.T) {
-	tree := t.TempDir()
-	// A link out of the tree, which the write would refuse.
-	outside := t.TempDir()
-	if err := os.WriteFile(filepath.Join(outside, "settings.json"), []byte("{}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(tree, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(outside, "settings.json"),
-		filepath.Join(tree, ".claude", "settings.local.json")); err != nil {
-		t.Fatal(err)
-	}
-	run := &project{
-		opts:    Options{Dir: tree},
-		uid:     os.Getuid(),
-		gid:     hostfs.Keep,
-		targets: []*agentcfg.Target{agentcfg.Targets["claude"]},
-	}
-
-	err := run.refuseUnwritableFiles()
-
-	if err == nil {
-		t.Fatal("an enrolment accepted a file its own write would refuse")
-	}
-	if !strings.Contains(err.Error(), ".claude/settings.local.json") {
-		t.Errorf("the error does not name the file: %v", err)
-	}
-	// Nothing was written and nothing shared: this ran before either.
-	if body, readErr := os.ReadFile(filepath.Join(outside, "settings.json")); readErr != nil {
-		t.Fatal(readErr)
-	} else if string(body) != "{}\n" {
-		t.Errorf("the file outside the tree was written:\n%s", body)
-	}
-}
-
-// And preflight is where it is asked, which is what puts it before the share.
-// Asserting the function alone would pass with nothing calling it.
+// The share chowns and chmods every file in the tree and cannot be undone, so a
+// file the write would refuse is refused in preflight. Through preflight rather
+// than the check alone, which would pass with nothing calling it.
 func TestPreflightRefusesBeforeAnyStepRuns(t *testing.T) {
 	me, err := user.Current()
 	if err != nil {

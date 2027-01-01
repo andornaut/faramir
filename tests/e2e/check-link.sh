@@ -305,8 +305,7 @@ rm -f $GHDIR/hosts-link.yml
 
 # --------------------------------------------------------------------------
 head_ "3. the broker serves it"
-waitfor 25 ref_served op gh/token || bad "timed out waiting for gh/token to be served"
-asop refs 2>/dev/null | grep -q 'faramir://gh/token' \
+waitfor 25 ref_served op gh/token \
   && ok "faramir refs names the ref" \
   || bad "the ref is not being served: $(asop refs 2>&1 | tr '\n' ' ')"
 
@@ -375,29 +374,15 @@ decision=$(jq -cn --arg c "cat $GH" '{tool_name:"Bash",tool_input:{command:$c}}'
 [ "$decision" = deny ] \
   && ok "the agent's own shell is refused a read of the linked file" \
   || bad "the guard answered '$decision' for a read of the linked file, want deny"
-# And the value is still covered where a command may reach it: through the
-# broker, which is what a link is for.
-out=$(brokered /bin/sh -c "cat $GH")
-if grep -qF "$GH_VALUE" <<<"$out"; then
-  bad "a brokered read of the linked file returned the value: ${out:0:120}"
-elif grep -qF "$GH_TOKEN" <<<"$out"; then
-  ok "and a brokered read of it comes back as a token"
-else
-  note "a brokered read returned neither the value nor its token: ${out:0:120}"
-fi
 
 # The file tools are what the deny rules cover, and the linked path is in them.
 # Written by `faramir init --agent`, which the project suite ran.
 SETTINGS=/home/op/.claude/settings.json
 # Two slashes: Claude Code anchors a one-slash pattern at the settings source,
 # so a rule spelled with one asks about ~/.claude/<path> and refuses nothing.
-if [ -f "$SETTINGS" ]; then
-  grep -qF "Read(/$GH)" "$SETTINGS" \
-    && ok "the linked path is refused to the agent's file tools, reads and writes both" \
-    || bad "$SETTINGS names no rule for $GH"
-else
-  note "no $SETTINGS on this box, so the file-tool rules were not checked"
-fi
+grep -qF "Read(/$GH)" "$SETTINGS" \
+  && ok "the linked path is refused to the agent's file tools, reads and writes both" \
+  || bad "$SETTINGS names no rule for $GH"
 
 # --------------------------------------------------------------------------
 head_ "6. what doctor makes of it"
@@ -511,8 +496,7 @@ out=$(addlink gh/token $GH --type yaml --key github.com/oauth_token)
 grep -q 'already reads' <<<"$out" \
   && ok "and adding it again then says the entry is the one that is there" \
   || bad "the re-application does not say the entry was already there: ${out:0:200}"
-waitfor 25 ref_served op gh/token || bad "timed out waiting for gh/token to be served again"
-asop refs 2>/dev/null | grep -q 'faramir://gh/token' \
+waitfor 25 ref_served op gh/token \
   && ok "and the ref is served again" \
   || bad "the ref is not being served after the file was arranged again"
 
@@ -571,10 +555,9 @@ grep -q 'chmod g-r' <<<"$out" \
   && ok "and it says the file is still readable by the broker's group" \
   || bad "removal does not say what access it left behind: $out"
 
-waitfor 25 ref_not_served op gh/token || bad "timed out waiting for gh/token to stop being served"
-asop refs 2>/dev/null | grep -q 'faramir://gh/token' \
-  && bad "the ref is still being served" \
-  || ok "the ref stops being served"
+waitfor 25 ref_not_served op gh/token \
+  && ok "the ref stops being served" \
+  || bad "the ref is still being served"
 # Removing the entry is what takes the value out of the redactor, so a value
 # that is no longer linked is no longer covered.
 printf '%s\n' "$GH_VALUE" | asop redact 2>/dev/null | grep -qF "$GH_VALUE" \

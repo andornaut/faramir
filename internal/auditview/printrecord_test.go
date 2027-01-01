@@ -91,29 +91,34 @@ func TestPrintRecordWithColourPrintsTheSameRows(t *testing.T) {
 	}
 }
 
-// Rendered rather than printed: cwd, error and outcome carry text the audited
-// account chose, and an escape in one of them rewrites the operator's terminal.
-func TestPrintRecordRendersTerminalControlsInCallerText(t *testing.T) {
-	line, err := json.Marshal(map[string]any{
-		"log_id": "x", "op": "run", "cwd": "/srv\x1b[2Jwiped",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := renderRecord(t, string(line), termuitest.Plain(t))
-	if strings.Contains(got, "\x1b[2J") {
-		t.Errorf("an escape from the record reached the terminal: %q", got)
+// Every field of a record reaches a terminal escaped. The audited account chose
+// some of them, and the ones the broker chooses are included because the reader
+// is also for a log something else wrote.
+func TestPrintRecordEscapesEveryField(t *testing.T) {
+	esc := `\u001b[2J`
+	for name, record := range map[string]string{
+		"a run": `{"log_id":"id` + esc + `","op":"op` + esc + `","refused":"no` + esc + `",` +
+			`"cmd":["c` + esc + `"],"cwd":"d` + esc + `","started_in":"s` + esc + `","sudo_chdir":"u` + esc + `",` +
+			`"argv0_path":"p` + esc + `","error":"e` + esc + `","outcome":"o` + esc + `","reason":"r` + esc + `",` +
+			`"run_log_id":"l` + esc + `","env_refs":{"N` + esc + `":"v` + esc + `"},"output":"t` + esc + `",` +
+			`"from":["a` + esc + `"],"to":["b` + esc + `"],` +
+			`"redactions":[{"token":"T` + esc + `","count":1}]}`,
+		// The summary line names a file or an error only where there is no command.
+		"an edit":           `{"op":"edit","file":"f` + esc + `"}`,
+		"an error alone":    `{"op":"edit","error":"e` + esc + `"}`,
+		"an unknown answer": `{"op":"escalate","outcome_code":"z` + esc + `"}`,
+	} {
+		got := renderRecord(t, record, termuitest.Plain(t))
+		if strings.Contains(got, "\x1b") {
+			t.Errorf("%s: an escape byte reached the terminal: %q", name, got)
+		}
 	}
 }
 
-// Every field of a record reaches a terminal escaped, the ones the broker
-// chooses included: the reader is also for a log something else wrote.
-func TestPrintRecordEscapesEveryField(t *testing.T) {
-	esc := `\u001b[2J`
-	got := renderRecord(t, `{"log_id":"id`+esc+`","op":"op`+esc+`","refused":"no`+esc+`",`+
-		`"from":["a`+esc+`"],"to":["b`+esc+`"],`+
-		`"redactions":[{"token":"T`+esc+`","count":1}]}`, termuitest.Plain(t))
-	if strings.Contains(got, "\x1b") {
-		t.Errorf("an escape byte reached the terminal: %q", got)
+// A record with no field this reader knows is a blank row, not a panic: the log
+// may have been written by something else.
+func TestPrintRecordRendersAnEmptyRecordAsABlankRow(t *testing.T) {
+	if got := renderRecord(t, `{}`, termuitest.Plain(t)); got != "\n" {
+		t.Errorf("an empty record printed %q, want a blank row", got)
 	}
 }

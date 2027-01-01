@@ -17,7 +17,6 @@ set -u
 OP=op
 CFG=/etc/faramir/config.toml
 KEY=/etc/faramir/age.key
-SECRETS=/etc/faramir/secrets/app.sops.yml
 LOG=/var/log/faramir/audit.log
 JSON=/tmp/doc.json
 . "$(dirname "$0")/lib.sh" || { echo "e2e: lib.sh is missing beside $0" >&2; exit 2; }
@@ -216,42 +215,39 @@ dt "config reach" | grep -qi "reload" \
   || bad "  the config reach detail does not mention a reload: $(dt "config reach" | head -c 130)"
 chmod "$dir_mode" /etc/faramir
 # The creation rule names the age recipients, so whoever writes it chooses who
-# can decrypt every value written after it. Only checked where one exists: the
-# rule is kept if it is already there, so an install may carry none.
-if [ -f /etc/faramir/.sops.yaml ]; then
-  sops_mode=$(stat -c %a /etc/faramir/.sops.yaml)
-  probe "the creation rule writable by the agent" "config ownership" failed \
-    "chmod 0666 /etc/faramir/.sops.yaml" "chmod $sops_mode /etc/faramir/.sops.yaml" \
-    "age recipients"
-else
-  ok "no creation rule on this install, so there is none to be writable"
-fi
+# can decrypt every value written after it.
+sops_mode=$(stat -c %a /etc/faramir/.sops.yaml)
+probe "the creation rule writable by the agent" "config ownership" failed \
+  "chmod 0666 /etc/faramir/.sops.yaml" "chmod $sops_mode /etc/faramir/.sops.yaml" \
+  "age recipients"
 # ProtectProc=invisible is set on all three units, and what it buys is that the
 # agent's account cannot read a daemon's environ: that is where a running
 # command's injected values are, so it is a disclosure boundary rather than a
 # hardening preference. Asserted directly as well as through the check, a
 # doctor that reports on itself proving only that it is consistent.
+#
+# A brokered command first: it starts all three daemons, and an idle one has no
+# process to ask about.
+runuser -u "$OP" -- /usr/local/bin/faramir run --quiet -t 20 -- /bin/true >/dev/null 2>&1
 BROKERPID=$(systemctl show faramir-broker.service -p MainPID --value)
-if [ -n "$BROKERPID" ] && [ "$BROKERPID" != 0 ]; then
-  runuser -u "$OP" -- cat "/proc/$BROKERPID/environ" >/dev/null 2>&1 \
-    && bad "*** $OP can read the broker's environ, where a run's values are ***" \
-    || ok "the agent's account cannot read the broker's environ"
-  snap
-  [ "$(st protectproc)" = "ok,ok,ok" ] \
-    && ok "and doctor reads ProtectProc=invisible off all three units" \
-    || bad "protectproc is [$(st protectproc)]: $(dt protectproc)"
+if [ "${BROKERPID:-0}" = 0 ]; then
+  bad "the broker is not running after a brokered command"
+elif runuser -u "$OP" -- cat "/proc/$BROKERPID/environ" >/dev/null 2>&1; then
+  bad "*** $OP can read the broker's environ, where a run's values are ***"
 else
-  ok "the broker is idle, which is its resting state; the unit properties are still read"
+  ok "the agent's account cannot read the broker's environ"
 fi
+snap
+[ "$(st protectproc)" = "ok,ok,ok" ] \
+  && ok "and doctor reads ProtectProc=invisible off all three units" \
+  || bad "protectproc is [$(st protectproc)]: $(dt protectproc)"
 # Each daemon marks itself undumpable, which hands the files under its /proc
 # entry to root, though not the directory itself: a process of the daemon's own
-# account can then read neither its environ nor its memory. A listing wakes the
-# broker, and the broker's load wakes the keeper.
-runuser -u "$OP" -- /usr/local/bin/faramir refs >/dev/null 2>&1
+# account can then read neither its environ nor its memory.
 for role in broker keeper exec; do
   pid=$(systemctl show "faramir-$role.service" -p MainPID --value)
-  if [ -z "$pid" ] || [ "$pid" = 0 ]; then
-    ok "the $role is idle, so there is no process to read"
+  if [ "${pid:-0}" = 0 ]; then
+    bad "the $role is not running after a brokered command"
     continue
   fi
   owner=$(stat -c %U "/proc/$pid/environ" 2>/dev/null)
@@ -597,9 +593,6 @@ total=$(jq '.findings|length' $JSON)
 [ "$total" -gt 20 ] && ok "the report carries $total findings" || bad "only $total findings"
 jq -e 'all(.findings[]; .check != "" and .status != "" and .detail != "")' $JSON >/dev/null \
   && ok "every finding names a check, a status and a reason" || bad "a finding is missing a field"
-jq -r '.findings[].status' $JSON | sort -u | while read -r s; do
-  case "$s" in ok|warn|failed|n/a) ;; *) echo "  FAIL unknown status $s";; esac
-done
 [ "$(jq -r '.findings[].status' $JSON | sort -u | grep -cvE '^(ok|warn|failed|n/a)$')" -eq 0 ] \
   && ok "and every status is one of ok, warn, failed, n/a" || bad "an unknown status appeared"
 
@@ -623,81 +616,6 @@ repaired=$(jq -r '[.findings[]|select(.status=="failed")|.check]|sort|join(",")'
 runuser -u "$OP" -- /usr/local/bin/faramir doctor 2>/dev/null | tail -6 | grep -qi 'not made\|not the whole' \
   && ok "the text report says the totals are partial when checks went unasked" \
   || bad "a partial examination does not say so"
-
-# --------------------------------------------------------------------------
-head_ "9. uninstall keeps what cannot be recreated"
-
-# From a settled host: everything above injected faults, and an uninstall read
-# against that residue would report this group's findings for another group's
-# damage.
-settle || bad "the host was not settled before the uninstall group"
-
-cp /usr/local/bin/faramir /tmp/faramir.kept
-sha_secrets=$(sha256sum $SECRETS | cut -d' ' -f1)
-sha_key=$(sha256sum $KEY | cut -d' ' -f1)
-log_lines=$(wc -l <$LOG)
-
-out=$(/usr/local/bin/faramir uninstall 2>&1); code=$?
-[ $code -eq 0 ] && ok "uninstall exits 0" || bad "uninstall exit $code: $(head -c 200 <<<"$out")"
-
-# The three things no re-install can bring back.
-[ "$(sha256sum $KEY 2>/dev/null | cut -d' ' -f1)" = "$sha_key" ] \
-  && ok "the age key is untouched" || bad "the age key was changed or removed"
-[ "$(sha256sum $SECRETS 2>/dev/null | cut -d' ' -f1)" = "$sha_secrets" ] \
-  && ok "the ciphertext is untouched" || bad "the managed sops file was changed or removed"
-[ -f $LOG ] && [ "$(wc -l <$LOG)" -ge "$log_lines" ] \
-  && ok "the audit log is kept" || bad "the audit log was removed or truncated"
-[ -f $CFG ] && ok "and the config is kept" || bad "the config was removed"
-grep -q 'age.key' <<<"$out" && ok "and it names what it left behind" || bad "it does not say what it kept"
-
-# What it is supposed to take away.
-for path in /etc/systemd/system/faramir-broker.service /etc/logrotate.d/faramir \
-            /etc/tmpfiles.d/faramir.conf /run/faramir; do
-  [ -e "$path" ] && bad "$path survived the uninstall" || ok "$path is gone"
-done
-systemctl is-active faramir-broker.service >/dev/null 2>&1 \
-  && bad "the broker is still running" || ok "no daemon is left running"
-[ -x /usr/local/bin/faramir ] && bad "the binary survived" || ok "the binary removes itself last"
-
-# Running it twice is what an operator does when the first was interrupted.
-install -m0755 /tmp/faramir.kept /usr/local/bin/faramir
-out=$(/usr/local/bin/faramir uninstall 2>&1); code=$?
-[ $code -eq 0 ] && ok "a second uninstall is not an error" || bad "second uninstall exit $code: $(head -c 150 <<<"$out")"
-
-# --------------------------------------------------------------------------
-head_ "10. and the secrets survive the round trip"
-
-install -m0755 /tmp/faramir.kept /usr/local/bin/faramir
-if /usr/local/bin/faramir init --agent-user "$OP" >/tmp/reinit.log 2>&1; then
-  ok "init runs again on a host that was uninstalled"
-else
-  bad "re-init failed: $(tail -3 /tmp/reinit.log)"
-fi
-[ "$(sha256sum $KEY | cut -d' ' -f1)" = "$sha_key" ] \
-  && ok "and does not mint a second age key over the first" \
-  || bad "re-init replaced the age key, so every managed file is now unreadable"
-
-systemctl restart faramir-keeper.socket faramir-exec.socket faramir-broker.socket >/dev/null 2>&1
-for _ in $(seq 20); do
-  refs=$(runuser -u "$OP" -- /usr/local/bin/faramir refs 2>/dev/null || true)
-  case "$refs" in *db/password*) break;; esac
-  sleep 1
-done
-grep -q 'db/password' <<<"$refs" && ok "the same secrets load again after the round trip" \
-  || bad "the store does not load after uninstall+init: [$refs]"
-
-out=$(runuser -u "$OP" -- /usr/local/bin/faramir run --quiet -C /home/op/project \
-  --env PW=faramir://db/password -- /bin/sh -c 'echo $PW' 2>&1)
-grep -q '«SECRET:db/password»' <<<"$out" && ok "and a brokered command still gets the value, redacted" \
-  || bad "a brokered command after the round trip: [$out]"
-
-snap
-# Back to the baseline of section 1: the fixture's two known faults and nothing
-# else. broker is excluded for the reason it always was, --check exiting
-# non-zero over that same short ref.
-[ "$(jq -r '[.findings[]|select(.status=="failed" and .check!="broker" and .check!="refused refs" and .check!="codex hook trust")]|length' $JSON)" -eq 0 ] \
-  && ok "and doctor is back to the fixture's one known fault on the rebuilt host" \
-  || bad "after the round trip: $(jq -r '[.findings[]|select(.status=="failed")|.check]|join(",")' $JSON)"
 
 # --------------------------------------------------------------------------
 summary

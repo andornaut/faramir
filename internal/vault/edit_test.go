@@ -111,17 +111,14 @@ func TestAnEditorTheOperatorCanWriteIsRefused(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("as root every file below would be root-owned")
 	}
-	dir := t.TempDir()
-	own := filepath.Join(dir, "ed")
+	own := filepath.Join(t.TempDir(), "ed")
 	if err := os.WriteFile(own, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ResolveEditor(own); err == nil {
-		t.Error("accepted an editor owned by the account invoking sudo")
-	}
-	// The directory counts too: write there is permission to replace it.
-	if _, err := ResolveEditor(filepath.Join(dir, "missing")); err == nil {
-		t.Error("accepted an editor in a directory the operator can write")
+	// The reason as well as the refusal: a temp directory is itself world-writable,
+	// which refuses the file whoever owns it.
+	if _, err := ResolveEditor(own); err == nil || !strings.Contains(err.Error(), own+" is owned by uid") {
+		t.Errorf("an editor owned by the account invoking sudo: %v, want a refusal naming its owner", err)
 	}
 }
 

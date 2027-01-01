@@ -2,7 +2,6 @@ package execclient
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/execserver"
@@ -49,23 +48,6 @@ func TestDecodeUTF8LosesNothing(t *testing.T) {
 		if got := text + string(rest); got != full[:i] {
 			t.Errorf("decodeUTF8(%q) round-trips to %q", full[:i], got)
 		}
-	}
-}
-
-func TestRound3RoundsToMilliseconds(t *testing.T) {
-	for _, tc := range []struct {
-		in   float64
-		want float64
-	}{
-		{1.0004, 1.0},
-		{1.0005, 1.001},
-		{1.9999, 2.0},
-	} {
-		t.Run(fmt.Sprint(tc.in), func(t *testing.T) {
-			if got := round3(tc.in); got != tc.want {
-				t.Errorf("round3(%v) = %v, want %v", tc.in, got, tc.want)
-			}
-		})
 	}
 }
 

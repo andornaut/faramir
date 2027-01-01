@@ -90,14 +90,16 @@ grep -q 'without its own sandbox' /tmp/p-codex.log \
 
 # Every other agent gets the prose and nothing else.
 for a in antigravity agy opencode pi pi-roam; do
-  D=$(tree "/home/op/p-$a"); enrol "$D" --agent "$a" >"/tmp/p-$a.log" 2>&1 \
-    || bad "$a enrolment failed: $(tail -2 "/tmp/p-$a.log")"
+  D=$(tree "/home/op/p-$a"); enrol "$D" --agent "$a" >"/tmp/p-$a.log" 2>&1; code=$?
+  strays=""
   for stray in .agents/hooks.json .agents/mcp_config.json .mcp.json \
                .opencode/plugins/faramir.js opencode.json \
                .pi/extensions/faramir.ts; do
-    [ -e "$D/$stray" ] && bad "$a: $stray was written into a tree, where the guard is not"
+    [ -e "$D/$stray" ] && strays="$strays $stray"
   done
-  ok "$a: the enrolment writes the tree no agent files"
+  if [ $code -ne 0 ]; then bad "$a enrolment failed: $(tail -2 "/tmp/p-$a.log")"
+  elif [ -n "$strays" ]; then bad "$a: written into a tree, where the guard is not:$strays"
+  else ok "$a: the enrolment writes the tree no agent files"; fi
 done
 
 # Antigravity shares the project file too.
@@ -182,7 +184,7 @@ done
 # agent that starts with no guard at all.
 js=$HOME_OP/.config/opencode/plugin/faramir.js
 if ! command -v node >/dev/null 2>&1; then
-  note "no node in the image, so $(basename "$js") went unparsed"
+  bad "no node in the image, so $(basename "$js") went unparsed"
 else
   # As a module: this is ESM in a .js, which the host's Bun runtime infers and
   # node decides from the nearest package.json, of which a project has none.
@@ -289,15 +291,6 @@ if [ -n "$hook" ] && [ "$hook" != null ]; then
 else
   bad "no PreToolUse command in the antigravity hooks"
 fi
-
-# The route the refusal names is a subcommand, not a server: nothing is
-# registered for it, and it answers from any directory.
-out=$(runuser -u $OP -- sh -c "cd /home/op/p-claude && timeout 10 /usr/local/bin/faramir refs" 2>&1 | head -2)
-grep -q 'faramir://' <<<"$out" && ok "\`faramir refs\` answers in an enrolled tree" \
-  || bad "the route named by every refusal does not answer: ${out:0:120}"
-out=$(runuser -u $OP -- sh -c "cd /home/op && timeout 10 /usr/local/bin/faramir refs" 2>&1 | head -2)
-grep -q 'faramir://' <<<"$out" && ok "and in a directory nobody enrolled" \
-  || bad "the route does not answer outside an enrolled tree: ${out:0:120}"
 
 # --------------------------------------------------------------------------
 head_ "4. it merges into what the operator already had"
@@ -591,9 +584,9 @@ done
   || bad "$lost enrolment(s) reported success and are not in the record"
 # The ones that lost say so rather than exiting 0: the tree is enrolled either
 # way, and the exit code is the only thing that says it needs doing again.
-out=$(/usr/local/bin/faramir enrol --agent claude /home/op/p-conc1 2>&1)
-grep -q 'p-conc1' <<<"$out" && ok "  and a serial re-run of one of them works" \
-  || bad "  a serial enrolment after the race failed: ${out:0:110}"
+out=$(/usr/local/bin/faramir enrol --agent claude /home/op/p-conc1 2>&1); code=$?
+[ $code -eq 0 ] && ok "  and a serial re-run of one of them works" \
+  || bad "  a serial enrolment after the race exited $code: ${out:0:110}"
 for i in 1 2 3 4; do rm -rf "/home/op/p-conc$i"; done
 rm -f /tmp/conc.*.rc
 
@@ -764,14 +757,6 @@ grep -qF "$D/AGENTS.md: outdated credentials section" <<<"$out" \
   || bad "  the refusal does not name the file it left: ${out:0:140}"
 
 # Other instruction files are left alone; the shared credentials section is canonical.
-D=$(tree /home/op/p-instr-claude)
-printf '# Notes\n' > "$D/CLAUDE.md"; chown $OP:$OP "$D/CLAUDE.md"
-enrol "$D" --agent claude >/dev/null 2>&1
-grep -q '^# Credentials' "$D/AGENTS.md" && ok "claude receives canonical project credentials" \
-  || bad "the canonical credentials section is missing"
-[ "$(cat "$D/CLAUDE.md")" = '# Notes' ] && ok "another instruction file is unchanged" \
-  || bad "another instruction file was changed"
-
 # Multiple harnesses share one managed section.
 D=$(tree /home/op/p-instr-codex)
 printf '# Notes\n' > "$D/CLAUDE.md"; chown $OP:$OP "$D/CLAUDE.md"

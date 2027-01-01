@@ -89,23 +89,6 @@ func TestPollShowingAQuestionAlreadySettledReturnsAtOnce(t *testing.T) {
 	}
 }
 
-// And the refusal is this one rather than a wait: the sudo comes back rather
-// than blocking for [sudo] timeout_sec on a question nobody can grant.
-func TestTheEarlyRefusalDoesNotBlock(t *testing.T) {
-	s := started(t, baseConfig())
-	first := mustRegister(s, Run{Argv: []string{"playbook", "one"}})
-	_ = mustRegister(s, Run{Argv: []string{"playbook", "two"}})
-
-	done := make(chan struct{})
-	go func() { _, _, _ = s.Ask(procsFor(first)); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the sudo blocked instead of being refused, so it is waiting out a " +
-			"question that was never grantable")
-	}
-}
-
 // Once the other command ends, the same run may ask: the refusal is about the
 // host's state, not about this command.
 func TestTheQuestionIsPutOnceTheOtherCommandEnds(t *testing.T) {

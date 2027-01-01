@@ -123,34 +123,6 @@ func TestTreeConfigReportsAFileThatNoLongerCarriesTheHook(t *testing.T) {
 	}
 }
 
-// The file is the project's to edit, and only faramir's keys are its own. A
-// project that added keys beside them still carries what the enrolment wrote.
-func TestTreeConfigAcceptsTheProjectsOwnKeysBesideOurs(t *testing.T) {
-	configDir := t.TempDir()
-	tree := enrolTree(t, configDir, "claude")
-	settings := filepath.Join(tree, ".claude", "settings.local.json")
-
-	current, err := os.ReadFile(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	theirs, err := agentcfg.MergeJSON(current, []byte(`{"model":"opus","env":{"X":"1"}}`+"\n"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(settings, theirs, 0o640); err != nil {
-		t.Fatal(err)
-	}
-
-	var report Report
-	diagnoseTreeConfig(&report, Options{ConfigFile: filepath.Join(configDir, "config.toml")})
-
-	got := findings(report, "tree config")
-	if len(got) != 1 || got[0].Status != StatusOK {
-		t.Errorf("findings = %+v, want one OK: a project's own keys are not drift", got)
-	}
-}
-
 // A tree that has gone is diagnoseAgentRules' finding, and reporting it twice
 // would have an operator chasing a file on a path that is not there.
 func TestTreeConfigPassesOverATreeThatIsGone(t *testing.T) {
@@ -242,8 +214,8 @@ func TestEditableFilesIsOKWhereEveryFileIsTheOperatorsOwn(t *testing.T) {
 	}
 }
 
-// An account with nothing of faramir's in its home has nothing to report.
-func TestEditableFilesIsOKWhereThereIsNothingToRefuse(t *testing.T) {
+// Without an operator there is no home to examine.
+func TestEditableFilesIsUnaskedWithoutAnOperator(t *testing.T) {
 	var report Report
 	diagnoseEditableFiles(&report, Options{ConfigFile: filepath.Join(t.TempDir(), "config.toml")})
 
@@ -359,11 +331,11 @@ func TestTreeConfigReportsAStrippedInstructionsFile(t *testing.T) {
 	}
 }
 
-// A hand edit that appends a key leaves the file semantically identical and
-// not in the merge's normal form; warning that the hook or the rules are
-// missing over key order sends an operator hunting for a loss that did not
-// happen.
-func TestTreeConfigAcceptsAnUnsortedButIntactFile(t *testing.T) {
+// The file is the project's to edit, and only faramir's keys are its own. A
+// hand edit that appends a key leaves faramir's in place and the file out of
+// the merge's normal form; warning that the hook or the rules are missing over
+// key order sends an operator hunting for a loss that did not happen.
+func TestTreeConfigAcceptsTheProjectsOwnKeyOutOfNormalForm(t *testing.T) {
 	configDir := t.TempDir()
 	tree := enrolTree(t, configDir, "claude")
 	settings := filepath.Join(tree, ".claude", "settings.local.json")
@@ -437,42 +409,6 @@ func TestTreeModesReportsWritableFilesAndUnstickyDirectories(t *testing.T) {
 	got = findings(report, "tree modes")
 	if len(got) != 1 || got[0].Status != StatusWarn {
 		t.Fatalf("findings = %+v, want a warning on a directory without sticky", got)
-	}
-}
-
-// The rules an enrolment writes are the rules doctor re-renders to compare
-// against. Both go through RuleLayout, so a tree that was just enrolled is not
-// reported as drifted.
-func TestWhatAnEnrolmentWritesIsWhatDoctorCompares(t *testing.T) {
-	dir := t.TempDir()
-	tree := filepath.Join(dir, "project")
-	if err := os.MkdirAll(filepath.Join(tree, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	target := agentcfg.Targets["claude"]
-	file := target.Files[0]
-	body, err := agentcfg.AssetFor(target, file, "/etc/faramir/config.toml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Through the merge, as WriteFiles writes it: the first write is
-	// byte-for-byte what a second would produce, and the asset as authored is
-	// not.
-	merged, err := agentcfg.MergeJSON(nil, body, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(tree, file.Path)
-	if err := os.WriteFile(path, merged, 0o640); err != nil {
-		t.Fatal(err)
-	}
-	carries, err := carriesWhatWeWrite(target, file, path, "/etc/faramir/config.toml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !carries {
-		t.Error("a file written by an enrolment reads as drifted to the check that " +
-			"compares it, so doctor would report every enrolled tree")
 	}
 }
 

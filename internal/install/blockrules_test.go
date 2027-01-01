@@ -45,6 +45,10 @@ func TestEveryBlockedFormRoundTripsThroughTheRenderedConfig(t *testing.T) {
 		{Path: "/home/operator/.ssh"},
 		{Command: "op read"},
 		{Command: "sops -d"},
+		// Losing derived_from leaves the target blocked after the symlink's own
+		// entry is removed.
+		{Path: "/home/op/dotfiles/app/config.json",
+			DerivedFrom: "/home/op/.config/app/config.json", Strict: true},
 	}
 
 	body, err := agentcfg.Render("etc/config.toml.tmpl", layout)
@@ -73,8 +77,6 @@ func TestEveryBlockedFormRoundTripsThroughTheRenderedConfig(t *testing.T) {
 		}
 	}
 }
-
-// -- the doctor check -------------------------------------------------------
 
 // perInstallPaths is the entries and nothing else. The install's own
 // directories are rendered beside it as subtree rules, so adding them here

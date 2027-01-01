@@ -42,21 +42,24 @@ func TestEveryRefusalWithALogIDIsRecorded(t *testing.T) {
 	for _, probe := range []struct {
 		name    string
 		code    string
+		says    string
 		request map[string]any
 	}{
-		{"no cwd", "bad_request", map[string]any{
+		{"no cwd", "bad_request", "no cwd", map[string]any{
 			"op": "run", "cmd": []any{"/bin/true"}}},
-		{"cwd does not exist", "bad_request", map[string]any{
+		{"cwd does not exist", "bad_request", "cwd does not exist", map[string]any{
 			"op": "run", "cmd": []any{"/bin/true"}, "cwd": "/nonexistent-dir"}},
-		{"cwd is a file", "bad_request", map[string]any{
+		{"cwd is a file", "bad_request", "not a directory", map[string]any{
 			"op": "run", "cmd": []any{"/bin/true"}, "cwd": "/etc/hostname"}},
-		{"a ref nothing holds", "unknown_secret", map[string]any{
+		{"a ref nothing holds", "unknown_secret", "unknown secret ref", map[string]any{
 			"op": "run", "cmd": []any{"/bin/true"}, "cwd": "/tmp",
 			"env_refs": map[string]any{"X": "faramir://no/such/ref"}}},
 	} {
 		t.Run(probe.name, func(t *testing.T) {
 			s := newServer(t, map[string]string{"db/password": value})
+			rec := (&recorder{}).install(s)
 			response := handle(s, probe.request, peer)
+			rec.none(t)
 
 			failure, ok := response["error"].(map[string]string)
 			if !ok {
@@ -64,6 +67,9 @@ func TestEveryRefusalWithALogIDIsRecorded(t *testing.T) {
 			}
 			if failure["code"] != probe.code {
 				t.Errorf("code %q, want %q", failure["code"], probe.code)
+			}
+			if !strings.Contains(failure["message"], probe.says) {
+				t.Errorf("message %q does not say %q", failure["message"], probe.says)
 			}
 			logID, _ := response["log_id"].(string)
 			if logID == "" {

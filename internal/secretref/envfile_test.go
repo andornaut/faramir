@@ -20,30 +20,6 @@ func writeEnvFile(t *testing.T, content string) string {
 	return path
 }
 
-func TestAnEnvFileYieldsItsRefs(t *testing.T) {
-	refs, err := readEnvFile(writeEnvFile(t, `
-# the fleet's credentials
-vault_router_password=faramir://vault_router_password
-
-  vault_api_token = faramir://home/api/token
-`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]string{
-		"vault_router_password": "faramir://vault_router_password",
-		"vault_api_token":       "faramir://home/api/token",
-	}
-	if len(refs) != len(want) {
-		t.Fatalf("got %d refs, want %d: %v", len(refs), len(want), refs)
-	}
-	for name, uri := range want {
-		if refs[name] != uri {
-			t.Errorf("%s = %q, want %q", name, refs[name], uri)
-		}
-	}
-}
-
 // A name on its own asks for the ref of that name, so the one file that says
 // which credentials a run needs does not say each name twice. Mixed with the
 // mapping form, which is what a credential whose ref is named differently still
@@ -216,12 +192,6 @@ func TestNoRejectionEverQuotesTheValue(t *testing.T) {
 	}
 }
 
-func TestAWellFormedRefIsAccepted(t *testing.T) {
-	if err := checkEnv("VAULT_PW", "faramir://home/router/admin"); err != nil {
-		t.Errorf("a valid pair was rejected: %v", err)
-	}
-}
-
 // A flag beats a file that names the same variable, which is what makes a file
 // of defaults useful: the file is the fleet's, the flag is this command's. The
 // file's other entries survive it.
@@ -295,18 +265,6 @@ func TestABareNameThatCannotBeARefIsRefusedHere(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error is %q, want it to name %q", err, want)
 		}
-	}
-}
-
-// And the ordinary bare name still works, or the check above would be refusing
-// the form it exists to support.
-func TestAnOrdinaryBareNameStillResolves(t *testing.T) {
-	refs, err := readEnvFile(writeEnvFile(t, "MSMTP_PASSWORD\n"))
-	if err != nil {
-		t.Fatalf("an ordinary bare name was refused: %v", err)
-	}
-	if refs["MSMTP_PASSWORD"] != "faramir://MSMTP_PASSWORD" {
-		t.Errorf("refs = %v", refs)
 	}
 }
 

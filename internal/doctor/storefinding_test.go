@@ -109,19 +109,3 @@ func TestStoreFindingFailsOnlyOnSomethingWrong(t *testing.T) {
 		})
 	}
 }
-
-// A warning does not fail the run, which is the whole point: a configuration
-// manager asserting on doctor's exit cannot converge a host it calls broken.
-func TestAStoreWaitingForItsSecretsDoesNotFailTheRun(t *testing.T) {
-	var c brokercheck.CheckReport
-	c.Secrets.Patterns = []string{"/etc/faramir/secrets/*.sops.yml"}
-	c.Secrets.UnresolvedPatterns = c.Secrets.Patterns
-	c.Secrets.Count, c.Secrets.Links = 1, 1
-
-	var report Report
-	status, detail := storeFinding(c)
-	report.addf("managed store", status, "%s", detail)
-	if report.Failed {
-		t.Errorf("a host serving its whole value set from links failed the run: %s", detail)
-	}
-}

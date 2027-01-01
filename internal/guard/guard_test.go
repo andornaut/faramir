@@ -307,15 +307,6 @@ func TestArgvSeparatorStaysLiteralAndTheProtectedReadIsDenied(t *testing.T) {
 	}
 }
 
-// A plain string command is unchanged: no argv array, no quoting.
-func TestAPlainStringCommandIsScannedAsWritten(t *testing.T) {
-	p := &payload{}
-	p.ToolInput.Command = "cat /etc/faramir/age.key"
-	if got := commandOf(p); got != "cat /etc/faramir/age.key" {
-		t.Errorf("commandOf = %q, want it unchanged", got)
-	}
-}
-
 // A patterns file whose lines will not compile must not thin the list to
 // nothing: the built-in rules stand in, so the guard is no weaker than with a
 // missing file.

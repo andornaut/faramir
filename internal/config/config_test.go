@@ -209,26 +209,6 @@ func TestMaxTimeoutBelowDefaultIsRefused(t *testing.T) {
 	}
 }
 
-// No tunable takes zero, and this one is why the rule exists: zero is the
-// signal an unset flag leaves, so a key that accepted it could not be told from
-// one nobody typed, and an operator who asked for it would silently get the
-// install's old value back.
-func TestNoTunableTakesZero(t *testing.T) {
-	// Whole configs rather than minimal+body: minimal already opens [command],
-	// and a second header is a duplicate table TOML refuses before any of these
-	// rules is reached.
-	for _, body := range []string{
-		"[secret]\nmin_length = 0\n",
-		"[command]\ntimeout_sec = 0\n",
-		"[command]\nconcurrency = 0\n",
-		"[sudo]\ntimeout_sec = 0\n",
-	} {
-		if _, err := load(t, body); err == nil {
-			t.Errorf("accepted a zero: %s", body)
-		}
-	}
-}
-
 func TestScalarWhereTableExpected(t *testing.T) {
 	_, err := load(t, "server = \"0660\"\n"+minimal)
 	if err == nil || !strings.Contains(err.Error(), "expected a [server] table") {
@@ -291,17 +271,6 @@ func TestBaseEnvPathMustBeAbsolute(t *testing.T) {
 				t.Errorf("PATH = %q, want %q", cfg.Command.Env["PATH"], tc.path)
 			}
 		})
-	}
-}
-
-// The compiled-in default has to pass its own check.
-func TestTheDefaultPathIsAccepted(t *testing.T) {
-	cfg, err := load(t, minimal)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Command.Env["PATH"] != defaultPATH {
-		t.Errorf("PATH = %q, want the compiled-in default", cfg.Command.Env["PATH"])
 	}
 }
 

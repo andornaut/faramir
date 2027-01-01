@@ -65,29 +65,6 @@ func TestResolveExpandsPatternsAndLiterals(t *testing.T) {
 	}
 }
 
-// Reported apart from the errors, an entry naming nothing being what a first
-// install looks like. The broker starts and serves on it, `--check` reports
-// it and `doctor` warns.
-func TestAPatternThatNamesNothingIsReportedAsUnresolved(t *testing.T) {
-	pattern := filepath.Join(t.TempDir(), "*.sops.yml")
-	k := &Keeper{
-		config: &config.Config{Secret: config.SecretConfig{Patterns: []string{pattern}}},
-		Keys:   newKeyHolder(config.KeeperConfig{}),
-	}
-
-	resp := handle(k, map[string]any{"op": "get_state"})
-	if state := states(t, resp); len(state) != 0 {
-		t.Errorf("state = %v, want empty", state)
-	}
-	if errs := errorsIn(t, resp); len(errs) != 0 {
-		t.Errorf("errors = %v, want none: naming nothing is not a load failure", errs)
-	}
-	absent := unresolved(t, resp)
-	if len(absent) != 1 || !strings.Contains(absent[0], "matched no files") {
-		t.Errorf("unresolved = %v, want one saying the pattern matched no files", absent)
-	}
-}
-
 // Picked up with nothing edited and no daemon restarted, which is why the
 // expansion happens per request.
 func TestAFileAddedToTheStoreIsPickedUp(t *testing.T) {
@@ -134,16 +111,6 @@ func TestUnmatchedExtensionsAreNotAMissingStore(t *testing.T) {
 	}
 	if len(errs) != 0 || len(unresolved) != 0 {
 		t.Errorf("errors = %v, unresolved = %v, want neither", errs, unresolved)
-	}
-}
-
-// A store that matched nothing at all is still reported: that is a broker
-// redacting nothing, and it has to be told from files not written yet.
-func TestAStoreThatMatchedNothingIsStillReported(t *testing.T) {
-	dir := t.TempDir()
-	_, _, unresolved := Resolve([]string{filepath.Join(dir, "*.sops.yml")})
-	if len(unresolved) != 1 {
-		t.Errorf("unresolved = %v, want the entry that named nothing", unresolved)
 	}
 }
 

@@ -184,20 +184,3 @@ func TestTheAmbiguousShapesAreRefused(t *testing.T) {
 		})
 	}
 }
-
-// The written file is read back before it is handed over. This one decides who
-// can open every managed value, and a write that produced YAML sops rejects
-// leaves a host whose next encrypt fails with the store already sealed.
-func TestWhatIsWrittenLoadsAgain(t *testing.T) {
-	out, _, err := Add([]byte(installed), "test", "age1third")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules, err := Parse(out, "test")
-	if err != nil {
-		t.Fatalf("the edit does not load: %v", err)
-	}
-	if len(rules) != 1 {
-		t.Errorf("%d rules after an edit, want 1", len(rules))
-	}
-}

@@ -137,6 +137,9 @@ func TestGetStateReportsAFileItCannotStat(t *testing.T) {
 	if len(absent) != 1 || !strings.Contains(absent[0], missing) {
 		t.Errorf("unresolved = %v, want one naming %s", absent, missing)
 	}
+	if errs := errorsIn(t, resp); len(errs) != 0 {
+		t.Errorf("errors = %v, want none: naming nothing is not a load failure", errs)
+	}
 }
 
 // Together, so the broker cannot cache a value set under a fingerprint taken at

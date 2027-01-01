@@ -103,38 +103,22 @@ func TestARefusedDirectoryCarriesWhatIsUnderIt(t *testing.T) {
 	}
 }
 
-// The case the feature is most often for: a key on a volume that is not
-// mounted. The rules cannot depend on what is there now, because nothing
-// re-renders them when it appears, so an entry added while the volume is away
-// has to already cover what turns up inside it.
-func TestAnAbsentRefusedPathStillCoversWhatAppearsUnderIt(t *testing.T) {
-	absent := "/mnt/nothing-is-mounted-here/keys"
-	layout := layouttest.Layout()
-	layout.Blocked = configtest.RefusedAt(absent)
-
-	rules := claudeRules(layout)
-	if want := claudeRule("Read", absent); !slices.Contains(rules, want) {
-		t.Errorf("the rules do not carry %q, so a key inside it is readable "+
-			"once the volume mounts", want)
-	}
-	if !slices.Contains(pluginPatterns(layout), absent+"/*") {
-		t.Error("opencode's patterns do not reach under an absent path")
-	}
-}
-
-// And the rules are the same whether the path is there or not, or the drift
-// check re-renders a different set from the one that was written and reports
-// the difference as rules to delete.
+// The rules are the same whether the path is there or not. An entry for a key
+// on an unmounted volume has to cover what appears once it mounts, and the
+// drift check would otherwise report the difference as rules to delete.
 func TestRefusedRulesDoNotDependOnWhatIsOnDisk(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "keys")
 	layout := layouttest.Layout()
 	layout.Blocked = configtest.RefusedAt(dir)
 
-	away := claudeRules(layout)
+	render := func() []string {
+		return slices.Concat(claudeRules(layout), agyRules(layout), pluginPatterns(layout))
+	}
+	away := render()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	there := claudeRules(layout)
+	there := render()
 
 	if !slices.Equal(away, there) {
 		t.Errorf("the rules changed when the directory appeared:\nabsent:  %v\npresent: %v",
@@ -171,18 +155,6 @@ func TestRefusedPathsAreCleanedAndOrdered(t *testing.T) {
 	}
 }
 
-// An install with no blocked paths renders what it always did.
-func TestNoRefusedPathsChangeNothing(t *testing.T) {
-	layout := layouttest.Layout()
-	if !slices.Equal(claudeRules(layout), claudeRules(hostlayout.Layout{
-		ConfigDir: layout.ConfigDir, LogDir: layout.LogDir, LibexecDir: layout.LibexecDir,
-		BrokerUser: layout.BrokerUser, KeeperUser: layout.KeeperUser,
-		ExecUser: layout.ExecUser,
-	})) {
-		t.Error("a layout with no blocked paths renders different rules")
-	}
-}
-
 // A linked value joins the redactor, so the file it comes out of has to stop
 // being one the agent can simply read.
 func TestALinkedPathIsRefusedToClaudeAndThePluginHosts(t *testing.T) {
@@ -195,18 +167,6 @@ func TestALinkedPathIsRefusedToClaudeAndThePluginHosts(t *testing.T) {
 	}
 	if !slices.Contains(pluginPatterns(layout), "/home/operator/.config/gh/hosts.yml") {
 		t.Error("opencode's patterns do not carry the linked path")
-	}
-}
-
-// An install with no links renders what it always did.
-func TestNoLinksChangesNothing(t *testing.T) {
-	layout := layouttest.Layout()
-	if !slices.Equal(claudeRules(layout), claudeRules(hostlayout.Layout{
-		ConfigDir: layout.ConfigDir, LogDir: layout.LogDir, LibexecDir: layout.LibexecDir,
-		BrokerUser: layout.BrokerUser, KeeperUser: layout.KeeperUser,
-		ExecUser: layout.ExecUser,
-	})) {
-		t.Error("a layout with no links renders different rules")
 	}
 }
 
@@ -384,12 +344,14 @@ func TestADeclaredCommandReachesTheGuardAlone(t *testing.T) {
 			}
 		})
 	}
-	// The file-tool spellings carry the name and not the commands.
-	for _, rule := range claudeRules(layout) {
-		for _, word := range []string{"op", "sops"} {
-			if rule == claudeRule("Read", "**/"+word) {
-				t.Errorf("a command reached Claude Code's rules as %q", rule)
-			}
+	// The file-tool rules are what the path entry alone renders.
+	pathOnly := layout
+	pathOnly.Blocked = []config.BlockedPath{{Path: "/srv/certs/server.pem"}}
+	for name, render := range map[string]func(hostlayout.Layout) []string{
+		"Claude Code": claudeRules, "Antigravity": agyRules, "opencode": pluginPatterns,
+	} {
+		if got, want := render(layout), render(pathOnly); !slices.Equal(got, want) {
+			t.Errorf("a command reached %s's rules:\ngot  %q\nwant %q", name, got, want)
 		}
 	}
 }

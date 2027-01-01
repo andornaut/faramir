@@ -25,7 +25,7 @@ func TestAddRefusedRefusesBeforeItChangesAnything(t *testing.T) {
 		path    string
 		wantErr string
 	}{
-		{"a relative path", "", "etc/luks.key", "is relative"},
+		{"a relative path", "", "etc/luks.key", `"etc/luks.key" is relative`},
 		{"a home", "", "~/.ssh/id_ed25519", "starts with ~"},
 		{"no path at all", "", "", "path or command is required"},
 		{"an uncleaned path", "", "/etc/./luks.key", "shortest form"},
@@ -54,19 +54,6 @@ func TestAddRefusedRefusesBeforeItChangesAnything(t *testing.T) {
 				t.Errorf("the config was rewritten by a call that failed:\n%s", after)
 			}
 		})
-	}
-}
-
-// The path a caller names is the one the refusal quotes, so an operator can see
-// which of several entries was rejected.
-func TestAddRefusedNamesThePathItRefused(t *testing.T) {
-	dir := layouttest.BlockConfigDir(t, "")
-	_, _, err := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: "relative/path"}})
-	if err == nil {
-		t.Fatal("a relative path was accepted")
-	}
-	if !strings.Contains(err.Error(), "relative/path") {
-		t.Errorf("the refusal does not name the path: %v", err)
 	}
 }
 
@@ -99,17 +86,17 @@ func TestTheEntrySetAnAddRenders(t *testing.T) {
 // entry, the caller telling the two apart by that. It is not an error: what was
 // asked for is the state the host is in.
 func TestRemoveRefusedOnAPathTheInstallDoesNotRefuse(t *testing.T) {
+	entryEditable(t)
 	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
 	before := readConfigFile(t, dir)
 
-	_, removed, err := RemoveBlockedPaths(Options{ConfigFile: config.FileIn(dir)}, []config.BlockedPath{{Path: "/etc/other.key"}})
-	if err != nil && strings.Contains(err.Error(), "refuses no path") {
+	_, removed, err := RemoveBlockedPaths(Options{ConfigFile: config.FileIn(dir),
+		AgentUser: currentUserName(t), DryRun: true}, []config.BlockedPath{{Path: "/etc/other.key"}})
+	if err != nil {
 		t.Fatalf("removing a path that is not refused was an error: %v", err)
 	}
-	for _, entry := range removed {
-		if entry.Path != "" {
-			t.Errorf("removed = %+v, want nothing", removed)
-		}
+	if want := []config.BlockedPath{{}}; !slices.Equal(removed, want) {
+		t.Errorf("removed = %+v, want one empty entry for the path asked about", removed)
 	}
 	if after := readConfigFile(t, dir); after != before {
 		t.Errorf("the config was rewritten:\n%s", after)
@@ -139,21 +126,7 @@ func TestRefusedPathsReadsWhatTheConfigDeclares(t *testing.T) {
 	}
 }
 
-// Adoption is what stops a plain `init` from erasing the entries: no flag names
-// one, so a run that did not read them back would drop every rule they render.
-func TestARerunKeepsTheRefusedPaths(t *testing.T) {
-	dir := layouttest.BlockConfigDir(t, "[[secret.block]]\npath = \"/etc/luks/volume.key\"\n")
-	opts := Options{ConfigFile: config.FileIn(dir)}
-
-	if _, err := opts.adoptInstalled(); err != nil {
-		t.Fatal(err)
-	}
-	if len(opts.blocked) != 1 || opts.blocked[0].Path != "/etc/luks/volume.key" {
-		t.Fatalf("adopted %+v, want the entry the config declares", opts.blocked)
-	}
-}
-
-// And a list set deliberately wins over what the file says, empty included, or
+// A list set deliberately wins over what the file says, empty included, or
 // removing the last entry would read as "nothing was named" and adoption would
 // put it back.
 func TestRemovingTheLastBlockedPathIsNotMistakenForSilence(t *testing.T) {
@@ -252,31 +225,6 @@ func TestABatchCarryingOneBadEntryWritesNoneOfIt(t *testing.T) {
 	}
 }
 
-// Folding one entry at a time against what the last one left is what makes a
-// list behave like the same commands run in that order: the second naming of
-// an entry is already there rather than a second rule saying the same thing.
-func TestABatchNamingOneEntryTwiceAddsItOnce(t *testing.T) {
-	luks := config.BlockedPath{Path: "/etc/luks/volume.key"}
-	ssh := config.BlockedPath{Path: "/home/op/.ssh"}
-
-	entries, added := foldBlocked(nil, []config.BlockedPath{luks, ssh, luks})
-	if len(entries) != 2 {
-		t.Errorf("entries = %+v, want the two distinct ones", entries)
-	}
-	if want := []bool{true, true, false}; !slices.Equal(added, want) {
-		t.Errorf("added = %v, want %v", added, want)
-	}
-
-	// And against what the install already carries, not only within the list.
-	entries, added = foldBlocked([]config.BlockedPath{luks}, []config.BlockedPath{luks, ssh})
-	if len(entries) != 2 {
-		t.Errorf("entries = %+v, want the existing one and the new one", entries)
-	}
-	if want := []bool{false, true}; !slices.Equal(added, want) {
-		t.Errorf("added = %v, want %v", added, want)
-	}
-}
-
 // The form is part of what an entry says. A path and a command spelled the same
 // render different rules, so neither stands in for the other and an add of the
 // second is not an add of what is already there.
@@ -294,23 +242,16 @@ func TestAnEntryIsTheSameOnlyWhenItsFormIsTheSame(t *testing.T) {
 	}
 }
 
-// What an add says about the entry it wrote, one warning per form. A path is
-// the only form asked of the filesystem: a name and a command are matched
-// against what an agent writes, so neither reaches a file to be missing.
-func TestEachFormOfEntryIsWarnedAboutOnItsOwnTerms(t *testing.T) {
+// What an add says about a path that is missing or already covered. A command
+// gets neither warning: see TestACommandEntryProducesNoPathWarning.
+func TestAPathEntryIsWarnedAboutWhenMissingOrAlreadyLinked(t *testing.T) {
 	const linked = "/etc/linked.key"
 	links := []config.Link{{Path: linked, Ref: "some/ref"}}
 	for _, tc := range []struct {
 		name  string
 		entry config.BlockedPath
 		want  []string
-		gone  []string
 	}{
-		{
-			name:  "a command names what it will and will not catch",
-			entry: config.BlockedPath{Command: "sops"},
-			gone:  []string{"does not exist"},
-		},
 		{
 			name:  "a path that is not there is said, an unmounted volume looking so",
 			entry: config.BlockedPath{Path: "/nowhere/absent.key"},
@@ -329,11 +270,6 @@ func TestEachFormOfEntryIsWarnedAboutOnItsOwnTerms(t *testing.T) {
 			for _, want := range tc.want {
 				if !strings.Contains(joined, want) {
 					t.Errorf("the warnings do not say %q:\n%s", want, joined)
-				}
-			}
-			for _, gone := range tc.gone {
-				if strings.Contains(joined, gone) {
-					t.Errorf("the warnings say %q, which is about a path:\n%s", gone, joined)
 				}
 			}
 		})

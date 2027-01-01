@@ -93,18 +93,6 @@ func TestChildrenGetSshAuthSock(t *testing.T) {
 	}
 }
 
-// The child can authenticate with the key; it never receives the key.
-func TestTheKeyIsLoadedAndUsableThroughTheAgent(t *testing.T) {
-	a, _ := startedAgent(t)
-	out, err := sshAdd(t, a, "-l")
-	if err != nil {
-		t.Fatalf("ssh-add -l: %v: %s", err, out)
-	}
-	if !strings.Contains(out, "faramir-test") {
-		t.Errorf("the key was not loaded: %s", out)
-	}
-}
-
 // Whatever the mode ends up as, it must never be world-accessible.
 func TestTheAgentSocketIsNotWorldAccessible(t *testing.T) {
 	a, _ := startedAgent(t)

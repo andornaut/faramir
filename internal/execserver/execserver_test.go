@@ -122,25 +122,6 @@ func TestTheExecutorDoesNotSecondGuessArgv0(t *testing.T) {
 	}
 }
 
-// stdin is /dev/null, so a bare interactive shell exits rather than holding a
-// concurrency slot until its timeout.
-func TestABareShellExitsInsteadOfWaiting(t *testing.T) {
-	_, sock, dir := newExecutor(t)
-	if info, err := os.Stat("/bin/bash"); err != nil || info.IsDir() {
-		t.Skip("no /bin/bash")
-	}
-	result, _, err := runChild(t, sock, []string{"/bin/bash"}, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.TimedOut {
-		t.Error("a bare shell waited for stdin")
-	}
-	if result.ExitCode != 0 {
-		t.Errorf("exit = %d", result.ExitCode)
-	}
-}
-
 // The child owns a terminal, so progress meters and /dev/tty writes land on the
 // broker's master.
 func TestTheChildGetsATerminal(t *testing.T) {

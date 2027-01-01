@@ -79,19 +79,6 @@ func TestAMergeWithNoRecordRemovesNothing(t *testing.T) {
 	}
 }
 
-// A rule still backed by an entry is rendered again, so it is in both the
-// record and this run's output and stays put.
-func TestAMergeKeepsARuleItStillRenders(t *testing.T) {
-	rule := `Read(**/id_rsa)`
-	merged, err := MergeJSON(settings(rule), settings(rule), []string{rule})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := denyList(t, merged); !slices.Contains(got, rule) {
-		t.Errorf("a rule this run renders was removed: %v", got)
-	}
-}
-
 // The record round-trips, and an entry that renders nothing is dropped rather
 // than left empty.
 func TestTheWrittenRecordRoundTripsPerFile(t *testing.T) {
@@ -271,18 +258,6 @@ func TestRecordingRulesRefusesToClobberAnotherRun(t *testing.T) {
 		if len(written[path]) == 0 {
 			t.Errorf("%s lost its entry: %v", path, written)
 		}
-	}
-}
-
-// A first run writes the file rather than editing it, so there is nothing to
-// expect and nothing to refuse.
-func TestRecordingRulesWritesAFirstRecord(t *testing.T) {
-	dir := t.TempDir()
-	if err := recordWrittenRules(dir, "/home/op/.claude/settings.json", []string{"a"}); err != nil {
-		t.Fatalf("a first record was refused: %v", err)
-	}
-	if got := ReadWrittenRules(dir); len(got) != 1 {
-		t.Errorf("readWrittenRules = %v, want the one entry", got)
 	}
 }
 

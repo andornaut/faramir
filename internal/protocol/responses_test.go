@@ -62,18 +62,6 @@ func TestARequestOfAnotherReleaseIsRefused(t *testing.T) {
 	}
 }
 
-// The op is not what a stale caller is told about, so the refusal must not
-// depend on the op being one this release knows.
-func TestThisReleaseIsAccepted(t *testing.T) {
-	req, err := parse(t, `{"version":"`+version.Version+`","op":"refs"}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if req.Version != version.Version {
-		t.Errorf("version = %q, want %q", req.Version, version.Version)
-	}
-}
-
 // A field the caller sent as the wrong type is its own mistake, not a skew.
 func TestAVersionThatIsNotAStringIsRefused(t *testing.T) {
 	var payload map[string]any

@@ -124,12 +124,6 @@ func exec(t *testing.T, s *Server, request map[string]any) protocol.Response {
 	if _, ok := request["cwd"]; !ok {
 		request["cwd"] = os.TempDir()
 	}
-	return execAsGiven(t, s, request)
-}
-
-// The request verbatim, for the tests that are about the cwd itself.
-func execAsGiven(t *testing.T, s *Server, request map[string]any) protocol.Response {
-	t.Helper()
 	if _, ok := request["op"]; !ok {
 		request["op"] = "run"
 	}
@@ -250,35 +244,7 @@ func TestUnknownAndRefusedRefsAreDistinguished(t *testing.T) {
 	}
 }
 
-// A ref that cannot be resolved must not reach the executor at all.
-func TestABadRefStopsTheCommandRunning(t *testing.T) {
-	s, rec := execServer(t)
-	exec(t, s, map[string]any{
-		"cmd": []any{"true"}, "env_refs": map[string]any{"X": "faramir://nope"},
-	})
-	rec.none(t)
-}
-
 // -- cwd --------------------------------------------------------------------
-
-// Nothing to default to: a brokered command runs where its caller was.
-func TestARequestWithNoCwdIsRefused(t *testing.T) {
-	s, rec := execServer(t)
-	r := execAsGiven(t, s, map[string]any{"cmd": []any{"true"}})
-	if code := errorCode(t, r); code != "bad_request" {
-		t.Fatalf("code = %q", code)
-	}
-	rec.none(t)
-}
-
-func TestAMissingCwdIsRefusedBeforeAnythingRuns(t *testing.T) {
-	s, rec := execServer(t)
-	r := exec(t, s, map[string]any{"cmd": []any{"true"}, "cwd": "/definitely/not/here"})
-	if code := errorCode(t, r); code != "bad_request" {
-		t.Fatalf("code = %q", code)
-	}
-	rec.none(t)
-}
 
 // A cwd the broker cannot stat is handed to the executor anyway: the executor's
 // uid enters the directory and can hold traversal the broker does not, which is
@@ -313,8 +279,7 @@ func TestACwdTheBrokerCannotStatIsLeftToTheExecutor(t *testing.T) {
 
 // -- the concurrency limit --------------------------------------------------
 
-// Blocked rather than queued. max_concurrency is 2 in the test config, so the
-// third request in flight is the one told.
+// Refused rather than queued.
 func TestOverTheConcurrencyLimitIsRefusedAsBusy(t *testing.T) {
 	s := newServer(t, map[string]string{"a/b": goodValue})
 
@@ -332,7 +297,7 @@ func TestOverTheConcurrencyLimitIsRefusedAsBusy(t *testing.T) {
 			exec(t, s, map[string]any{"cmd": []any{"true"}})
 		})
 	}
-	// Both slots are held before the next request is made.
+	// Every slot is held before the next request is made.
 	for range s.Config.Command.Concurrency {
 		<-entered
 	}

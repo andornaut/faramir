@@ -40,81 +40,6 @@ func TestSummariseSaysSomethingForARedact(t *testing.T) {
 	}
 }
 
-// A timed-out command's exit code says nothing useful.
-func TestOutcomeReportsATimeout(t *testing.T) {
-	label, failed := outcome(rec(t, `{"log_id":"x","op":"run","exit_code":0,"timed_out":true}`))
-	if label != "timed out" || !failed {
-		t.Errorf("outcome = (%q, %v), want (timed out, true)", label, failed)
-	}
-}
-
-// A run killed because its caller went. The record is the whole of what is
-// reported -- the response went to a connection that had closed -- and read as
-// a bare "exit 137" it says a signal without saying who sent it, which is the
-// one thing this row is for.
-func TestOutcomeReportsACallerThatWent(t *testing.T) {
-	label, failed := outcome(rec(t, `{"log_id":"x","op":"run","exit_code":137,"abandoned":true}`))
-	if label != "caller gone" || !failed {
-		t.Errorf("outcome = (%q, %v), want (caller gone, true)", label, failed)
-	}
-	// And a timeout is still a timeout: both end in a killed process, and only
-	// one of them is the command taking too long.
-	label, _ = outcome(rec(t, `{"log_id":"x","op":"run","exit_code":137,"timed_out":true}`))
-	if label != "timed out" {
-		t.Errorf("outcome = %q, want timed out", label)
-	}
-	// An ordinary ending is untouched.
-	if label, failed := outcome(rec(t, `{"log_id":"x","op":"run","exit_code":0}`)); failed ||
-		!strings.Contains(label, "0") {
-		t.Errorf("outcome = (%q, %v), want a clean exit", label, failed)
-	}
-}
-
-// A refused request never reached a command, so it has no exit code. The
-// listing has to say so: the alternative renders it as a command that ran and
-// produced nothing, which is a different event.
-func TestOutcomeReportsTheRefusalCode(t *testing.T) {
-	for _, code := range []string{"no_audit"} {
-		record := rec(t, `{"log_id":"x","op":"run","cmd":["/bin/true"],`+
-			`"refused":"`+code+`","error":"why"}`)
-		label, failed := outcome(record)
-		if label != code || !failed {
-			t.Errorf("outcome = (%q, %v), want (%s, true)", label, failed, code)
-		}
-		// The code is what the caller was answered with, so the row can be
-		// scanned for it and matched against what the agent reported.
-		if line := summarise(record, termuitest.Plain(t)); !strings.Contains(line, code) {
-			t.Errorf("the listing does not name the refusal: %s", line)
-		}
-	}
-}
-
-// The broker also records a request that failed without being refused: the
-// program would not resolve, or the executor was lost after the child was
-// spawned. Neither carries an exit code either.
-func TestOutcomeReportsAFailureWithNoExitCode(t *testing.T) {
-	for _, body := range []string{
-		`{"log_id":"x","op":"run","cmd":["/bin/nope"],"error":"no such program"}`,
-	} {
-		label, failed := outcome(rec(t, body))
-		if label != "failed" || !failed {
-			t.Errorf("outcome = (%q, %v), want (failed, true): %s", label, failed, body)
-		}
-	}
-}
-
-// A record that ran keeps its exit code, and a redact has no outcome at all:
-// neither is what the two branches above are for.
-func TestOutcomeLeavesTheOrdinaryRecordsAlone(t *testing.T) {
-	label, failed := outcome(rec(t, `{"log_id":"x","op":"run","exit_code":0,"duration_sec":1}`))
-	if label != "exit 0 1.00s" || failed {
-		t.Errorf("outcome = (%q, %v), want (exit 0 1.00s, false)", label, failed)
-	}
-	if label, failed := outcome(rec(t, `{"log_id":"x","op":"redact","input_bytes":10}`)); label != "" || failed {
-		t.Errorf("a redact was given an outcome: (%q, %v)", label, failed)
-	}
-}
-
 // Padding counts escape bytes as width.
 func TestPaintOutcomePadsBeforeColouring(t *testing.T) {
 	record := rec(t, `{"log_id":"x","op":"run","exit_code":0}`)
@@ -153,17 +78,40 @@ func TestSummariseKeepsTheColumnsApartForALongRefusalCode(t *testing.T) {
 	}
 }
 
-// A command that has started and not ended reads as started. Blank in that
-// column would render it as a command that ran and did nothing, which is the one
-// reading the listing must not offer, and "running" would claim of a log read
-// later that the command is still going.
-func TestAStartedExecReadsAsStarted(t *testing.T) {
-	label, failed := outcome(map[string]any{"op": "run_started", "cmd": []any{"playbook"}})
-	if label != "started" {
-		t.Errorf("outcome = %q, want started", label)
-	}
-	if failed {
-		t.Error("a command that has only started is painted as a failure")
+// What the outcome column says for each way a record can end, and whether the
+// row is painted as a failure.
+func TestTheOutcomeNamesHowARecordEnded(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		record string
+		want   string
+		failed bool
+	}{
+		// Blank would read as a command that ran and did nothing, and "running"
+		// would claim of a log read later that the command is still going.
+		{"a start with no ending yet",
+			`{"op":"run_started","cmd":["playbook"]}`, "started", false},
+		{"a clean exit", `{"op":"run","exit_code":0,"duration_sec":1}`, "exit 0 1.00s", false},
+		{"a non-zero exit", `{"op":"run","exit_code":3}`, "exit 3", true},
+		{"a redact, which ran nothing", `{"op":"redact","input_bytes":10}`, "", false},
+		// The exit code of a killed command does not say who killed it.
+		{"a timeout", `{"op":"run","exit_code":0,"timed_out":true}`, "timed out", true},
+		{"a caller that went", `{"op":"run","exit_code":137,"abandoned":true}`, "caller gone", true},
+		// Neither of these has an exit code, and without one a row would read as a
+		// command that ran and produced nothing.
+		{"a refusal, by the code the caller was answered with",
+			`{"op":"run","cmd":["/bin/true"],"refused":"no_audit","error":"why"}`, "no_audit", true},
+		{"a failure before any exit",
+			`{"op":"run","cmd":["/bin/nope"],"error":"no such program"}`, "failed", true},
+		// A record written before the answer code existed.
+		{"an answer with no code",
+			`{"op":"escalate","approved":false,"outcome":"refused by root"}`, "rejected", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if label, failed := outcome(rec(t, tc.record)); label != tc.want || failed != tc.failed {
+				t.Errorf("outcome = (%q, %v), want (%q, %v)", label, failed, tc.want, tc.failed)
+			}
+		})
 	}
 }
 
@@ -199,16 +147,5 @@ func TestEachAnswerReadsAsItsOwnEnding(t *testing.T) {
 				t.Errorf("failed = %v, want %v", failed, tc.failed)
 			}
 		})
-	}
-}
-
-// A record written before the code existed still reads: the boolean is what it
-// carried, and a listing over a log that spans an upgrade must not blank half of
-// its rows.
-func TestAnAnswerWithNoCodeStillReads(t *testing.T) {
-	if label, failed := outcome(map[string]any{
-		"op": "escalate", "approved": false, "outcome": "refused by root",
-	}); label != "rejected" || !failed {
-		t.Errorf("outcome = (%q, %v), want (rejected, true)", label, failed)
 	}
 }

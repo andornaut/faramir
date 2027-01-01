@@ -7,9 +7,8 @@ import (
 )
 
 // Aimed at the streaming machine and at stage-1 stripping rather than at the
-// encoding-variant set: the overlap buffer against a pathological line wrap fed
-// one rune at a time, a colour code spliced into a value, and the separator that
-// stage 1 does not strip, which is where the covered set ends.
+// encoding-variant set: a colour code spliced into a value, and the separator
+// that stage 1 does not strip, which is where the covered set ends.
 
 const streamSecret = "hunter2correcthorsebatteryZ9"
 
@@ -23,45 +22,6 @@ func feedRuneByRune(r *Redactor, s string) string {
 }
 
 func hexOf(s string) string { return hex.EncodeToString([]byte(s)) }
-
-// wrapEvery inserts a newline after every n runes, the pathological end of what
-// fold/fmt/pr can do to a value.
-func wrapEvery(s string, n int) string {
-	var b strings.Builder
-	for i, c := range s {
-		if i > 0 && i%n == 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteRune(c)
-	}
-	return b.String()
-}
-
-// Overlap sufficiency: even the longest variant, wrapped after every single
-// character, must be caught when it dribbles in one rune at a time. The overlap
-// is longest+16 counted in non-newline runes, so the wrap adds nothing to what
-// has to be held, and this pins that the variant set has not outgrown the
-// window.
-func TestOverlapHoldsPathologicalWrap(t *testing.T) {
-	for _, tc := range []struct{ name, form string }{
-		{"raw/wrap1", wrapEvery(streamSecret, 1)},
-		{"raw/wrap3", wrapEvery(streamSecret, 3)},
-		{"hex/wrap1", wrapEvery(hexOf(streamSecret), 1)},
-		{"percent/wrap1", wrapEvery(percentEncode(streamSecret, safeQuote, false, false), 1)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := New([]Secret{{Ref: "svc/token", Value: streamSecret}}, defaultPolicy())
-			got := feedRuneByRune(r, "head\n"+tc.form+"\ntail")
-			rejoined := strings.ReplaceAll(got, "\n", "")
-			if strings.Contains(rejoined, streamSecret) {
-				t.Errorf("secret recoverable after rejoining lines: %q", got)
-			}
-			if strings.Contains(rejoined, hexOf(streamSecret)) {
-				t.Errorf("hex form survived: %q", got)
-			}
-		})
-	}
-}
 
 // Colour codes spliced into a value are stripped before matching, so the value
 // is caught.

@@ -57,21 +57,6 @@ func TestReadAnswerReturnsWhatItRead(t *testing.T) {
 	}
 }
 
-// A re-ask does not throw away what was typed against the prompt it is
-// re-asking. The flush is for input that predates the question; after the first
-// prompt there is none, and flushing again eats the answer to a blank line typed
-// ahead of it.
-func TestARetryKeepsWhatWasTypedAfterThePrompt(t *testing.T) {
-	original := answers
-	t.Cleanup(func() { answers = original })
-	// One burst: a stray newline, then the answer behind it.
-	answers = bufio.NewReader(strings.NewReader("\ny\n"))
-	line, state := ReadLines(termui.Palette{}).Answer(time.Now().Add(time.Minute), nil)
-	if state != Answered || !termui.Approves(line) {
-		t.Errorf("the wait gave (%q, %v), want the y behind the blank line", line, state)
-	}
-}
-
 // The flush reaches the terminal's queue, and a line the reader has already
 // taken off it is out of that reach: held between its read and its send, it
 // lands on the next question the moment one is asked. An approval nobody typed

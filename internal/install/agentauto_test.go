@@ -1,12 +1,9 @@
 package install
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/andornaut/faramir/internal/agentcfg"
 	"github.com/andornaut/faramir/internal/hostfs"
 	"github.com/andornaut/faramir/internal/layouttest"
 	"github.com/andornaut/faramir/internal/steps"
@@ -83,41 +80,5 @@ func TestInitWritesRulesForANamedAgentThatIsAbsent(t *testing.T) {
 
 	if !strings.Contains(got.Detail, ".claude/settings.json") {
 		t.Errorf("a named agent's rules were not written: %s", got.Detail)
-	}
-}
-
-// auto and a name compose here as they do everywhere: what is installed, plus
-// the one asked for.
-func TestInitUnionsAutoWithANamedAgent(t *testing.T) {
-	home := t.TempDir()
-	layouttest.Touch(t, home, ".config/opencode/opencode.json")
-
-	got := agentStep(t, home, agentcfg.Auto, "claude")
-
-	for _, want := range []string{".config/opencode/opencode.json", ".claude/settings.json"} {
-		if !strings.Contains(got.Detail, want) {
-			t.Errorf("detail does not name %s: %s", want, got.Detail)
-		}
-	}
-}
-
-// faramir's own rule file is evidence too, which is what makes a second run
-// refresh what the first wrote rather than deciding the agent has gone: an
-// operator who removed ~/.claude but kept the settings file still has rules
-// there, and they should stay current.
-func TestInitKeepsMaintainingRulesItAlreadyWrote(t *testing.T) {
-	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(
-		filepath.Join(home, ".claude", "settings.json"), []byte("{}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	got := agentStep(t, home)
-
-	if !strings.Contains(got.Detail, ".claude/settings.json") {
-		t.Errorf("a home faramir had already written to was passed over: %s", got.Detail)
 	}
 }

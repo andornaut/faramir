@@ -41,6 +41,15 @@ func TestPrintOutcomeSaysHowTheRunEnded(t *testing.T) {
 			absent: []string{"failed", "timed out"},
 		},
 		{
+			// Failed the instant it was approved, which the total alone would read as
+			// fifty seconds of running.
+			name: "a run that was nearly all waiting",
+			outcome: escalation.Outcome{
+				LogID: "log-8", ExitCode: new(1), DurationSec: 50.52, WaitedSec: 50.51,
+			},
+			want: []string{"log-8 exited 1 in 0.0s", "50.5s total"},
+		},
+		{
 			// Under a second is not worth a clause: every approved run waits a little.
 			name: "an escalation answered at once",
 			outcome: escalation.Outcome{
@@ -89,26 +98,5 @@ func TestPrintOutcomeSaysHowTheRunEnded(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// The number the operator is reading for is how long the command took, and a
-// run blocked on its own escalation makes that the one number the line did not
-// carry: the reader had to subtract. This asserts the subtraction is done.
-func TestTheOutcomeLeadsWithTheRunTimeRatherThanTheWallClock(t *testing.T) {
-	// A script that failed the instant it was approved, after fifty seconds
-	// waiting for a yes. It ran for no time at all, and "after 50.5s" said the
-	// opposite.
-	out, _ := testio.CaptureStdout(t, func() int {
-		PrintOutcome(escalation.Outcome{
-			LogID: "log-8", ExitCode: new(1), DurationSec: 50.52, WaitedSec: 50.51,
-		}, termui.Palette{})
-		return 0
-	})
-	if !strings.Contains(out, "exited 1 in 0.0s") {
-		t.Errorf("the run time does not lead: %q", out)
-	}
-	if !strings.Contains(out, "50.5s total") {
-		t.Errorf("the total is gone, and the timeout is enforced against it: %q", out)
 	}
 }

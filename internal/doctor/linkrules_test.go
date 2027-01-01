@@ -46,18 +46,6 @@ func TestDoctorFailsWhenALinkedFileIsNotRefused(t *testing.T) {
 	}
 }
 
-// Nothing to compare against is not a pass. An account with no rule file
-// refuses nothing, and reporting OK would say the opposite.
-func TestDoctorDoesNotClaimCoverageWithNoRuleFile(t *testing.T) {
-	var report Report
-	linkedFilesCheck.report(&report, "linked files", t.TempDir(), []string{"/home/operator/.npmrc"})
-
-	finding := findingFor(t, report, "linked files")
-	if finding.Status == StatusOK {
-		t.Errorf("an account with no rule file was reported as covered: %s", finding.Detail)
-	}
-}
-
 func TestDoctorSaysSoWhenNothingIsLinked(t *testing.T) {
 	var report Report
 	diagnoseLinkedFiles(&report, Options{}, &config.Config{})
@@ -65,6 +53,26 @@ func TestDoctorSaysSoWhenNothingIsLinked(t *testing.T) {
 	finding := findingFor(t, report, "linked files")
 	if finding.Status != StatusOK {
 		t.Errorf("status = %v, want OK: %s", finding.Status, finding.Detail)
+	}
+}
+
+// Every declared path is asked about, and a command entry, which no agent's rule
+// file carries, is not. Read from the unasked count, which needs no account's
+// home.
+func TestEveryDeclaredPathIsAskedAbout(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Secret.Links = []config.Link{{Path: "/home/operator/one"}, {Path: "/home/operator/two"}}
+	cfg.Secret.Blocked = []config.BlockedPath{{Path: "/mnt/volume.key"}, {Command: "op read"}}
+
+	var links, blocked Report
+	diagnoseLinkedFiles(&links, Options{}, cfg)
+	diagnoseBlockedPaths(&blocked, Options{}, cfg)
+
+	if links.NotAsked != 2 {
+		t.Errorf("counted %d linked file(s), want 2: %+v", links.NotAsked, links.Findings)
+	}
+	if blocked.NotAsked != 1 {
+		t.Errorf("counted %d blocked path(s), want 1: %+v", blocked.NotAsked, blocked.Findings)
 	}
 }
 

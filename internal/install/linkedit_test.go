@@ -138,24 +138,25 @@ func TestTheEntryAnAddFindsUnderItsRef(t *testing.T) {
 // converge. What it re-applies is the grant and the rules, which is why it is
 // not answered by doing nothing at all.
 func TestAddLinkTakesTheSameEntryTwice(t *testing.T) {
-	present := filepath.Join(t.TempDir(), "hosts.yml")
-	if err := os.WriteFile(present, []byte("token: a-long-secret-value\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\npath = \""+present+"\"\n"+
+	entryEditable(t)
+	// An absent file, as in a home not mounted yet: a present one is read as the
+	// broker's account, which a test does not have.
+	absent := filepath.Join(t.TempDir(), "hosts.yml")
+	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\npath = \""+absent+"\"\n"+
 		"type = \"yaml\"\nkey = \"token\"\n")
 
-	_, added, err := AddLink(Options{ConfigFile: config.FileIn(dir)}, config.Link{
-		Ref: "gh/token", Path: present, Type: secretlink.KindYAML, Key: "token"})
+	report, added, err := AddLink(Options{ConfigFile: config.FileIn(dir),
+		AgentUser: currentUserName(t), DryRun: true}, config.Link{
+		Ref: "gh/token", Path: absent, Type: secretlink.KindYAML, Key: "token"})
 
+	if err != nil {
+		t.Fatalf("the same entry twice was refused: %v", err)
+	}
 	if added {
 		t.Error("added = true, want the entry recognised as one this install carries")
 	}
-	// What follows needs the service accounts, so an unprivileged run stops
-	// somewhere in the steps. What it must not do is refuse the entry as a
-	// redefinition of itself.
-	if err != nil && strings.Contains(err.Error(), "already defines") {
-		t.Errorf("the same entry twice was refused as a redefinition: %v", err)
+	if warnings := strings.Join(report.Warnings, "\n"); !strings.Contains(warnings, absent+" does not exist") {
+		t.Errorf("the absent file is not reported:\n%s", warnings)
 	}
 }
 
@@ -163,13 +164,15 @@ func TestAddLinkTakesTheSameEntryTwice(t *testing.T) {
 // entry, the caller telling the two apart by that. It is not an error: what was
 // asked for is the state the host is in.
 func TestRemoveLinkOnARefTheInstallDoesNotCarry(t *testing.T) {
+	entryEditable(t)
 	dir := writeLinkConfig(t, "[[secret.link]]\nref = \"gh/token\"\n"+
 		"path = \"/home/operator/.config/gh/hosts.yml\"\ntype = \"yaml\"\nkey = \"token\"\n")
 	before := readConfigFile(t, dir)
 
-	_, removed, err := RemoveLink(Options{ConfigFile: config.FileIn(dir)}, "no/such-ref")
+	_, removed, err := RemoveLink(Options{ConfigFile: config.FileIn(dir),
+		AgentUser: currentUserName(t), DryRun: true}, "no/such-ref")
 
-	if err != nil && strings.Contains(err.Error(), "names no link") {
+	if err != nil {
 		t.Fatalf("removing a ref the config does not name was an error: %v", err)
 	}
 	if removed.Ref != "" {

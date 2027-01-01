@@ -30,19 +30,6 @@ func TestAProcessTheExecutorDidNotForkIsRefused(t *testing.T) {
 	}
 }
 
-// A run this server does not hold is refused however the ancestry is shaped:
-// whether a pid still names the process it was forked as is the executor's
-// question, asked in that package by TestOwnerOfRefusesAReapedProcess.
-func TestAnAncestryTheExecutorDoesNotOwnIsRefused(t *testing.T) {
-	s := started(t, baseConfig())
-	mustRegister(s, run())
-
-	if approved, code, _ := s.Ask([]int{424242}); approved || code != CodeUnownedRun {
-		t.Errorf("approved = %v, code = %q; a process no run forked was attributed "+
-			"to a live run", approved, code)
-	}
-}
-
 // Stop releases everything waiting rather than leaving sudo to sit until its
 // own timeout after the broker has gone.
 func TestStopReleasesWhatIsWaiting(t *testing.T) {

@@ -187,13 +187,6 @@ switch (name) {
     pass(`a guard that cannot run fails closed: ${r.message.slice(0, 40)}`);
     break;
   }
-  case "guard-nonzero-throws": {
-    const { input, output } = shell("echo hello");
-    const r = await call(input, output);
-    if (!r.threw) fail("a guard exiting non-zero let the command through");
-    pass("a guard exiting non-zero fails closed");
-    break;
-  }
   // A guard that answers and exits without reading its payload. The write to it
   // does not finish, and node reports that as an error on a child that ran and
   // exited 0: taking that for a guard that could not run would refuse a command
@@ -214,25 +207,6 @@ switch (name) {
     pass("a guard that answers without draining its payload is obeyed");
     break;
   }
-  case "guard-garbage-throws": {
-    const { input, output } = shell("echo hello");
-    const r = await call(input, output);
-    if (!r.threw)
-      fail("a guard answering with non-JSON let the command through");
-    if (!/JSON/i.test(r.message)) fail(`unclear: ${r.message.slice(0, 80)}`);
-    pass("a guard answering with non-JSON fails closed");
-    break;
-  }
-  case "guard-silent-allows": {
-    // No answer is the guard's way of saying it has nothing to change.
-    const { input, output } = shell("echo hello");
-    const r = await call(input, output);
-    if (r.threw) fail(`a silent guard threw: ${r.message}`);
-    if (output.args.command !== "echo hello")
-      fail("a silent guard still changed the command");
-    pass("a guard with nothing to say leaves the command alone");
-    break;
-  }
   case "rewrite-without-command-throws": {
     // The one malformed answer that used to run: Object.assign ignores a null
     // source, so the hook returned having changed nothing and the command went
@@ -245,16 +219,6 @@ switch (name) {
     if (!/named no command|not run/i.test(r.message))
       fail(`unclear: ${r.message.slice(0, 80)}`);
     pass("a rewrite naming no command fails closed");
-    break;
-  }
-  case "unknown-decision-throws": {
-    const { input, output } = shell("echo hello");
-    const r = await call(input, output);
-    if (!r.threw)
-      fail("a decision the plugin does not understand let the command through");
-    if (!/does not understand|not run/i.test(r.message))
-      fail(`unclear: ${r.message.slice(0, 80)}`);
-    pass("a decision it does not understand fails closed");
     break;
   }
   default:

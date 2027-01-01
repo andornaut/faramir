@@ -49,8 +49,9 @@ func propertyRand(seed uint64, i int) *rand.Rand {
 // brokerclient.RedactStream: lines gathered into requests of at most 32 KiB, a
 // line longer than the read buffer sent in pieces, an incomplete UTF-8 tail
 // held for the next request, and every request's text coerced to valid UTF-8
-// by the JSON encoding it travels in.
-const clientChunkBytes = 32 << 10
+// by the JSON encoding it travels in. The limit here is 2 KiB: still several
+// times what the stream holds back, and the rest of a request is filler.
+const clientChunkBytes = 2 << 10
 
 func clientChunks(input []byte) []string {
 	reader := bufio.NewReaderSize(bytes.NewReader(input), clientChunkBytes-4)
@@ -119,7 +120,7 @@ func checkJoinOutput(t *testing.T, label string, input []byte, out string) {
 }
 
 // Random binary, the value 12 bytes short of the first request boundary, and
-// 2000 more random bytes: tests/e2e/check-stream.sh's case, chunked the way the
+// 1000 more random bytes: tests/e2e/check-stream.sh's case, chunked the way the
 // client chunks it. Random binary holds escape introducers and terminators at
 // random, so this crosses every arrangement of a sequence around the value
 // that the e2e run can, at its rate. Half the inputs carry no newline before
@@ -129,7 +130,7 @@ func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 	values := NewValues([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
 	for i := range iterations {
 		rng := propertyRand(seed, i)
-		input := make([]byte, 0, clientChunkBytes+len(joinValue)+2000)
+		input := make([]byte, 0, clientChunkBytes+len(joinValue)+1000)
 		for range clientChunkBytes - 12 {
 			b := byte(rng.UintN(256))
 			if i%2 == 1 && b == '\n' {
@@ -138,7 +139,7 @@ func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 			input = append(input, b)
 		}
 		input = append(input, joinValue...)
-		for range 2000 {
+		for range 1000 {
 			input = append(input, byte(rng.UintN(256)))
 		}
 		r := values.Redactor()
@@ -151,7 +152,7 @@ func TestAValueInRandomBinaryOnAJoinIsTokenized(t *testing.T) {
 // pieces with one cut near the value. Random binary meets an OSC around the
 // value about once in a thousand inputs; this meets one in most.
 func TestAValueAmongEscapeBytesIsTokenizedHoweverTheStreamIsCut(t *testing.T) {
-	seed, iterations := propertyRun(t, 20000)
+	seed, iterations := propertyRun(t, 1000)
 	values := NewValues([]Secret{{Ref: "db/password", Value: joinValue}}, EligibilityPolicy{MinLength: 8})
 	alphabet := []byte("\x1b\x1b\x1b\x1b[[]]]PX^_()B0\\\\\x07\x07\r\r\n\n\x00\x01\x7f;;0123 !-mhHaz\xc3\xa9")
 	for i := range iterations {

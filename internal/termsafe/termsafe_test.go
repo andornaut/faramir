@@ -6,45 +6,18 @@ import (
 	"unicode/utf8"
 )
 
-// What redact.Feed leaves behind is what this has to catch. The pairs below
-// were measured against it rather than assumed: CSI, OSC and the C0 controls are
-// stripped before anything reaches a prompt or the audit log, and these two are
-// not.
-func TestWhatSurvivesRedactionIsRendered(t *testing.T) {
-	for _, tc := range []struct{ name, in string }{
-		// Only CRLF is normalised, so a lone CR passes through. It returns the
-		// cursor, and the rest of the line overwrites what came before it.
-		{"carriage return", "site.yml\rls -la"},
-		// ESC c is a full terminal reset, which on many emulators takes the
-		// scrollback with it. No pattern in the strip set matches ESC followed by
-		// a byte outside @-Z and \\-_.
-		{"terminal reset", "site.yml\x1bc"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			for _, r := range []struct {
-				what string
-				got  string
-			}{
-				{"Arg", Arg(tc.in)},
-				{"Line", Line(tc.in)},
-			} {
-				if strings.ContainsAny(r.got, "\r\x1b") {
-					t.Errorf("%s(%q) = %q, want no byte a terminal acts on", r.what, tc.in, r.got)
-				}
-			}
-		})
-	}
-}
-
 // Ordinary text is returned as it was written. A line full of quotation marks
 // or escapes is one that is read less carefully, which is the thing this exists
-// to protect.
+// to protect. A tab is layout, and cannot move the cursor anywhere a reader
+// would not expect.
 func TestOrdinaryTextIsLeftAlone(t *testing.T) {
 	for _, in := range []string{
 		"ansible-playbook",
 		"/srv/ansible",
 		"ok: [host.example.com]",
 		"héllo wörld",
+		"with\ttabs",
+		"",
 	} {
 		if got := Line(in); got != in {
 			t.Errorf("Line(%q) = %q, want it unchanged", in, got)
@@ -64,31 +37,6 @@ func TestLineDoesNotQuoteOrTruncate(t *testing.T) {
 	}
 	if got := Line(`say "hi"`); got != `say "hi"` {
 		t.Errorf("Line(%q) = %q, want the quotes left as written", `say "hi"`, got)
-	}
-}
-
-// Arg quotes rather than strips, so an argument that held something is one the
-// operator can see held it.
-func TestArgQuotesRatherThanStrips(t *testing.T) {
-	got := Arg("site.yml\rls -la")
-	if !strings.Contains(got, `\r`) {
-		t.Errorf("Arg = %q, want the carriage return shown as an escape", got)
-	}
-}
-
-// Silent truncation would let a long value end the displayed text wherever it
-// liked.
-func TestBoundSaysItTruncated(t *testing.T) {
-	got := Bound(strings.Repeat("a", 1000), 100)
-	if len(got) > 200 {
-		t.Errorf("Bound returned %d bytes for a limit of 100", len(got))
-	}
-	if !strings.Contains(got, "more bytes") {
-		t.Errorf("Bound = %q, want the truncation said", got)
-	}
-	// A rune is never cut in half.
-	if got := Bound("héllo", 2); strings.HasPrefix(got, "h\xc3") {
-		t.Errorf("Bound = %q, want the partial rune dropped", got)
 	}
 }
 
@@ -138,19 +86,6 @@ func TestLineEscapesEveryByteATerminalWouldActOn(t *testing.T) {
 		got := Line("a" + string([]byte{byte(b)}) + "b")
 		if left := actionable(got); len(left) > 0 {
 			t.Errorf("byte %#02x survives as % x in %q", b, left, got)
-		}
-	}
-}
-
-// And ordinary text is returned as it was written, tabs and multi-byte runes
-// included: this is what an operator came to read. A tab is layout, and it
-// cannot move the cursor anywhere a reader would not expect.
-func TestLineLeavesOrdinaryTextAlone(t *testing.T) {
-	for _, s := range []string{
-		"ordinary text", "with\ttabs", "\u65e5\u672c\u8a9e caf\u00e9", "a/b/c.sops.yml", "",
-	} {
-		if got := Line(s); got != s {
-			t.Errorf("Line(%q) = %q, want it unchanged", s, got)
 		}
 	}
 }

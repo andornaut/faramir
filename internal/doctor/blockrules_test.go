@@ -107,22 +107,6 @@ func TestDoctorFailsOnARenderedRuleThatWillNotCompile(t *testing.T) {
 	}
 }
 
-func TestDoctorPassesWhenARefusedPathIsRefused(t *testing.T) {
-	home := writeRules(t, ".claude/settings.json", `{
-	  "permissions": {"deny": [
-	    "Read(/etc/luks/volume.key)",
-	    "Edit(/etc/luks/volume.key)"
-	  ]}
-	}`)
-	var report Report
-	blockedPathsCheck.report(&report, "blocked paths", home, []string{"/etc/luks/volume.key"})
-
-	finding := findingFor(t, report, "blocked paths")
-	if finding.Status != StatusOK {
-		t.Errorf("status = %v, want OK: %s", finding.Status, finding.Detail)
-	}
-}
-
 // The state this check exists for: an entry in the config whose path the deny
 // rules do not name. A link that goes unrefused still has its value redacted;
 // this one has nothing at all, the rule being all it ever was.

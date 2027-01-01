@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,25 +46,6 @@ func TestACLBlockerAdviceDoesNotReplaceOwnershipOrOnlyChangeMask(t *testing.T) {
 	if strings.Contains(got, "chgrp") || strings.Contains(got, "chmod") ||
 		!strings.Contains(got, "access ACL") || !strings.Contains(got, "mask") {
 		t.Errorf("ACL blocker advice = %q", got)
-	}
-}
-
-// From the home down to the tree's parent; the tree itself is group-owned rather
-// than traversed.
-func TestComponentsWalkFromTheHomeToTheTreesParent(t *testing.T) {
-	home := "/home/op"
-	got := components(home, "/home/op/src/github.com/x/repo")
-	want := []string{"/home/op", "/home/op/src", "/home/op/src/github.com", "/home/op/src/github.com/x"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("components = %v, want %v", got, want)
-	}
-	// A tree that is the home needs nothing walked.
-	if got := components(home, home); len(got) != 0 {
-		t.Errorf("components(home, home) = %v, want none", got)
-	}
-	// One level down is just the home.
-	if got := components(home, "/home/op/tree"); !reflect.DeepEqual(got, []string{home}) {
-		t.Errorf("components = %v, want [%s]", got, home)
 	}
 }
 

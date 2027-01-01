@@ -3,6 +3,9 @@ package knownhosts
 // Counting and reading a known_hosts file.
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/base64"
 	"os"
 	"path/filepath"
@@ -99,6 +102,89 @@ func TestEntriesValidateMarkersHostsAndPublicKeyBlobs(t *testing.T) {
 			}
 			if got := Count(path); got != want {
 				t.Fatalf("Count = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+// The flag takes a path from the operator and what it names is copied into the
+// account brokered commands run as, so a file that is not a known_hosts file is
+// refused before anything is written rather than pinned as though it were one.
+func TestReadCountsEntriesAndRefusesAnythingElse(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := ssh.NewPublicKey(key.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecdsaBlob := base64.StdEncoding.EncodeToString(public.Marshal())
+	for _, tc := range []struct {
+		name string
+		body string
+		want int
+		// refuses is what the error has to say, empty when the file is accepted.
+		refuses string
+	}{
+		{
+			name: "plain entries, comments and blank lines",
+			body: "# the fleet\n\nhost.example.com ssh-ed25519 " + ed25519Blob() +
+				"\nhost.example.com ecdsa-sha2-nistp256 " + ecdsaBlob + "\n",
+			want: 2,
+		},
+		{
+			// Pins nothing, and is not an error: an empty file is a fleet not yet
+			// collected, which the step warns about rather than refusing.
+			name: "empty",
+			body: "\n# nothing yet\n",
+			want: 0,
+		},
+		{
+			// The mistake that matters: a private key copied into an account that must
+			// never hold one.
+			name:    "a private key",
+			body:    "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEA\n",
+			refuses: "holds a private key",
+		},
+		{
+			// Reversed fields: the key comes first, so nothing names a host.
+			name:    "an authorized_keys file",
+			body:    "ssh-ed25519 " + ed25519Blob() + " operator@example.com\n",
+			refuses: "line 1",
+		},
+		{
+			name:    "an ssh config",
+			body:    "Host *.example.com\n    User deploy\n",
+			refuses: "line 1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "known_hosts")
+			if err := os.WriteFile(path, []byte(tc.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			data, entries, err := Read(path)
+			if tc.refuses != "" {
+				if err == nil {
+					t.Fatalf("accepted %s, which would be copied to the executor as host keys", tc.name)
+				}
+				if !strings.Contains(err.Error(), tc.refuses) {
+					t.Errorf("refusal does not say %q: %v", tc.refuses, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("refused a known_hosts file: %v", err)
+			}
+			if entries != tc.want {
+				t.Errorf("counted %d host key(s), want %d", entries, tc.want)
+			}
+			// Copied verbatim: what ssh reads has to be what the operator verified,
+			// including the comments and the hashing.
+			if string(data) != tc.body {
+				t.Errorf("returned %q, want the file unchanged", data)
 			}
 		})
 	}

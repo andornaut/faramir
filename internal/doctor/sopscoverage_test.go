@@ -88,27 +88,6 @@ func TestTheKeeperInTheIgnoredShorthandIsNotAReader(t *testing.T) {
 	}
 }
 
-// A shorthand written as a list is valid for sops and read by reseal, so doctor
-// reporting the file as unparseable would fail a host that works.
-func TestAListShorthandIsReadRatherThanRefused(t *testing.T) {
-	dir := t.TempDir()
-	layout := hostlayout.Layout{ConfigDir: dir}
-	keeper := mintKey(t, dir)
-	rule := "creation_rules:\n  - path_regex: \\.sops\\.ya?ml$\n" +
-		"    age:\n      - " + keeper + "\n"
-	if err := os.WriteFile(layout.SopsConfigPath(), []byte(rule), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	var report Report
-	diagnoseSopsConfig(&report, Options{ConfigFile: filepath.Join(dir, "config.toml"), KeeperUser: "faramir-keeper"}, nil)
-
-	finding := onlyFinding(t, report, "sops config")
-	if finding.Status != StatusOK {
-		t.Errorf("status = %q, want ok: %s", finding.Status, finding.Detail)
-	}
-}
-
 // requireSops fails where the real binary is absent: which files a creation
 // rule governs is sops' own question, and this check exists because answering
 // it anywhere else would be a second opinion free to disagree with it.

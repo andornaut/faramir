@@ -101,17 +101,12 @@ grep -q '^PATH = ' $CFG && ok "and PATH is still there beside it" \
 settle || bad "the host did not come back"
 out=$(runuser -u op -- /usr/local/bin/faramir run -- printenv ANSIBLE_NOCOWS 2>/dev/null)
 [ "$out" = "1" ] && ok "a brokered command gets it" || bad "the child did not get it: $out"
-# A name no shell can reference is refused where it is written. Some of these
-# reached the config as a TOML key that would not parse, so the run failed with
-# a line number and no mention of the flag; the rest parsed and left the child
-# holding a variable nothing in it could read.
-for bad_name in "=v" "A B=c" "1ABC=x" "A-B=c"; do
-  out=$(/usr/local/bin/faramir init --agent-user op --command-env "$bad_name" --dry-run 2>&1)
-  code=$?
-  [ $code -eq 2 ] && grep -q "command-env" <<<"$out" \
-    && ok "  --command-env $bad_name is refused at the flag" \
-    || bad "  --command-env $bad_name exited $code: ${out##*$'\n'}"
-done
+# A name no shell can reference is refused at the flag, as a usage error. Which
+# names those are is TestCommandEnvHoldsTheNameToWhatAShellCanRead in cmd/faramir.
+out=$(/usr/local/bin/faramir init --agent-user op --command-env "1ABC=x" --dry-run 2>&1); code=$?
+[ $code -eq 2 ] && grep -q "command-env" <<<"$out" \
+  && ok "  --command-env 1ABC=x is refused at the flag" \
+  || bad "  --command-env 1ABC=x exited $code: ${out##*$'\n'}"
 
 # --------------------------------------------------------------------------
 head_ "5. a config.d beside the file is not read"
@@ -156,19 +151,7 @@ cp /tmp/config.good $CFG
 settle || bad "the host did not come back after the refusal"
 
 # --------------------------------------------------------------------------
-head_ "7. and the values that stopped being keys stay out"
-#
-# Each is a constant in the binary now. Naming one is a mistake worth reporting
-# rather than a setting that quietly does nothing.
-
-for key in max_output_bytes term_cols kill_grace_sec max_request_bytes max_record_bytes \
-           min_refresh_sec; do
-  grep -q "^$key" $CFG && bad "$key is still rendered into the config" \
-    || ok "$key is not in the file"
-done
-
-# --------------------------------------------------------------------------
-head_ "7b. the two memory settings reach the unit"
+head_ "7. the two memory settings reach the unit"
 #
 # Neither is enforced by a daemon: they are rendered into the executor unit and
 # the kernel holds them, so a key in the file that never reached systemd is a

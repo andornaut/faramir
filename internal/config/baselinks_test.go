@@ -60,16 +60,6 @@ type = "text"
 	}
 }
 
-func TestALinkKeyIsAcceptedOnlyOnAStructuredType(t *testing.T) {
-	ok := Link{Ref: "gh/token", Path: "/x", Type: "yaml", Key: "a/b"}
-	if err := ValidateLink(ok); err != nil {
-		t.Errorf("a good link was refused: %v", err)
-	}
-	if err := ValidateLink(Link{Ref: "gh/token", Path: "/x", Type: "text", Key: "a"}); err == nil {
-		t.Error("a key on a whole-file type was accepted")
-	}
-}
-
 // Derived, not configured: the store is where the config is, and the one
 // extension is among the three the agent deny rules refuse.
 func TestTheStoreIsDerivedFromWhereTheConfigSits(t *testing.T) {

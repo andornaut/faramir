@@ -267,39 +267,6 @@ func TestTheReportSaysWhatWasDerivedAndWhatWasNot(t *testing.T) {
 	}
 }
 
-// The key has to survive the file: an entry that renders without it is a
-// derivation the next run reads as an entry the operator declared, and a
-// `block rm` of the symlink then leaves the target blocked with nothing left
-// to explain it.
-func TestADerivedEntryRendersAndLoadsBack(t *testing.T) {
-	layout := testLayout()
-	derived := config.BlockedPath{
-		Path:        "/home/op/dotfiles/app/config.json",
-		DerivedFrom: "/home/op/.config/app/config.json",
-		Strict:      true,
-	}
-	layout.Blocked = append(layout.Blocked, derived)
-
-	body, err := agentcfg.Render("etc/config.toml.tmpl", layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(path, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.Load(path)
-	if err != nil {
-		t.Fatalf("the rendered config does not load: %v\n%s", err, body)
-	}
-	if len(cfg.Secret.Blocked) != 1 {
-		t.Fatalf("loaded %+v, want the one entry", cfg.Secret.Blocked)
-	}
-	if got := cfg.Secret.Blocked[0]; got != derived {
-		t.Errorf("loaded %+v, want %+v", got, derived)
-	}
-}
-
 // A dotfiles checkout is exactly the kind of directory a config symlink points
 // at, and it is often the tree the agent works in. Deriving an entry over one
 // would refuse the agent every file in its own working directory, with a rule

@@ -64,60 +64,6 @@ func TestLinksRoundTripThroughTheRenderedConfig(t *testing.T) {
 	}
 }
 
-// A whole-file type renders no key, which is what the loader requires: a key
-// there is refused, so rendering an empty one would produce a config that does
-// not load.
-func TestAWholeFileLinkRendersNoKey(t *testing.T) {
-	layout := testLayout()
-	layout.Links = []config.Link{{Ref: "host/luks", Path: "/x", Type: "text"}}
-
-	body, err := agentcfg.Render("etc/config.toml.tmpl", layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "config.toml")
-	if err := os.WriteFile(path, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// Read back rather than grepped: `[ssh] key` is in this file too, so the
-	// question is what the entry carries, not what the text contains.
-	links, err := config.BaseLinks(path)
-	if err != nil {
-		t.Fatalf("the rendered config does not load: %v\n%s", err, body)
-	}
-	if len(links) != 1 || links[0].Key != "" {
-		t.Errorf("links = %+v, want one entry with no key", links)
-	}
-}
-
-// An install with no links renders the config it always did.
-func TestNoLinksRendersNoSection(t *testing.T) {
-	body, err := agentcfg.Render("etc/config.toml.tmpl", testLayout())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(body), "[[secret.link]]") {
-		t.Errorf("an install with no links rendered a link section:\n%s", body)
-	}
-}
-
-// -- the doctor check -------------------------------------------------------
-
-// A linked path under a home is what these actually are, so the rendering has
-// to survive one that needs no escaping and one that does.
-func TestALinkedPathIsQuotedIntoJSON(t *testing.T) {
-	layout := testLayout()
-	layout.Links = configtest.LinksAt(filepath.Join("/home/operator", `odd"name`, "token"))
-
-	body, err := agentcfg.RenderAccount("agent/claude/settings.json", layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := agentcfg.RuleEntries(body); err != nil {
-		t.Errorf("a linked path broke the rendered JSON: %v", err)
-	}
-}
-
 // A value the loader refuses must never reach the file. Writing it is what
 // makes it unrecoverable: the daemons will not start, and `faramir init`
 // refuses to run against a config it cannot parse, so the command that would

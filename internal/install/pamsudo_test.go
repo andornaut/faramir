@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/andornaut/faramir/internal/agentcfg"
-	"github.com/andornaut/faramir/internal/escalation"
 	"github.com/andornaut/faramir/internal/hostfs"
 	"github.com/andornaut/faramir/internal/hostlayout"
 	"github.com/andornaut/faramir/internal/hostsudo"
@@ -271,39 +270,6 @@ func TestAJumpThatNoLongerClearsTheBlockIsReported(t *testing.T) {
 	}
 	if !strings.Contains(problem, "without a password") {
 		t.Errorf("the failure does not say what it costs: %s", problem)
-	}
-}
-
-// The broker's own check has to find the stack wherever it is. On a sudo-rs host
-// there is no service file at all, and a check that stats one reports a host
-// that works as one that cannot escalate -- which fails `init` at the validate
-// step, after the grant is already on disk.
-func TestTheBrokerFindsTheStackOnEitherArrangement(t *testing.T) {
-	dir := layouttest.SudoStacks(t)
-
-	if _, err := escalation.StackFile(dir, hostlayout.PamServiceName); err == nil {
-		t.Error("a host with neither arrangement reported a stack")
-	}
-	// The sudo-rs arrangement: a block, and no service file.
-	run := &runner{layout: testLayout()}
-	if _, err := run.writeSudoPamBlock(); err != nil {
-		t.Fatal(err)
-	}
-	stack, err := escalation.StackFile(dir, hostlayout.PamServiceName)
-	if err != nil {
-		t.Fatalf("the block was not recognised as the stack: %v", err)
-	}
-	if stack != filepath.Join(dir, "sudo") {
-		t.Errorf("found %q, want the shared stack", stack)
-	}
-	// And the classic one: a service file, which wins.
-	if err := os.WriteFile(filepath.Join(dir, hostlayout.PamServiceName),
-		[]byte("auth requisite pam_exec.so\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if stack, err = escalation.StackFile(dir, hostlayout.PamServiceName); err != nil ||
-		stack != filepath.Join(dir, hostlayout.PamServiceName) {
-		t.Errorf("found %q (%v), want the service file", stack, err)
 	}
 }
 

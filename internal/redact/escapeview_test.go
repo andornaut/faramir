@@ -56,20 +56,59 @@ func TestAnEscapeThatTakesAValueDoesNotHideIt(t *testing.T) {
 }
 
 // The same arrangements with the stream cut at every byte from just before
-// the introducer to just after the terminator. Each sequence here is shorter
-// than maxEscapeLen, so the stream holds it whole and has to give the one-shot
-// answer exactly.
+// the introducer to just after the terminator, and again one overlap window
+// further on, where what the window lets go ends at each of those bytes. Each
+// sequence here is shorter than maxEscapeLen, so the stream holds it whole and
+// has to give the one-shot answer exactly.
 func TestAnEscapeThatTakesAValueDoesNotHideItAcrossAJoin(t *testing.T) {
 	lead := strings.Repeat("ordinary output\n", 20)
 	for _, tc := range escapeTakesValueCases {
 		t.Run(tc.name, func(t *testing.T) {
-			input := lead + tc.before + tc.value + tc.after + " after\n"
-			want := New([]Secret{{Ref: "db/password", Value: tc.value}}, EligibilityPolicy{MinLength: 8}).RedactText(input)
-			for cut := len(lead) - 4; cut <= len(input)-len(" after\n")+4; cut++ {
-				r := New([]Secret{{Ref: "db/password", Value: tc.value}}, EligibilityPolicy{MinLength: 8})
-				got := r.Feed(input[:cut]) + r.Feed(input[cut:]) + r.Flush()
-				checkEscapeTakesValue(t, got, tc.value)
-				if got != want {
+			values := NewValues([]Secret{{Ref: "db/password", Value: tc.value}}, EligibilityPolicy{MinLength: 8})
+			overlap := values.Redactor().Overlap
+			arranged := tc.before + tc.value + tc.after
+			input := lead + arranged + " after " + strings.Repeat(".", overlap) + "\n"
+			want := values.Redactor().RedactText(input)
+			for at := len(lead) - 4; at <= len(lead)+len(arranged)+4; at++ {
+				for _, cut := range []int{at, at + overlap} {
+					r := values.Redactor()
+					got := r.Feed(input[:cut]) + r.Feed(input[cut:]) + r.Flush()
+					checkEscapeTakesValue(t, got, tc.value)
+					if got != want {
+						t.Fatalf("cut at %d: streamed %q, one shot %q", cut, got, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// What the window lets go ends wherever the chunk sizes put it, so each of these
+// is swept across that point, one byte at a time, and has to come out as it does
+// in one piece. The CRLF needs every rule that moves the cut, one after another.
+// The non-ASCII rune is three bytes, so a cut at a stripped offset rather than a
+// raw one lands inside it and then lets go of the value's first byte.
+func TestWhereTheWindowEndsDoesNotChangeTheOutput(t *testing.T) {
+	const value = "hunter2-correct-horse-battery"
+	values := NewValues([]Secret{{Ref: "db/password", Value: value}}, EligibilityPolicy{MinLength: 8})
+	overlap := values.Redactor().Overlap
+	// Longer than the window, so the introducer is at its edge with the
+	// terminator still to come, and by less than maxEscapeLen.
+	body := strings.Repeat("t", overlap+maxEscapeLen-20)
+	lead := strings.Repeat("ordinary output\n", 5)
+	for _, tc := range []struct{ name, arranged string }{
+		{"OSC still open", "\x1b]0;" + body + "\x07"},
+		{"DCS still open", "\x1bP" + body + "\x1b\\"},
+		{"CRLF around an OSC still open", "\r\x00\x1b[1m\x1b]0;" + body + "\x07\n"},
+		{"wrapped value", value[:15] + "\n" + value[15:]},
+		{"value after a non-ASCII rune and a sequence", "\x1b[32m\u20ac" + value},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := lead + tc.arranged + " after " + strings.Repeat(".", overlap) + "\n"
+			want := values.Redactor().RedactText(input)
+			for cut := len(lead) + overlap - 4; cut < len(input); cut++ {
+				r := values.Redactor()
+				if got := r.Feed(input[:cut]) + r.Feed(input[cut:]) + r.Flush(); got != want {
 					t.Fatalf("cut at %d: streamed %q, one shot %q", cut, got, want)
 				}
 			}
@@ -86,6 +125,7 @@ func TestAValueAnOSCTookWholeIsReplacedWhereTheSequenceStood(t *testing.T) {
 		{"between text", "before \x1b]0;" + value + "\x07 after", "before " + token + " after"},
 		{"at the start", "\x1b]0;" + value + "\x07after", token + "after"},
 		{"the whole text", "\x1b]0;" + value + "\x07", token},
+		{"with a stray control in it", "a\x1b]0;" + value[:7] + "\x01" + value[7:] + "\x07b", "a" + token + "b"},
 		{"a title with no value", "a\x1b]0;title\x07b", "ab"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

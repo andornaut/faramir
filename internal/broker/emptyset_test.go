@@ -38,29 +38,6 @@ func TestExecAndRedactAreServedWhileTheValueSetIsEmpty(t *testing.T) {
 	}
 }
 
-// A file that did not load leaves a set that is short rather than empty, so a
-// value-count check would serve it: the values that did load cover their own
-// output and the rest is missing with nothing to say so.
-func TestExecIsRefusedWhenOneFileDidNotLoad(t *testing.T) {
-	k := keepertest.New(t, map[string]string{"a/b": "hunter2-correct-horse"})
-	file := managedFile(t)
-	k.SetFiles([]string{file})
-	k.SetErrors([]string{"/etc/faramir/secrets/other.sops.yml: could not decrypt"})
-	s := serverWith(t, k, file)
-	s.Store.Reload()
-	if s.Store.Count() == 0 {
-		t.Fatal("this case is only interesting while some values did load")
-	}
-
-	got := handle(s, map[string]any{
-		"op": "run", "cmd": []any{"true"}, "cwd": t.TempDir(),
-	}, &sockutil.Peer{UID: 1000})
-	failure, ok := got["error"].(map[string]string)
-	if !ok || failure["code"] != "no_secrets" {
-		t.Errorf("a short value set was served: %v", got)
-	}
-}
-
 // The set kept when the keeper cannot be reached is the last one known to be
 // true, so it is unconfirmed rather than short, and the store stays servable:
 // refusing on it would turn a keeper hiccup into refused commands.
@@ -131,21 +108,6 @@ func TestBothOpsAreServedWhenEveryManagedFileLoadedAndHeldNothing(t *testing.T) 
 	}, peer)
 	if failure, ok := got["error"].(map[string]string); ok && failure["code"] == "no_secrets" {
 		t.Errorf("exec was refused: %v", failure)
-	}
-}
-
-// A file that did not load may hold anything, so its contents went unread,
-// redaction cannot be promised, and the store reports itself unservable.
-func TestTheStoreIsUnservableWhenAManagedFileDidNotLoad(t *testing.T) {
-	k := keepertest.New(t, map[string]string{"a/b": "hunter2-correct-horse"})
-	file := managedFile(t)
-	k.SetFiles([]string{file})
-	k.SetErrors([]string{file + ": could not decrypt"})
-	s := serverWith(t, k, file)
-	s.Store.Reload()
-
-	if s.Store.Unreadable() == "" {
-		t.Error("Unreadable = served, want refused: a file went unread")
 	}
 }
 

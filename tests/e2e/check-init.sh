@@ -172,9 +172,10 @@ out=$(agentStep --agent pi)
 
 # A dry run answers and writes nothing, which is what makes the three checks
 # above safe to run against the account every later suite depends on.
-before=$(find /home/op -maxdepth 2 -name 'settings.json' -o -maxdepth 2 -name 'faramir.toml' 2>/dev/null | sort)
+homeListing() { find /home/op -printf '%p %s %T@\n' | sort; }
+before=$(homeListing)
 /usr/local/bin/faramir init --agent-user op --dry-run --agent claude --agent opencode >/dev/null 2>&1
-[ "$before" = "$(find /home/op -maxdepth 2 -name 'settings.json' -o -maxdepth 2 -name 'faramir.toml' 2>/dev/null | sort)" ] \
+[ "$before" = "$(homeListing)" ] \
   && ok "and a dry run wrote nothing into the home while answering" \
   || bad "a dry run wrote into the operator's home"
 

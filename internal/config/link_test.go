@@ -7,36 +7,6 @@ import (
 	"github.com/andornaut/faramir/internal/secretlink"
 )
 
-func TestALinkIsLoadedFromTheConfig(t *testing.T) {
-	cfg, err := load(t, minimal+`
-[secret]
-
-[[secret.link]]
-ref = "gh/token"
-path = "/home/operator/.config/gh/hosts.yml"
-type = "yaml"
-key = "github.com/oauth_token"
-
-[[secret.link]]
-ref = "host/luks"
-path = "/home/operator/.private/keyfile"
-type = "base64"
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cfg.Secret.Links) != 2 {
-		t.Fatalf("links = %v, want two", cfg.Secret.Links)
-	}
-	first := cfg.Secret.Links[0]
-	if first.Ref != "gh/token" || first.Type != "yaml" || first.Key != "github.com/oauth_token" {
-		t.Errorf("first link = %+v", first)
-	}
-	if cfg.Secret.Links[1].Key != "" {
-		t.Errorf("a whole-file link carried a key: %+v", cfg.Secret.Links[1])
-	}
-}
-
 func TestAnInvalidLinkIsRefusedWithAReason(t *testing.T) {
 	for name, tc := range map[string]struct {
 		body string

@@ -129,7 +129,7 @@ func TestExtractYAMLSelectsByKeyPath(t *testing.T) {
 // selector is the whole key rather than a path through it.
 func TestExtractINISelectsBySectionAndKey(t *testing.T) {
 	data := []byte("; a comment\n//registry.npmjs.org/:_authToken=npm_example\n" +
-		"[scoped]\ntoken = \"quoted\"\nblank=\n")
+		"[scoped]\ntoken = \"quoted\"\nblank=\n[other]\ntoken = elsewhere\n")
 	for name, tc := range map[string]struct {
 		key     string
 		want    string
@@ -383,27 +383,6 @@ func TestADuplicateINIKeyIsRefused(t *testing.T) {
 				if strings.Contains(err.Error(), value) {
 					t.Errorf("the refusal quotes a value: %v", err)
 				}
-			}
-		})
-	}
-}
-
-// One key once still reads, which is the case the refusal above must not reach.
-func TestASingleINIKeyStillReads(t *testing.T) {
-	for name, tc := range map[string]struct{ key, body string }{
-		"in a section": {"s/k", "[s]\nk = only\n"},
-		"at top level": {"k", "k = only\n"},
-		// Two sections each naming k: one entry composes to s/k, so this is not a
-		// duplicate of anything.
-		"same name under two sections": {"s/k", "[s]\nk = only\n[t]\nk = other\n"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			got, err := extract(kindINI, tc.key, []byte(tc.body))
-			if err != nil {
-				t.Fatalf("extract: %v", err)
-			}
-			if got != "only" {
-				t.Errorf("got %q, want %q", got, "only")
 			}
 		})
 	}

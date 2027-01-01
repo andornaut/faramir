@@ -226,7 +226,7 @@ rss=$(awk '/VmRSS/{print $2}' /proc/"$pid"/status 2>/dev/null)
   || bad "  the broker is ${rss:-gone}kB with one oversized value in the store"
 out=$(runuser -u op -- /usr/local/bin/faramir run --quiet -t 20 \
   --env V=faramir://toobig -- /bin/true 2>&1)
-[ -n "$out" ] && ok "  and asking for it is refused" \
+grep -q 'unknown_secret' <<<"$out" && ok "  and asking for it is refused" \
   || bad "  asking for a value that was refused at load ran anyway"
 faramir vault rm --force e2e-toobig >/dev/null 2>&1
 reload_daemons || bad "the daemons did not come back"
@@ -389,7 +389,7 @@ rule <<YAML
 YAML
 faramir reader reseal >/tmp/narrow.log 2>&1 || bad "narrowing to the keeper alone failed: $(tail -2 /tmp/narrow.log)"
 [ "$(recipients)" -eq 1 ] && ok "narrowed to the keeper alone, so the merged rule has something to add" \
-  || note "the store already had $(recipients) recipients before the merge case"
+  || bad "the store has $(recipients) recipients, so the merge case would prove nothing"
 rule <<YAML
   - path_regex: \.sops\.ya?ml\$
     key_groups:
@@ -808,9 +808,8 @@ jq -e --arg p /etc/faramir/secrets/inventory.sops.yml \
 # refs is the broker's answer, and needs no root.
 reload_daemons || bad "the daemons did not come back"
 runuser -u op -- faramir refs > /tmp/refs.log 2>&1
-answers op && ok "refs answers without root" || bad "refs needed root: $(tail -2 /tmp/refs.log)"
 grep -q 'faramir://inventory/one' /tmp/refs.log \
-  && ok "and the broker is serving what ls found" || bad "the broker is not serving it"
+  && ok "the broker is serving what ls found" || bad "the broker is not serving it: $(tail -2 /tmp/refs.log)"
 
 # THE REFUSAL: anything but a bare y leaves it alone. "yes" among them, the same
 # answer an escalation refuses, so one prompt's habit does not misread another's.

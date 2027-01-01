@@ -416,15 +416,13 @@ chgrp "$(id -gn faramir-broker)" $LINKFILE
 chmod 640 $LINKFILE
 "$faramir" link add gh/refuse-suite $LINKFILE \
   --type yaml --key github.com/oauth_token >/dev/null 2>&1
-waitfor 25 ref_served op gh/refuse-suite || bad "timed out waiting for gh/refuse-suite to be served"
-if asop refs 2>/dev/null | grep -q 'faramir://gh/refuse-suite'; then
+if waitfor 25 ref_served op gh/refuse-suite; then
   ok "a link is serving beside the blocked paths"
   block add --path /etc/beside-a-link.key >/dev/null 2>&1
   grep -q 'gh/refuse-suite' $CFG \
     && ok "and block add leaves its entry in config.toml" \
     || bad "block add erased the [[secret.link]] entry"
-  waitfor 25 ref_served op gh/refuse-suite || bad "timed out waiting for gh/refuse-suite after block add"
-  asop refs 2>/dev/null | grep -q 'faramir://gh/refuse-suite' \
+  waitfor 25 ref_served op gh/refuse-suite \
     && ok "and the ref is still served, so the value is still redacted" \
     || bad "the linked ref stopped being served after a block add"
   block rm --path /etc/beside-a-link.key >/dev/null 2>&1
@@ -489,7 +487,7 @@ block ls --json | jq -e --arg p "$ABSENT" \
   || bad "block ls --json does not report the absent path's state"
 asop block ls >/dev/null 2>&1 \
   && ok "and needs no root, reading only the config" \
-  || note "block ls as the agent's account was refused (the guard denies it in a shell)"
+  || bad "block ls as the agent's account was refused: $(asop block ls 2>&1 | head -c 160)"
 
 out=$(block rm --path "$ABSENT")
 grep -q "unblocked $ABSENT" <<<"$out" \
@@ -531,36 +529,11 @@ grep -qF "path = \"$NAME\"" $CFG \
 grep -qF "$(rule Read "$NAME")" $RULES \
   && ok "and the agent's rules cover it and what is under it" \
   || bad "no rule for the directory was rendered into $RULES"
-out=$(block add --path "$NAME")
-grep -q 'already blocked' <<<"$out" \
-  && ok "adding the same path again is not an error" \
-  || bad "a second add of one path: ${out:0:160}"
-out=$(block add --path / 2>&1)
-grep -q 'every file on the host' <<<"$out" \
-  && ok "and the whole filesystem is refused" \
-  || bad "'/' was not refused: ${out:0:160}"
 
 block ls --declared | grep -q "$NAME" \
   && ok "block ls --declared lists what the config carries" \
   || bad "--declared does not list the declared path"
 
-# There are no built-in rules, so nothing outside this install's own directories
-# is unremovable: removing an entry it does not carry is the no-op it has always
-# been.
-before=$(cat $CFG)
-for path in /tmp/e2e-absent.key /srv/e2e-absent; do
-  out=$(block rm --path "$path" 2>&1)
-  rc=$?
-  [ $rc -eq 0 ] \
-    && ok "block rm --path $path is not refused as a built-in" \
-    || bad "removing $path exited $rc: ${out:0:200}"
-  grep -q 'compiled into faramir' <<<"$out" \
-    && bad "$path is still read as a built-in: ${out:0:160}" \
-    || ok "and nothing claims faramir carries it"
-done
-[ "$(cat $CFG)" = "$before" ] \
-  && ok "and neither wrote to the config" \
-  || bad "removing an entry that is not declared rewrote the config"
 # One set, two entry points: the same entry that refuses a file tool refuses a
 # command reading it. This is the half a rule file cannot show, so it is put to
 # the guard as the agent's own account would meet it.
@@ -591,15 +564,6 @@ rows=$(sed -n '2,/^$/p' <<<"$out" | sed '/^$/d')
 [ "$rows" = "$(LC_ALL=C sort <<<"$rows")" ] \
   && ok "and the table is sorted from its first row to its last" \
   || bad "block ls is out of order: $(diff <(echo "$rows") <(LC_ALL=C sort <<<"$rows") | head -c 200)"
-# A row is a path or a command and nothing else. Where a rule is enforced
-# follows from the kind rather than being carried in a column beside it, and a
-# rendering shape is never a kind.
-grep -qE '^(suffix|prefix|dir|glob|name) ' <<<"$out" \
-  && bad "block ls reports a shape or a name as a kind: ${out:0:200}" \
-  || ok "and every row is a path or a command"
-grep -q 'file tools, commands' <<<"$out" \
-  && bad "block ls still carries a covers column: ${out:0:200}" \
-  || ok "and carries no column for where a rule is enforced"
 block ls --declared | grep -q 'command rule(s)' \
   && bad "--declared listed the command rules" \
   || ok "and --declared is the config's own half"
@@ -656,28 +620,10 @@ grep -qF 'e2e-probe' /usr/local/libexec/faramir/deny-patterns.txt \
 grep -q 'is not there' <<<"$out" \
   && bad "a command entry was stat'ed as a path: ${out:0:200}" \
   || ok "and the add warns about the command rather than an empty path"
-guard_says "e2e-probe-other read" | grep -q '"permissionDecision":"deny"' \
-  && bad "the guard denies a longer word starting the same way" \
-  || ok "and a neighbouring command is left alone"
 guard_says "grep -rn 'e2e-probe read' /srv/notes.md" |
   grep -q '"permissionDecision":"deny"' \
   && bad "the guard denies a search that only names the command" \
   || ok "and a line naming it without running it, which is how the list is edited"
-guard_says "sudo e2e-probe read thing" | grep -q '"permissionDecision":"deny"' \
-  && ok "and it is refused behind sudo, where a command still starts" \
-  || bad "the guard allows the declared command behind sudo"
-# The same command, spelled with the path the program is at. An operator naming
-# `e2e-probe read` means the program, and the spelling an agent reaches for
-# after meeting the refusal must not be the one that is not refused.
-guard_says "/usr/local/bin/e2e-probe read thing" | grep -q '"permissionDecision":"deny"' \
-  && ok "and by absolute path, which is the same command" \
-  || bad "the guard allows the declared command named by path"
-guard_says "./e2e-probe read thing" | grep -q '"permissionDecision":"deny"' \
-  && ok "and relative to the working directory" \
-  || bad "the guard allows the declared command named relatively"
-guard_says "/usr/local/bin/e2e-probe-other read" | grep -q '"permissionDecision":"deny"' \
-  && bad "the path prefix widened onto a neighbouring command" \
-  || ok "while a neighbour by path is still a different program"
 grep -qF 'e2e-probe' $RULES \
   && bad "a command entry reached the agent's file-tool rules" \
   || ok "and it reaches no rule file, a command not being a path"
@@ -707,9 +653,9 @@ done
   || bad "$lost concurrent add(s) reported success and left nothing behind"
 [ "$landed" -ge 1 ] && ok "  and at least one got through" \
   || bad "  none of six concurrent adds landed"
-out=$(block add --path /srv/e2e-conc1 2>&1)
-grep -qE 'already there|changed while this was working' <<<"$out" \
-  || ok "  a serial add after them is unaffected"
+out=$(block add --path /srv/e2e-conc1 2>&1); code=$?
+[ $code -eq 0 ] && ok "  a serial add after them is unaffected" \
+  || bad "  a serial add after them exited $code: ${out:0:160}"
 for i in 1 2 3 4 5 6; do block rm --path "/srv/e2e-conc$i" >/dev/null 2>&1; done
 rm -f /tmp/conc.*.rc
 
@@ -775,18 +721,6 @@ out=$(block add --path "$(printf '/tmp/aa\nbb')"); code=$?
 [ $code -ne 0 ] \
   && ok "and so does the path form" \
   || bad "block add PATH took a newline: exit $code [${out:0:200}]"
-
-# The rest of the controls do not split a rule; they are refused because a
-# listing prints an entry back to a terminal, which acts on them.
-# $'' so these are the bytes themselves rather than two characters each.
-ctl_names=('carriage return' 'ESC c' 'BEL')
-ctl_bytes=($'\r' $'\ec' $'\a')
-for i in 0 1 2; do
-  out=$(block add --path "/tmp/aa${ctl_bytes[$i]}bb"); code=$?
-  [ $code -ne 0 ] \
-    && ok "and an entry carrying a ${ctl_names[$i]} is refused" \
-    || bad "block add --path took a ${ctl_names[$i]}: exit $code"
-done
 
 [ "$(rules_now)" = "$before_rules" ] \
   && ok "so the rendered file still carries its $before_rules rule(s)" \

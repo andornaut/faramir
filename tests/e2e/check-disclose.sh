@@ -141,8 +141,6 @@ head_ "5. the same answers through the route the agent takes"
 # The route is the binary: there is no MCP server, and no registration anywhere.
 # What matters is that the answers an agent gets through it carry no value.
 out=$(asop refs)
-grep -q 'faramir://' <<<"$out" && ok "\`faramir refs\` answers with refs" || bad "no refs: ${out:0:110}"
-carries "faramir refs" "$out"
 for ref in $refused; do
   grep -q "$ref" <<<"$out" && bad "\`faramir refs\` names the refused ref $ref" \
     || ok "and does not name $ref"
@@ -237,7 +235,7 @@ rm -f /etc/faramir/secrets/broken.sops.yml
 # one runs against a broker that refuses to inject.
 recovered() { [ "$(jq -r '.secrets.errors | length' <<<"$(asop status)" 2>/dev/null)" = 0 ]; }
 waitfor 40 recovered && ok "the host recovers when the file is removed" \
-  || bad "the host still reports the file 20s after it went away"
+  || bad "the host still reports the file 40s after it went away"
 
 # Two managed files that disagree about a ref leave one value in no redactor.
 for n in one two; do

@@ -1,50 +1,12 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/andornaut/faramir/internal/termsafe"
 )
-
-func TestBlockedPathsLoad(t *testing.T) {
-	cfg, err := load(t, minimal+`
-[secret]
-
-[[secret.block]]
-path = "/etc/luks/volume.key"
-
-[[secret.block]]
-path = "/home/operator/.ssh"
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cfg.Secret.Blocked) != 2 {
-		t.Fatalf("refused = %v, want two", cfg.Secret.Blocked)
-	}
-	if cfg.Secret.Blocked[0].Path != "/etc/luks/volume.key" {
-		t.Errorf("first = %+v", cfg.Secret.Blocked[0])
-	}
-	if cfg.Secret.Blocked[1].Path != "/home/operator/.ssh" {
-		t.Errorf("second = %+v", cfg.Secret.Blocked[1])
-	}
-}
-
-// A path that is not there loads. These are keys on volumes that are not always
-// mounted, and refusing one would refuse the case the entry exists for.
-func TestABlockedPathNeedNotExist(t *testing.T) {
-	cfg, err := load(t, minimal+`
-[[secret.block]]
-path = "/mnt/nothing-is-mounted-here/luks.key"
-`)
-	if err != nil {
-		t.Fatalf("an absent path was refused at load: %v", err)
-	}
-	if len(cfg.Secret.Blocked) != 1 {
-		t.Fatalf("refused = %v, want one", cfg.Secret.Blocked)
-	}
-}
 
 // Every refusal names the entry and says what to write instead, a config being
 // something an operator fixes by hand.
@@ -61,10 +23,12 @@ func TestBlockedPathValidation(t *testing.T) {
 		"a trailing /": {"[[secret.block]]\npath = \"/home/op/.ssh/\"", "shortest form"},
 		"the whole fs": {"[[secret.block]]\npath = \"/\"", "every file on the host"},
 		"an unknown key": {"[[secret.block]]\npath = \"/a/b\"\ntype = \"text\"",
-			"type"},
+			"unknown key(s): type"},
 		"two of one path": {"[[secret.block]]\npath = \"/a/b\"\n\n[[secret.block]]\npath = \"/a/b\"",
 			"more than one entry"},
 		"not a table": {"[secret]\nblock = \"/a/b\"", "expected [[secret.block]] tables"},
+		"both forms": {"[[secret.block]]\npath = \"/a/b\"\ncommand = \"op read\"",
+			"Write one entry for each"},
 		"derived_from on a command": {"[[secret.block]]\ncommand = \"op read\"\n" +
 			"derived_from = \"/home/op/.app.json\"", "applies to a path entry only"},
 		"derived_from naming its own path": {"[[secret.block]]\npath = \"/a/b\"\n" +
@@ -126,22 +90,6 @@ func TestBaseRefusedOnAFileThatIsNotThere(t *testing.T) {
 	}
 }
 
-// The key is not one a block entry has, and the refusal lists the ones it does.
-func TestANameKeyIsRefusedAsUnknown(t *testing.T) {
-	_, err := load(t, minimal+`
-[[secret.block]]
-name = "*.htpasswd"
-`)
-	if err == nil {
-		t.Fatal("an entry carrying a name key loaded")
-	}
-	for _, want := range []string{"unknown key", "name", "path"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("refusal is %q, want it to say %q", err, want)
-		}
-	}
-}
-
 // A wildcard in a path entry is refused, because it is matched as written. The
 // rule it would render refuses a command typing that same pattern and leaves
 // every file the pattern names readable, which is the shape of a rule that
@@ -167,17 +115,6 @@ func TestAWildcardInAPathEntryIsRefused(t *testing.T) {
 	}
 }
 
-// And through the loader, which is where a hand-edited config meets it.
-func TestAWildcardPathDoesNotLoad(t *testing.T) {
-	_, err := load(t, minimal+"\n[[secret.block]]\npath = \"/srv/keys/*.key\"\n")
-	if err == nil {
-		t.Fatal("a config carrying a wildcard path loaded")
-	}
-	if !strings.Contains(err.Error(), "as written") {
-		t.Errorf("the refusal does not say why: %v", err)
-	}
-}
-
 // An ordinary path is untouched by the check. A rule that refused a bracket
 // wherever it appeared would refuse paths that are simply spelled that way.
 func TestAnOrdinaryPathIsStillAccepted(t *testing.T) {
@@ -190,36 +127,6 @@ func TestAnOrdinaryPathIsStillAccepted(t *testing.T) {
 		if err := ValidateBlocked(BlockedPath{Path: path}); err != nil {
 			t.Errorf("%s was refused: %v", path, err)
 		}
-	}
-}
-
-// A command entry through the loader, which is the half the struct-level tests
-// cannot see: "command" was missing from the accepted keys for as long as the
-// form existed, so every one of these was refused at load while the code that
-// renders them was covered and green.
-func TestABlockedCommandLoads(t *testing.T) {
-	cfg, err := load(t, minimal+`
-[[secret.block]]
-command = "op read"
-
-[[secret.block]]
-path = "/etc/luks/volume.key"
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cfg.Secret.Blocked) != 2 {
-		t.Fatalf("blocked = %v, want two", cfg.Secret.Blocked)
-	}
-	if got := cfg.Secret.Blocked[0].Command; got != "op read" {
-		t.Errorf("first names command %q", got)
-	}
-	if got := cfg.Secret.Blocked[0].Blocks(); got != "op read" {
-		t.Errorf("Blocks() = %q, want the command", got)
-	}
-	// And the path is untouched by the command form existing.
-	if cfg.Secret.Blocked[1].Path != "/etc/luks/volume.key" {
-		t.Errorf("the other form did not load: %+v", cfg.Secret.Blocked)
 	}
 }
 
@@ -283,8 +190,8 @@ func TestEveryBlockedFormRoundTrips(t *testing.T) {
 				t.Errorf("loaded %+v, want %+v", got, tc.want)
 			}
 			// And what a message or a listing shows for it.
-			if got := cfg.Secret.Blocked[0].Blocks(); got == "" {
-				t.Error("Blocks() is empty, so nothing that names an entry can name this one")
+			if got, want := cfg.Secret.Blocked[0].Blocks(), tc.want.Path+tc.want.Command; got != want {
+				t.Errorf("Blocks() = %q, want %q", got, want)
 			}
 		})
 	}
@@ -317,52 +224,25 @@ key = "github.com/oauth_token"
 }
 
 // A rendered deny rule is one line of a generated file, and the entry is
-// interpolated into it. A newline in an entry ends that line and starts a
-// second with the rest, so one rule becomes two fragments, both of them
-// unbalanced regular expressions that will not compile. A pattern that does not
-// compile is skipped at load, so the entry an operator added to refuse one more
-// file silently takes the rules protecting the install with it.
-func TestAnEntryCarryingAControlCharacterIsRefused(t *testing.T) {
-	for _, blocked := range []BlockedPath{
-		{Path: "/tmp/aaa\nbbb"},
-		{Path: "/tmp/aaa\x1bcbbb"},
-		{Path: "/tmp/aaa\x7fbbb"},
-		{Path: "/tmp/aaa\rbbb"},
-		{Command: "opread\nsecondline"},
-		{Command: "op\x1bcread here"},
-	} {
-		if err := ValidateBlocked(blocked); err == nil {
-			t.Errorf("%+v was accepted, so its rule renders across two lines", blocked)
-		}
-	}
-}
-
-// Every rune a terminal acts on rather than draws, not a list of the ones
-// somebody thought of. The C1 block is the half that gets forgotten: U+009B is
-// the single-character form of the introducer ESC "[" begins, so a terminal
-// honouring 8-bit controls reads what follows it as a sequence.
+// interpolated into it. A newline in an entry splits it into two fragments that
+// do not compile, and a pattern that does not compile is skipped, so the rules
+// protecting the install go with it.
+//
+// Every rune a terminal acts on is refused, because a listing prints an entry
+// back. The C1 block is included: U+009B is the single-character form of the
+// introducer ESC "[" begins.
 func TestNoRuneATerminalActsOnSurvivesValidation(t *testing.T) {
 	for r := rune(0); r <= 0x9f; r++ {
 		if !termsafe.Actionable(r) {
 			continue
 		}
-		if err := ValidateBlocked(BlockedPath{Path: "/tmp/aa" + string(r) + "bb"}); err == nil {
-			t.Errorf("a path carrying %q was accepted", r)
-		}
-	}
-}
-
-// And an ordinary entry still loads, in every form. The check is about the
-// bytes a rule cannot carry, not about narrowing what may be blocked.
-func TestAnOrdinaryEntryIsStillAccepted(t *testing.T) {
-	for _, blocked := range []BlockedPath{
-		{Path: "/etc/luks/volume.key"},
-		{Path: "/home/op/\u65e5\u672c\u8a9e"},
-		{Path: "/tmp/a b"},
-		{Command: "op read"},
-	} {
-		if err := ValidateBlocked(blocked); err != nil {
-			t.Errorf("%+v was refused: %v", blocked, err)
+		for _, blocked := range []BlockedPath{
+			{Path: "/tmp/aa" + string(r) + "bb"},
+			{Command: "op" + string(r) + "read here"},
+		} {
+			if err := ValidateBlocked(blocked); err == nil {
+				t.Errorf("%q was accepted", fmt.Sprintf("%+v", blocked))
+			}
 		}
 	}
 }

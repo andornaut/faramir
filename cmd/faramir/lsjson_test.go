@@ -91,7 +91,7 @@ func TestBlockLsCarriesTheInstallsOwnDirectories(t *testing.T) {
 // The command rules are listed too, because nothing else can be asked what they
 // are: an agent meets one as a refusal naming the rule that matched, never the
 // set, which is how a rule that covers something comes to be reported as a gap.
-func TestRefuseLsCarriesTheCommandRules(t *testing.T) {
+func TestBlockLsCarriesTheCommandRules(t *testing.T) {
 	atConfigDir(t, t.TempDir())
 	out, code := testio.CaptureStdout(t, func() int {
 		return runBlockList(blockFlags{json: true})
@@ -117,18 +117,8 @@ func TestRefuseLsCarriesTheCommandRules(t *testing.T) {
 		t.Errorf("listed %d command rule(s), the guard applies %d",
 			commands, len(guard.ActionPatterns()))
 	}
-	// --declared is the config's own half, which no command rule is part of.
-	out, _ = testio.CaptureStdout(t, func() int {
-		return runBlockList(blockFlags{json: true, declared: true})
-	})
-	if strings.Contains(out, `"command"`) {
-		t.Errorf("--declared listed a command rule: %s", out)
-	}
 }
 
-// atConfigDir points discovery at a directory for the length of one test. The
-// commands no longer take one: they ask the broker and read its unit, and a
-// test that did neither would report on whatever install this machine has.
 // atConfigDir points the discovery ladder at an install in dir, writing the
 // config file it names: a listing reports on an install, so it establishes
 // there is one before saying what it holds, and a directory with no config in
@@ -167,29 +157,51 @@ func TestAListingRefusesAnInstallThatIsNotThere(t *testing.T) {
 // install refuses without being told to reads --built-in, which is the half no
 // entry names and no `block rm` removes.
 func TestTheTwoHalvesOfBlockLsPartitionIt(t *testing.T) {
-	atConfigDir(t, t.TempDir())
-	count := func(f blockFlags) int {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(`[secret]
+[[secret.block]]
+path = "/srv/luks.key"
+[[secret.block]]
+command = "op read"
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FARAMIR_CONFIG", filepath.Join(dir, "config.toml"))
+	list := func(f blockFlags) []blockRow {
 		t.Helper()
 		f.json = true
 		out, code := testio.CaptureStdout(t, func() int { return runBlockList(f) })
 		if code != 0 {
 			t.Fatalf("exit %d: %s", code, out)
 		}
-		var rows []map[string]any
+		var rows []blockRow
 		if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &rows); err != nil {
 			t.Fatalf("not a JSON array: %v\n%s", err, out)
 		}
-		return len(rows)
+		return rows
 	}
-	both := count(blockFlags{})
-	declared := count(blockFlags{declared: true})
-	builtIn := count(blockFlags{builtIn: true})
-	if declared+builtIn != both {
-		t.Errorf("%d declared + %d built-in = %d, but the whole listing is %d",
-			declared, builtIn, declared+builtIn, both)
+	declared := list(blockFlags{declared: true})
+	if len(declared) != 2 {
+		t.Errorf("--declared listed %d entries, want the two the config carries: %v",
+			len(declared), declared)
 	}
-	if builtIn == 0 {
+	for _, row := range declared {
+		if row.Source != sourceDeclared {
+			t.Errorf("--declared listed a %s row: %v", row.Source, row)
+		}
+	}
+	builtIn := list(blockFlags{builtIn: true})
+	if len(builtIn) == 0 {
 		t.Error("--built-in listed nothing; the layout always renders some")
+	}
+	for _, row := range builtIn {
+		if row.Source != sourceBuiltIn {
+			t.Errorf("--built-in listed a %s row: %v", row.Source, row)
+		}
+	}
+	if both := list(blockFlags{}); len(declared)+len(builtIn) != len(both) {
+		t.Errorf("%d declared + %d built-in, but the whole listing is %d",
+			len(declared), len(builtIn), len(both))
 	}
 }
 
@@ -202,29 +214,6 @@ func TestNamingBothHalvesIsRefused(t *testing.T) {
 	})
 	if code != 2 {
 		t.Errorf("exit %d, want 2: %s", code, out)
-	}
-}
-
-// --built-in reports only rows nothing declared, whatever the config carries.
-func TestBuiltInLeavesTheDeclaredEntriesOut(t *testing.T) {
-	atConfigDir(t, t.TempDir())
-	out, code := testio.CaptureStdout(t, func() int {
-		return runBlockList(blockFlags{json: true, builtIn: true})
-	})
-	if code != 0 {
-		t.Fatalf("exit %d: %s", code, out)
-	}
-	var rows []map[string]any
-	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &rows); err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) == 0 {
-		t.Fatal("--built-in listed nothing, so this asserts nothing")
-	}
-	for _, row := range rows {
-		if row["source"] != "built-in" {
-			t.Errorf("--built-in listed a %v row: %v", row["source"], row)
-		}
 	}
 }
 

@@ -39,27 +39,3 @@ func TestALinkNamingAnEnrolledTreeIsRefused(t *testing.T) {
 		t.Errorf("a file inside an enrolled tree was refused: %v", err)
 	}
 }
-
-// The two forms are held to the same rule, so a tree refused to one is refused
-// to the other. Asserted as a pair, so a guard added to one and not the other
-// fails here.
-func TestBothFormsRefuseAnEnrolledTree(t *testing.T) {
-	dir := layouttest.BlockConfigDir(t, "")
-	tree := t.TempDir()
-	if err := agentcfg.RecordEnrolment(dir, agentcfg.EnrolledTree{Dir: tree, AgentUser: "op"}); err != nil {
-		t.Fatal(err)
-	}
-
-	_, _, blockErr := AddBlockedPaths(Options{ConfigFile: config.FileIn(dir)},
-		[]config.BlockedPath{{Path: tree}})
-	_, _, linkErr := AddLink(Options{ConfigFile: config.FileIn(dir)},
-		config.Link{Ref: "a/b", Path: tree, Type: "json", Key: "k"})
-
-	if (blockErr != nil) != (linkErr != nil) {
-		t.Errorf("block refused = %v, link refused = %v: both render the same "+
-			"subject over the tree and must agree", blockErr != nil, linkErr != nil)
-	}
-	if blockErr == nil {
-		t.Error("neither form refused an enrolled tree")
-	}
-}

@@ -246,25 +246,6 @@ func TestAnStrictEntryRefusesACommandWithNoVerbInIt(t *testing.T) {
 	}
 }
 
-// A host that declares nothing renders no subject rule. An empty alternation
-// matches the empty string, which with no verb in front of it would refuse every
-// command an agent ran, so the empty case is the one that must not be written.
-func TestAHostThatDeclaresNothingLeavesOrdinaryCommandsAlone(t *testing.T) {
-	layout := layouttest.Layout()
-	layout.Blocked = nil
-	layout.Links = nil
-
-	rules := denyRules(renderDenyPatterns(t, layout))
-
-	for _, command := range []string{
-		"ls", "make build", "git status", "cat README.md", "ls -l /srv/keys/luks.key",
-	} {
-		if refusedByAny(t, rules, command) {
-			t.Errorf("%q is refused by a host that declared nothing", command)
-		}
-	}
-}
-
 // refusedByAny is whether any rendered rule matches, which is the guard's own
 // decision: it walks the file and stops at the first pattern that does.
 func refusedByAny(t *testing.T, rules []string, command string) bool {

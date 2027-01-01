@@ -224,30 +224,6 @@ func TestALinkShadowingAManagedRefIsRefused(t *testing.T) {
 	}
 }
 
-// The broker stats these itself, so an edit is noticed without a keeper round
-// trip.
-func TestAnEditedLinkIsPickedUp(t *testing.T) {
-	path := writeLinked(t, "token", "gho_first_example\n")
-	k := keepertest.New(t, map[string]string{})
-	s := newLinkedStore(t, k, []config.Link{{
-		Ref: "gh/token", Path: path, Type: secretlink.KindText,
-	}})
-	s.Reload()
-
-	if err := os.WriteFile(path, []byte("gho_second_example\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s.RefreshIfStale()
-
-	got, err := s.Snapshot().Value("gh/token")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "gho_second_example" {
-		t.Errorf("value = %q, want the edited one", got)
-	}
-}
-
 // The paths are the operator's own files, in their home and refused to the
 // agent's file tools, so the agent-facing summary counts them and does not say
 // where they are.

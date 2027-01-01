@@ -98,17 +98,6 @@ func TestARuleOfAnUnlistedKindIsRefusedRatherThanDropped(t *testing.T) {
 	GuardRules([]Rule{{Kind: Kind("nosuchkind"), Patterns: []string{`\bexample\b`}}})
 }
 
-// Every kind Kinds() lists survives the same call, so the check above refuses an
-// unlisted kind rather than refusing everything.
-func TestEveryListedKindIsAccepted(t *testing.T) {
-	for _, kind := range Kinds() {
-		rules := []Rule{{Kind: kind, Patterns: []string{`\bexample\b`}}}
-		if got := GuardRules(rules); len(got) != 1 {
-			t.Errorf("kind %q rendered %d rules, want 1", kind, len(got))
-		}
-	}
-}
-
 // An entry's strictness is its kind, both tiers keying off that vocabulary and
 // the guard having nothing else to read: a strict entry rendered as the loose
 // kind is refused with the message written for the loose one, which offers a

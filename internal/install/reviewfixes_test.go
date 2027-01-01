@@ -10,47 +10,6 @@ import (
 	"github.com/andornaut/faramir/internal/hostunit"
 )
 
-// A drop-in setting Environment=FARAMIR_CONFIG is what the daemons load, and
-// uninstall removes <unit>.d directories, so they are a state this install
-// expects. Reading the main unit alone sees no move where there is one, and
-// lets init re-provision a directory nothing loads.
-func TestUnitConfigDirReadsDropIns(t *testing.T) {
-	dir := t.TempDir()
-	hostunit.SystemUnitDir = dir
-	t.Cleanup(func() { hostunit.SystemUnitDir = "/etc/systemd/system" })
-	unit := "faramir-broker.service"
-	write := func(path, body string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(filepath.Join(dir, unit),
-		"[Service]\nEnvironment=FARAMIR_CONFIG=/etc/faramir/config.toml\n")
-	if got, err := hostunit.ConfigDir(unit); err != nil || got != "/etc/faramir" {
-		t.Fatalf("the unit alone: got %q, %v", got, err)
-	}
-
-	// Later drop-ins win, in name order.
-	write(filepath.Join(dir, unit+".d", "10-first.conf"),
-		"[Service]\nEnvironment=FARAMIR_CONFIG=/srv/one/config.toml\n")
-	write(filepath.Join(dir, unit+".d", "20-second.conf"),
-		"[Service]\nEnvironment=FARAMIR_CONFIG=/srv/two/config.toml\n")
-	if got, err := hostunit.ConfigDir(unit); err != nil || got != "/srv/two" {
-		t.Errorf("a drop-in overriding the config directory was ignored: got %q, %v", got, err)
-	}
-
-	// And the consequence: init must see that as a move.
-	run := &runner{layout: hostlayout.Layout{ConfigDir: "/etc/faramir"}}
-	if err := run.refuseRepoint(); err == nil {
-		t.Error("re-provisioning /etc/faramir while the daemons load /srv/two was " +
-			"allowed, which moves them without saying so")
-	}
-}
-
 func TestConfigDiscoveryErrorsStopRepointAndReload(t *testing.T) {
 	original := hostunit.SystemUnitDir
 	hostunit.SystemUnitDir = t.TempDir()

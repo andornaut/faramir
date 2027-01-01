@@ -199,24 +199,6 @@ func TestUninstallLeavesTheConfigDirectory(t *testing.T) {
 	}
 }
 
-// And the guard above is only worth something if it would catch the mistake it
-// names, so the mistake is made here and has to be caught. The middle case is the
-// one to watch: a fixed path under the config directory reads as a file of
-// faramir's own and removes the secret store.
-func TestTheConfigDirectoryGuardCatchesADirectoryForm(t *testing.T) {
-	for _, path := range []string{hostlayout.DefaultConfigDir, hostlayout.DefaultConfigDir + "/", "/etc"} {
-		caught := false
-		for _, preserved := range preservedPaths() {
-			if takes(strings.TrimSuffix(path, "/"), preserved) {
-				caught = true
-			}
-		}
-		if !caught {
-			t.Errorf("removing %s was not reported as taking the config with it", path)
-		}
-	}
-}
-
 // The grant's environment file goes with the grant. It holds what the sudoers
 // entry handed sudo and names the operator's account, so a host that keeps it
 // after an uninstall keeps a file nothing reads and nothing rewrites.

@@ -456,32 +456,6 @@ func notifyLayout(t *testing.T, argv ...string) (hostlayout.Layout, error) {
 	return opts.layout()
 }
 
-// --notify-command is the flag the ownership implies. notify_command is init's,
-// so a drop-in setting it is refused and an edit to config.toml is rewritten by
-// the next run; the flag is what is left, and without one the value is
-// unreachable on any host init runs on, which is every host under configuration
-// management.
-func TestNotifyCommandIsRenderedAndLoadsBack(t *testing.T) {
-	layout, err := notifyLayout(t, "/usr/bin/wall", "{prompt}")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := agentcfg.Render("etc/config.toml.tmpl", layout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := loadRendered(t, body)
-	want := []string{"/usr/bin/wall", "{prompt}"}
-	if len(cfg.Sudo.NotifyCommand) != len(want) {
-		t.Fatalf("notify_command = %q, want %q", cfg.Sudo.NotifyCommand, want)
-	}
-	for i := range want {
-		if cfg.Sudo.NotifyCommand[i] != want[i] {
-			t.Errorf("notify_command[%d] = %q, want %q", i, cfg.Sudo.NotifyCommand[i], want[i])
-		}
-	}
-}
-
 // An argument the operator wrote reaches a TOML file, and one the loader cannot
 // parse is a broker that will not start. TOML takes a shorter set of escapes
 // than Go, rejecting \a and \v rather than misreading them, so this holds the

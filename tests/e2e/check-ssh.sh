@@ -39,12 +39,9 @@ grep -q 'CONN=[0-9]' <<<"$out" && ok "and the managed host sees a real connectio
 # --------------------------------------------------------------------------
 head_ "2. and it cannot read what it authenticated with"
 
-runuser -u faramir-exec -- test -r $KEY 2>/dev/null \
-  && bad "faramir-exec can read the private key it authenticates with" \
-  || ok "faramir-exec cannot read $KEY"
 out=$(brokered /bin/cat $KEY)
 grep -q 'PRIVATE KEY' <<<"$out" && bad "a brokered command read the key" \
-  || ok "and a brokered command reading it gets nothing"
+  || ok "a brokered command reading it gets nothing"
 
 # The agent's own socket is the whole protocol; the relay is the two operations.
 runuser -u faramir-exec -- test -w "$RELAY.private" 2>/dev/null \

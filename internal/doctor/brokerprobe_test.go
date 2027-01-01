@@ -227,6 +227,12 @@ func TestWhichCheckFailuresAnInstallFinishesOver(t *testing.T) {
 			r.Secrets.UnresolvedPatterns = []string{"/etc/faramir/secrets/*.sops.yml"}
 			return r
 		}, true},
+		{"one pattern of two with no file yet", func() brokercheck.CheckReport {
+			var r brokercheck.CheckReport
+			r.Secrets.Patterns = []string{"/a/*.sops.yml", "/b/*.sops.yml"}
+			r.Secrets.UnresolvedPatterns = []string{"/b/*.sops.yml"}
+			return r
+		}, false},
 		{"a managed file that did not load", func() brokercheck.CheckReport {
 			var r brokercheck.CheckReport
 			r.Secrets.Files = []string{"app.sops.yml"}

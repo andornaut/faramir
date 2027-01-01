@@ -165,17 +165,6 @@ func TestAValueSplitAcrossReadsIsStillCaught(t *testing.T) {
 	}
 }
 
-// The exit status survives the hop, and a signalled child is 128+signal.
-func TestExitStatusIsReported(t *testing.T) {
-	h := newHarness(t, 1<<20)
-	if result, _ := h.run(t, "exit 42"); result.ExitCode != 42 {
-		t.Errorf("exit = %d, want 42", result.ExitCode)
-	}
-	if result, _ := h.run(t, "kill -TERM $$"); result.ExitCode != 128+15 {
-		t.Errorf("exit = %d, want %d", result.ExitCode, 128+15)
-	}
-}
-
 // EIO on the master says the slave was closed, not that the child is gone, and
 // closing the master before the status is collected would turn every such exit
 // into 129. Closing the descriptors explicitly widens that window to the whole

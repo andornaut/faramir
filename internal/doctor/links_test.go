@@ -32,8 +32,9 @@ func TestDoctorLinkedAccessIsUnaskedWithoutBothAccounts(t *testing.T) {
 		t.Errorf("status = %v, want neither a pass nor a verdict: %s",
 			finding.Status, finding.Detail)
 	}
-	if !strings.Contains(finding.Detail, "not checked") {
-		t.Errorf("the finding does not say the question went unasked: %s", finding.Detail)
+	// The cause, which a run without root would otherwise give as root.
+	if !strings.Contains(finding.Detail, "account unknown") {
+		t.Errorf("the finding does not say an account is missing: %s", finding.Detail)
 	}
 }
 
