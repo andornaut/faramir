@@ -106,7 +106,7 @@ Both `link add` and `init` write linked paths into the rule files in the operato
 
 ## How the rewrite works
 
-A pre-execution check cannot rewrite a tool's result, but it can rewrite its input:
+Faramir rewrites commands because a deny list covers only known cases. The command that leaks a credential is usually one nobody anticipated. A pre-execution check cannot rewrite a tool's result, but it can rewrite its input:
 
 ```bash
 source /usr/local/libexec/faramir/wrap.sh '<command>'
@@ -128,26 +128,26 @@ Without `XDG_RUNTIME_DIR`, the buffered wrapper has nowhere private to capture o
 
 The guard skips the rewrite in these cases:
 
-| Case                                                                     | Why                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A previously wrapped command                                             | The whole command must be a single wrapper invocation starting with `source` or `.` followed by a space. The guard wraps a chain such as `source wrap.sh 'x' && cat log` again because the second command would otherwise run without redaction. |
-| A read of a running command's output, such as Claude Code's `BashOutput` | The tool starts no new command. The wrapper already redacts output as it enters the buffer.                                                                                                                                                      |
-| An empty command                                                         | There is no output to redact.                                                                                                                                                                                                                    |
-| A denied command                                                         | The guard refuses to run it.                                                                                                                                                                                                                     |
+| Case                                                                                              | Why                                                                                                      |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| A previously wrapped command                                                                      | The whole command must be a single wrapper invocation starting with `source` or `.` followed by a space. |
+| A read of a running command's output, such as Claude Code reading a background task's output file | The tool starts no new command. The wrapper already redacts output as it enters the buffer.              |
+| An empty command                                                                                  | There is no output to redact.                                                                            |
+| A denied command                                                                                  | The guard refuses to run it.                                                                             |
 
-For **background commands**, the guard uses `source wrap.sh --stream '<cmd>'`. Streaming lets you see redacted output from a development server while it runs, and gives `BashOutput` redacted text. The wrapper runs `{ eval "$cmd"; } 2>&1 | faramir redact` and returns the command's exit status from `PIPESTATUS`, or 1 if only redaction failed. The guard moves a trailing `&` outside the wrapper. If the tool uses its own background flag, the host starts the background job and the guard adds no `&`.
+Three cases resemble a previously wrapped command but still need wrapping:
+
+- **A command that mentions the script.** The path appears in this project's documentation and in the wrapper itself. Matching it anywhere would skip the rewrite for `echo /usr/local/libexec/faramir/wrap.sh; cat secrets`.
+- **A chain starting with a wrapper invocation**, such as `source wrap.sh 'x' && cat log`. The prefix matches, but everything after the `&&` would run without redaction.
+- **A command that pipes output to the redactor.** The pipe carries only stdout. The upstream command's stderr and any output from commands after `;`, `&&` or `||` could reach the transcript unredacted. Wrapping captures both streams. A second redaction pass leaves existing tokens unchanged because they are not secret values.
+
+For **background commands**, the guard uses `source wrap.sh --stream '<cmd>'`. Streaming lets you see redacted output from a development server while it runs, and keeps the background task's output file redacted. The wrapper runs `{ eval "$cmd"; } 2>&1 | faramir redact` and returns the command's exit status from `PIPESTATUS`, or 1 if only redaction failed. The guard moves a trailing `&` outside the wrapper. If the tool uses its own background flag, the host starts the background job and the guard adds no `&`.
 
 Antigravity's `run_command` uses `--stream-state` to stream redacted output while evaluating the command in the caller's shell. Antigravity polls long commands and keeps the shell between calls. Buffering would hide output until exit, while `--stream` would lose changes from an `export` in its subshell.
 
 The wrapper uses `exec` to set up process substitution so the shell can read the redactor's pid and exit status and report redaction failures. It temporarily ignores SIGPIPE and restores the caller's signal disposition afterwards. Otherwise a builtin writing to a redactor that had exited would terminate the persistent shell.
 
 The guard also wraps incomplete commands. It treats commands ending in `\`, `&&`, `||` or `;` like any others. The wrapper's `eval` parses the command separately, so any syntax error occurs as it would without wrapping and leaves the wrapper's own syntax intact.
-
-The guard checks the prefix of a single command. Three cases still need wrapping:
-
-- **A command that mentions the script.** The path appears in this project's documentation and in the wrapper itself. Matching it anywhere would skip the rewrite for `echo /usr/local/libexec/faramir/wrap.sh; cat secrets`.
-- **A chain starting with a wrapper invocation.** The prefix matches, but everything after the `&&` would run without redaction.
-- **A command that pipes output to the redactor.** The pipe carries only stdout. The upstream command's stderr and any output from commands after `;`, `&&` or `||` could reach the transcript unredacted. Wrapping captures both streams. A second redaction pass leaves existing tokens unchanged because they are not secret values.
 
 See [coding-agents.md](coding-agents.md) for how each agent receives the rules and handles rewrites, and what changes when you enrol it.
 
@@ -163,8 +163,6 @@ See [coding-agents.md](coding-agents.md) for how each agent receives the rules a
 
 See [coding-agents.md](coding-agents.md#claude-code) for additional costs by agent and by Claude Code permission mode.
 
-Faramir rewrites commands because a deny list covers only known cases. The command that leaks a credential is usually one nobody anticipated.
-
 **The `redact` operation is an oracle.** A caller can test a guess by checking whether the result contains a token. Guesses shorter than `[secret] min_length` reveal nothing. Faramir records every call but imposes no rate limit. Deliberate guessing falls outside the scope of accidental disclosure, and the same caller can already request any managed value by name. `refs` and `run` use the same socket and `allowed_group` check. Add a rate limit if a caller ever gains access to `redact` without access to `run`.
 
 ## Allowing sudo on the controller
@@ -175,13 +173,7 @@ See [escalation.md](escalation.md) for installation and operating instructions.
 
 The broker builds the question from the argument list (argv) of the command it started. It refuses requests it cannot match to a running command. The helper ignores the prompt string from `sudo` because the child requesting approval controls that string.
 
-**The prompt must be safe to display in a terminal.** The broker redacts the caller's argv, but some control sequences can still reach the terminal. Three cases matter:
-
-- A bare `\r` moves the cursor back so the rest of the line can overwrite earlier text.
-- `ESC` followed by a byte outside `@-Z` and `\-_` can survive redaction. For example, `ESC c` resets the terminal and clears scrollback in many emulators.
-- C1 controls (`U+0080` to `U+009F`) survive redaction. Some terminals treat `U+009B` as `ESC [`.
-
-The broker quotes caller-supplied fields containing non-printable text and leaves ordinary arguments unquoted. It limits the displayed command length but keeps the full command in the audit record. [internal/termsafe](../internal/termsafe/termsafe.go) also protects `faramir logs`. There, the operator needs the full recorded output, so faramir escapes it without quoting or truncating it.
+**The prompt must be safe to display in a terminal.** The broker redacts the caller's argv, but [some control characters survive redaction](redaction.md#1-strip-ansi-escapes) and could overwrite the question or clear the terminal. The broker quotes caller-supplied fields containing non-printable text and leaves ordinary arguments unquoted. It limits the displayed command length but keeps the full command in the audit record. [internal/termsafe](../internal/termsafe/termsafe.go) also protects `faramir logs`. There, the operator needs the full recorded output, so faramir escapes it without quoting or truncating it.
 
 Five simpler approaches would weaken these protections or prevent approval:
 
@@ -224,7 +216,7 @@ Four rules enforce these limits:
 - **The executor checks the kernel's process table.** The broker's records can be out of date after an incomplete drain, a run the broker aborted or a broker restart while the executor was still terminating a run. Before granting an escalation, the broker asks the executor whether the host is [quiescent](protocol.md#the-executor-socket). Any failure prevents approval.
 - **Every run requires its own cgroup.** The executor starts the command in a cgroup using clone3's `CLONE_INTO_CGROUP` and the unit's `Delegate=` setting. When the run ends, the executor kills and drains the cgroup, including children that left the process group with `setsid`. The executor cannot fall back to process groups because a child can leave one with `setsid`. Every host refuses unconfined runs, with or without a sudo grant. This requires cgroup v2 and `cgroup.kill` on kernel 5.14 or newer.
 
-**The executor daemon needs separate protection.** It shares the commands' uid but runs outside their cgroups. It receives every run's entire environment over its socket, making it the one process under that uid from which a command could read every run's injected values. All three daemons set `PR_SET_DUMPABLE=0` at startup to block same-uid `ptrace` regardless of `ptrace_scope` (`0` on RHEL, Fedora and Arch). On hosts installed with `--allow-sudo`, a seccomp filter would force `NoNewPrivileges=` on and disable `sudo`.
+**The executor daemon needs separate protection.** It shares the commands' uid but runs outside their cgroups. It receives every run's entire environment over its socket, making it the one process under that uid from which a command could read every run's injected values. All three daemons set `PR_SET_DUMPABLE=0` at startup to block same-uid `ptrace` regardless of `ptrace_scope` (`0` on some distributions). On hosts installed with `--allow-sudo`, a seccomp filter would force `NoNewPrivileges=` on before systemd 255 and disable `sudo`.
 
 **You must trust the approved command with permanent root access on this host.** A single approval lets it install a setuid-root binary, a `systemd` unit, a `cron` entry or a line in `sudoers`. Any of these can preserve root access after the run ends without involving faramir again. A different credential would make no difference. Legitimate configuration and a backdoor can use the same operations. A sandbox would need an exact allowlist of files to distinguish them, which would preclude running arbitrary playbooks.
 

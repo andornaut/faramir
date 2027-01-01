@@ -2,9 +2,9 @@
 
 These suites test what an operator gets after `faramir init`. Each stack runs systemd, three service accounts, a sops store and an agent's account with a project tree. A second container runs sshd.
 
-From the repository root, run `make e2e` to test both sudo implementations concurrently. It refuses to replace existing stacks, removes them after a pass and keeps them after a failure for inspection. For a single stack or selected suites, run the `./e2e.sh` commands below from `tests/e2e/`.
+From the repository root, run `make e2e` to test both sudo implementations concurrently. It refuses to replace existing stacks, removes them after a pass and keeps them after a failure for inspection. `make test` runs `make e2e` followed by the race-enabled Go suite. For a single stack or selected suites, run the `./e2e.sh` commands below from `tests/e2e/`.
 
-CI runs `fetch`, `up`, every suite and `down` on branch pushes, version-tag pushes, pull requests against main and manual dispatch. The matrix jobs `E2E (sudo)` and `E2E (sudo-rs)` use separate runners. The Lint job checks the scripts with ShellCheck.
+CI runs `fetch`, `up`, every suite and `down` on branch pushes, version-tag pushes, pull requests against main and manual dispatch. The matrix jobs `E2E (sudo)` and `E2E (sudo-rs)` use separate runners. The Lint job checks the scripts with ShellCheck. Local and CI runs of `make lint` use the same tool image and checks.
 
 ## Prerequisites
 
@@ -26,9 +26,9 @@ You can run `fetch` before every `up`. If all three binaries are present, it che
 
 `e2e.sh up` prepares two more in an isolated Go container: `faramir` from tracked source and `faramir-skew` reporting `9.9.9-skew`. The producer verifies their versions inside the container. The skew version differs from every supported normal version, including a `9.9.9` release.
 
-The producer also writes `binaries.manifest`, binding the source revision, canonical source digest, version, dirty state and both binary digests. `E2E_PREBUILT=1 ./e2e.sh up` consumes that bundle after verification. CI prepares it once per exact source SHA and gives the same bundle to both fresh sudo stacks. `FARAMIR_BUILD_VERSION` defaults to `dev`; a version-tag producer and its consumers explicitly name the tag version without `v`. Tagged checks cannot consume a dev bundle.
+The producer also writes `binaries.manifest`, binding the source revision, canonical source digest, version, dirty state and both binary digests. `E2E_PREBUILT=1 ./e2e.sh up` verifies that bundle and refuses missing or mismatched inputs before it starts a stack. CI prepares the bundle once per exact source SHA and gives it to both fresh sudo stacks. `FARAMIR_BUILD_VERSION` defaults to `dev`; a version-tag producer and its consumers explicitly name the tag version without `v`. Tagged checks cannot consume a dev bundle.
 
-All five binaries and the manifest are gitignored. `up` verifies a prebuilt bundle before it starts a stack and refuses missing or mismatched inputs.
+All five binaries and the manifest are gitignored.
 
 ## Running
 
@@ -43,6 +43,20 @@ All five binaries and the manifest are gitignored. `up` verifies a prebuilt bund
 ./e2e.sh both               # a stack per sudo implementation, at the same time
 ```
 
+`up` is idempotent and rebuilds the binaries from the current tree unless `E2E_PREBUILT=1` selects a verified bundle. Run it to pick up a source change. `run` copies each script in fresh, so editing a suite needs no rebuild.
+
+**Run `up` before each `run`.** The suites change the same installation. They grant sudo, write agent configuration in the operator's home and finally test uninstall and restoration. The first `run` consumes a marker that `up` creates. Later runs warn because leftover state can cause false failures.
+
+**Keep the suites in order.** Each suite can depend on earlier ones. For example, `check-project` enrols a Codex tree whose untrusted hook `check-doctor` then reports. To run just the first two suites, use `./e2e.sh run init project`. If you skip predecessors, as in `./e2e.sh run logs doctor`, the runner warns. Use those results only for debugging.
+
+Three suites have an exit trap that restores the shared baseline, so the next suite does not inherit these changes:
+
+- `check-secrets.sh` rotates the shared `db/password` that most of the other suites redact against.
+- `check-link.sh` adds refs to the running install and regroups two files in the operator's home.
+- `check-block.sh` writes entries into the config and renders rules into the operator's settings.
+
+Each suite prints one line per check and exits non-zero if any failed.
+
 ## The two sudo implementations
 
 Ubuntu ships two behind one `sudo` alternatives group, and `faramir init --allow-sudo` writes a different arrangement for each: see [escalation.md](../../docs/escalation.md#the-two-sudos). The image installs both and pins the original; `SUDO` picks which one a stack's host runs.
@@ -55,21 +69,18 @@ SUDO=sudo-rs ./e2e.sh up && SUDO=sudo-rs ./e2e.sh run   # under sudo-rs
 
 `./e2e.sh both` fetches the tools and builds the binaries once, then runs the stacks concurrently. Look for separate `up` and `run` logs for each implementation under `$TMPDIR` (default `/tmp`), with the prefix `faramir-e2e-<uid>-`.
 
-`make test` runs `make e2e` followed by the race-enabled Go suite. Local and CI runs of `make lint` use the same tool image and checks.
-
-`up` is idempotent and rebuilds the binaries from the current tree unless `E2E_PREBUILT=1` selects a verified bundle. Run it to pick up a source change. `run` copies each script in fresh, so editing a suite needs no rebuild.
-
-**Run `up` before each `run`.** The suites change the same installation. They grant sudo, write agent configuration in the operator's home and finally test uninstall and restoration. The first `run` consumes a marker that `up` creates. Later runs warn because leftover state can cause false failures.
-
-**Keep the suites in order.** Each suite can depend on earlier ones. For example, `check-project` enrols a Codex tree whose untrusted hook `check-doctor` then reports. To run just the first two suites, use `./e2e.sh run init project`. If you skip predecessors, as in `./e2e.sh run logs doctor`, the runner warns. Use those results only for debugging.
-
-`check-secrets.sh`, `check-link.sh` and `check-block.sh` are the exceptions. The first rotates the shared `db/password` that most of the other suites redact against; the second adds refs to the running install and regroups two files in the operator's home; the third writes entries into the config and renders rules into the operator's settings. Each has an exit trap for restoring the shared baseline rather than leaving those changes for the next suite.
-
-Each suite prints one line per check and exits non-zero if any failed.
-
 ## The containers
 
-`faramir-e2e` runs systemd in a private cgroup namespace. `cgroup.sh` remounts only the container's own subtree writable with `SYS_ADMIN` before starting systemd; neither host cgroups nor host devices are exposed. `NET_ADMIN` configures loopback for the keeper's private network namespace. `SYS_PTRACE` lets the root PAM helper read cross-UID ancestry under `ProtectProc=invisible`, inside the container's PID namespace. Docker's AppArmor and seccomp profiles are disabled for this container so the installed systemd units can apply their own namespaces and syscall filters, including `clone3`. The container retains normal setuid behavior for the real sudo and PAM checks. `managed-host` is a second container running sshd, on a network of their own, so the SSH relay suite reaches a real server rather than a stub.
+`faramir-e2e` runs systemd in a private cgroup namespace. Neither host cgroups nor host devices are exposed. It retains normal setuid behavior for the real sudo and PAM checks, and needs these settings:
+
+| Setting                                         | Why                                                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `SYS_ADMIN`                                     | `cgroup.sh` remounts only the container's own subtree writable before starting systemd                               |
+| `NET_ADMIN`                                     | Configures loopback for the keeper's private network namespace                                                       |
+| `SYS_PTRACE`                                    | Lets the root PAM helper read cross-UID ancestry under `ProtectProc=invisible`, inside the container's PID namespace |
+| Docker's AppArmor and seccomp profiles disabled | Lets the installed systemd units apply their own namespaces and syscall filters, including `clone3`                  |
+
+`managed-host` is a second container running sshd, on a network of their own, so the SSH relay suite reaches a real server rather than a stub.
 
 `bootstrap.sh` runs inside `faramir-e2e` and makes the install: an age key, a secrets store with known values, `faramir init`, and an operator account with an enrolled project tree.
 

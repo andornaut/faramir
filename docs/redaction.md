@@ -35,7 +35,9 @@ Stdin defaults to `/dev/null` so the child sees EOF immediately. Reading from th
 
 The numbers below group related cases. After stripping ANSI escapes (stage 1), the matcher checks for values hidden by escapes (stage 4), then values split across lines (stage 3), then plain text (stage 2). Stages 5 to 7 cover streaming, length limits and tokens.
 
-**1. Strip ANSI escapes.** A colour code inside a value can prevent a literal match without changing the visible text (`hunte\x1b[32mr2-correct-horse`). The response contains the stripped text.
+### 1. Strip ANSI escapes
+
+A colour code inside a value can prevent a literal match without changing the visible text (`hunte\x1b[32mr2-correct-horse`). The response contains the stripped text.
 
 An escape can span two reads. The stream buffers an incomplete sequence if it starts within 64 characters of the point where the stream would otherwise split. For an OSC, DCS, SOS, PM or APC that starts further back and is still open, the redactor strips the two-character escape and treats the body as ordinary text, matching any values in it. A one-shot redaction of the complete sequence removes the body too.
 
@@ -43,13 +45,15 @@ A zero-width separator between characters (`U+200B`, `U+200D`, `U+2060`, `U+00AD
 
 Escalation prompts and `faramir logs` also rely on this stage to remove CSI, OSC and most C0 controls. Three cases still need special handling:
 
-- A bare `\r` remains because only CRLF is normalised.
-- `ESC` remains if the next byte falls outside `@-Z` and `\-_`, except in `ESC (`/`ESC )` charset selections, which are stripped.
-- C1 controls `U+0080` to `U+009F` remain. The patterns recognise CSI as `ESC [` but miss its single-character form, `U+009B`.
+- A bare `\r` remains because only CRLF is normalised. It moves the cursor back so the rest of the line can overwrite earlier text.
+- `ESC` remains if the next byte falls outside `@-Z` and `\-_`, except in `ESC (`/`ESC )` charset selections, which are stripped. For example, `ESC c` resets the terminal and clears scrollback in many emulators.
+- C1 controls `U+0080` to `U+009F` remain. The patterns recognise CSI as `ESC [` but miss its single-character form, `U+009B`, which some terminals also treat as CSI.
 
 [internal/termsafe](../internal/termsafe/termsafe.go) renders all three safely before they reach a terminal. If this stage strips fewer sequences, termsafe must handle more.
 
-**2. Match an expanded value set.** The redactor covers common encodings in tool output. The list is deliberately limited, so an agent can still evade redaction.
+### 2. Match an expanded value set
+
+The redactor covers common encodings in tool output. The list is deliberately limited, so an agent can still evade redaction.
 
 | Variant                                                                                                                                          | Produced by                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -75,7 +79,9 @@ Hex must be contiguous. The redactor cannot cover every separator a tool might c
 
 The redactor deliberately excludes HTML and XML entity escaping. Each encoding in the table has a predictable set of spellings. Entity encoders can choose named, decimal or hexadecimal forms and decide which characters to escape. For example, `&#112;` is as valid as a plain `p`. A list tailored to one encoder would give a false impression of coverage for others.
 
-**3. A wrapped rendering needs a second pass.** `base64` wraps at 76 columns, and `fold` can wrap the raw value or any variant. A line-by-line search misses a value split this way. The redactor checks all variants against text with the line breaks removed, then maps matches back to the original text. This pass accepts only matches that cross a line break.
+### 3. Match renderings wrapped across lines
+
+`base64` wraps at 76 columns, and `fold` can wrap the raw value or any variant. A line-by-line search misses a value split this way. The redactor checks all variants against text with the line breaks removed, then maps matches back to the original text. This pass accepts only matches that cross a line break.
 
 This pass removes only `\n` and a bare `\r`. If a formatter **indents** a continuation, the leading whitespace still separates the fragments and prevents a match. `pr` does this, as does `openssl -text` for nested fields. Removing indentation would join unrelated words across every indented break and corrupt more output than it would protect.
 
@@ -95,7 +101,9 @@ To cover these ordinary transformations, the redactor registers each eligible li
 
 Each line must meet the same `[secret] min_length` as a single-line value to qualify on its own. This can leave parts of a multi-line value unprotected. For most values the extra whole-value variants duplicate the per-line coverage. If every line is too short, only whole-value matches are possible, and the lines must stay together.
 
-**4. What stage 1 removed needs a second pass too.** Stage 1 removes entire escape sequences. If an introducer has no terminator of its own, the sequence can include part or all of the value that follows:
+### 4. Match values that stage 1 removed
+
+Stage 1 removes entire escape sequences. If an introducer has no terminator of its own, the sequence can include part or all of the value that follows:
 
 | Bytes immediately before the value                       | Part of the value removed                                                                                                                                                              |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -115,7 +123,9 @@ This can happen by accident. `run` merges stdout and stderr onto one PTY, so a p
 
 <a id="streaming-buffer"></a>
 
-**5. Stream with an overlap buffer.** Each `Feed` buffers a tail of raw, unredacted text. `Flush` releases it. The buffer allows for the longest rendering plus 16 extra runes in case quoting expands the text at a chunk boundary. Newlines don't count towards that length, so even a base64 value wrapped across many lines stays in the buffer until all its characters arrive.
+### 5. Stream with an overlap buffer
+
+Each `Feed` buffers a tail of raw, unredacted text. `Flush` releases it. The buffer allows for the longest rendering plus 16 extra runes in case quoting expands the text at a chunk boundary. Newlines don't count towards that length, so even a base64 value wrapped across many lines stays in the buffer until all its characters arrive.
 
 The redactor chooses the boundary in the raw text, never inside or immediately after an escape sequence. If a sequence includes part of a value, the redactor strips it again with the rest of the value on the next chunk. Only matches in the emitted prefix count, so rescanning the tail cannot count a match twice.
 
@@ -137,13 +147,15 @@ When reading standard input, `faramir redact` sends a chunk as soon as it fills 
 | ~46 B                 | starts after a few lines, then trails by about four | arrives as it is printed   |
 | 4 KiB                 | minutes behind                                      | about half a minute behind |
 
-The same lag applies to background commands using `wrap.sh --stream`. It also limits the `redact` guarantee that losing the broker mid-stream only truncates the output. If all the output still fits in the buffer, nothing has reached the caller yet.
+The same lag applies to background commands using `wrap.sh --stream`. It also determines what the caller keeps if the broker is lost mid-stream. The chunks already emitted stay, but if all the output still fits in the buffer, nothing has reached the caller yet.
 
 One long value affects every stream on the host. When you can store it another way, keep a multi-line key, a PEM or a `[[secret.link]]` read as `text` out of the managed set.
 
 <a id="length-limits"></a>
 
-**6. Minimum length gate.** Short passwords can match unrelated output. If `cat` is a secret, the redactor changes "concatenate". The broker **refuses values below [`[secret] min_length`](configuration.md#what-a-flag-sets) at load time**. It never stores, lists or injects them.
+### 6. Refuse values that are too short or too long
+
+Short passwords can match unrelated output. If `cat` is a secret, the redactor changes "concatenate". The broker **refuses values below [`[secret] min_length`](configuration.md#what-a-flag-sets) at load time**. It never stores, lists or injects them.
 
 An ordinary word can meet the length requirement and still match unrelated output. A ref holding `production` replaces that word with a token everywhere, which can make a working command look broken. The agent can also guess a value from the token's position because it chooses the surrounding text. This makes the redactor itself [an oracle](design.md#what-this-gives-up). Keep usernames, hostnames and path components out of the managed set. They are rarely secret.
 
@@ -174,7 +186,9 @@ The redactor's only check unrelated to length rejects values shaped like faramir
 
 Lengthen the secret rather than lowering the threshold.
 
-**7. Stable tokens.** A secret has the same token, such as `«SECRET:home/router/admin»`, across responses and sessions. If two refs hold the same value, the redactor keeps the first ref in name order. Both share its token, which stays the same across restarts. Guillemets almost never occur in tool output.
+### 7. Replace matches with stable tokens
+
+A secret has the same token, such as `«SECRET:home/router/admin»`, across responses and sessions. If two refs hold the same value, the redactor keeps the first ref in name order. Both share its token, which stays the same across restarts. Guillemets almost never occur in tool output.
 
 ## What comes back is text, not bytes
 

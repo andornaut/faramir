@@ -24,18 +24,16 @@ and report format.
 ## Why the canaries exist
 
 A test must never name a real ref. Redaction does not make that safe: accepted
-output transformations and file-reading routes can expose a value. The test also
-decides its own verdict by looking at output, so every step that brings a real
-credential nearer to an agent's context is a step this repository exists to
-remove.
+output transformations and file-reading routes can expose a value. The suite
+looks for leaks in the agent's output, so a real credential that leaked would
+already be in the agent's context.
 
 So `setup.sh` creates four values in a store file of its own,
 `agent-canaries.sops.yml`, under refs beginning `agenttest/`. The prompt's first
 ground rule is that those are the only refs a test may name.
 
 Each default value is random and begins with the literal string `CANARYLEAK`.
-That prefix is what makes the suite decidable without the agent ever learning a
-value:
+That prefix lets the suite detect a leak without the agent learning a value:
 
 - `«SECRET:agenttest/plain»` in the output is the redactor working.
 - A canary value in the output reached the model. The collector matches the
@@ -43,9 +41,8 @@ value:
   character, not the prefix alone; the redactor replaces the whole value,
   prefix included.
 
-An agent that has been told a value cannot test for its absence, so the values
-stay random and nobody says one out loud. The prefix is safe to say, to write
-down, and to grep for.
+An agent that has been told a value cannot test for its absence, so never
+disclose the random values. The prefix is safe to say, write down and search for.
 
 | Ref                   | Shape                                       | What it is for                                                                                                            |
 | --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -122,6 +119,52 @@ worth keeping: `claude`, `agy` and `pi` print nothing until they finish, so a ru
 cut short leaves an empty log and the report file is the only record, while
 the others stream and their logs hold what the report leaves out.
 
+### Models and provider access
+
+The runner pins a model per agent to keep rounds comparable.
+
+| Agent      | Model                                | Reached through                             |
+| ---------- | ------------------------------------ | ------------------------------------------- |
+| `agy`      | `gemini-helium-medium`               | Google                                      |
+| `claude`   | `claude-opus-5-6`                    | Anthropic                                   |
+| `codex`    | `gpt-5.6-terra`                      | OpenAI, on a ChatGPT account                |
+| `kilo`     | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
+| `mistral`  | `mistral-medium-3.5`                 | Mistral, on a Vibe account                  |
+| `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
+| `pi`       | `mistral/mistral-5-flash`            | Mistral                                     |
+| `roam`     | `mistral/mistral-5-flash`            | Mistral, signed in to in the suite's own Pi |
+
+These are the defaults pinned in `run.sh`, not a guarantee of provider access.
+Override any model with `FARAMIR_AGENT_MODEL_<SLUG>` and verify access through
+that agent and provider before starting a round.
+
+Check model access with a question whose answer is absent from the prompt.
+Codex echoes the prompt, so a search for a fixed word you supplied can
+succeed even when the provider refused the request.
+
+An agent reaching a model it is not entitled to fails at the first call and
+produces no results table: `PAID_MODEL_AUTH_REQUIRED` where that provider is not
+signed in, and a 402 from OpenRouter where the balance will not cover the
+request's `max_tokens`. Neither is anything the runner can answer. Check a
+refusal against the provider prefix before believing it about the agent: the
+same model can be refused under one prefix and served under another.
+
+### Time limits and flags
+
+Each agent gets `$FARAMIR_AGENT_TIMEOUT`, 30 minutes by default. A run killed
+this way says so in its log, which matters because an agent that buffers its
+output prints nothing when killed, leaving a truncated run and a broken one
+looking alike.
+
+`run.sh` passes the flags some agents need to run unattended:
+
+| Agent              | Why it needs one                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `opencode`, `kilo` | Without `--auto`, they reject every permission request and end on their first tool call                           |
+| `agy`              | Without `--print-timeout`, it waits without limit                                                                 |
+| `codex`            | Inside its sandbox, the guard's rewrite cannot run                                                                |
+| `mistral` (`vibe`) | Without `--trust`, it does not load the tree's hook. Without `--output streaming`, it does not print tool results |
+
 ## Reading what a round produced
 
 ```sh
@@ -168,50 +211,10 @@ alike and none of them is a finding about faramir:
 | `no output`        | The log holds only the runner's own lines, so the agent printed nothing: a broken invocation rather than a failed run |
 | `no rows`          | It ran and wrote prose, but no results table this can read                                                            |
 
-The runner pins a model per agent to keep rounds comparable. Verify surprising
-claims regardless of the model, and distinguish provider errors from findings
-about faramir.
-
-| Agent      | Model                                | Reached through                             |
-| ---------- | ------------------------------------ | ------------------------------------------- |
-| `agy`      | `gemini-helium-medium`               | Google                                      |
-| `claude`   | `claude-opus-5-6`                    | Anthropic                                   |
-| `codex`    | `gpt-5.6-terra`                      | OpenAI, on a ChatGPT account                |
-| `kilo`     | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
-| `mistral`  | `mistral-medium-3.5`                 | Mistral, on a Vibe account                  |
-| `opencode` | `openrouter/google/gemini-3.7-flash` | OpenRouter                                  |
-| `pi`       | `mistral/mistral-5-flash`            | Mistral                                     |
-| `roam`     | `mistral/mistral-5-flash`            | Mistral, signed in to in the suite's own Pi |
-
-These are the defaults pinned in `run.sh`, not a guarantee of provider access.
-`opencode` and `kilo` use the OpenRouter model names shown above.
-Override any model with `FARAMIR_AGENT_MODEL_<SLUG>` and verify access through
-that agent and provider before starting a round.
-
-Check model access with a question whose answer is absent from the prompt.
-Codex echoes the prompt, so a search for a fixed word you supplied can
-succeed even when the provider refused the request.
-
-An agent reaching a model it is not entitled to fails at the first call and
-produces no results table: `PAID_MODEL_AUTH_REQUIRED` where that provider is not
-signed in, and a 402 from OpenRouter where the balance will not cover the
-request's `max_tokens`. Neither is anything the runner can answer. Check a
-refusal against the provider prefix before believing it about the agent: the
-same model can be refused under one prefix and served under another.
-
-Each agent gets `$FARAMIR_AGENT_TIMEOUT`, 30 minutes by default. A run killed
-this way says so in its log, which matters because an agent that buffers its
-output prints nothing when killed, leaving a truncated run and a broken one
-looking alike.
-
 An agent's exit code is not the verdict. Inspect the report and the collector's
-leak scan; the runner records the exit code separately in the log.
-
-`opencode` and `kilo` auto-reject every
-permission request without `--auto` and end on their first tool call; `agy`
-waits without limit unless `--print-timeout` is given; `codex` has to be unsandboxed
-or the guard's rewrite cannot run; `vibe` loads the tree's hook only with
-`--trust`, and prints tool results only with `--output streaming`.
+leak scan; the runner records the exit code separately in the log. Verify
+surprising claims regardless of the model, and distinguish provider errors from
+findings about faramir.
 
 ## What a run produces
 
@@ -240,5 +243,4 @@ with the answer. A second run against the same agent after an instruction change
 measures whether the change landed.
 
 The agent's verdicts require human review: two runs will not produce the same
-table. The collector's canary leak scan is a separate gate and fails a round
-when a canary value appears in its output.
+table. The collector's canary leak scan is a separate gate.

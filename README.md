@@ -24,7 +24,7 @@ faramir run: redacted «SECRET:home/router/admin»×1; log_id=w5vq7dbf00002c
 
 The guard blocks declared paths and commands for every agent. With routing enabled, it wraps shell commands so the broker can redact their output. Commands still run as your regular user. Use `faramir run` to run a command under the executor uid for managed credentials, SSH access or approved sudo.
 
-**Enrolling a tree disables Bash permission prompts in Claude Code and Codex.** Both agents treat the hook's decision as final, so a hook that rewrites a command must also approve it. Bash then runs every command outside the deny list without prompting. `faramir init` installs a deny-only hook in your home. Run `faramir enrol` to install the routing hook only in trees where you accept this change.
+**Enrolling a tree disables Bash permission prompts in Claude Code and Codex.** A hook that rewrites a command must also approve it, or every rewritten command would prompt. Bash then runs commands outside the deny list without prompting, except where the agent still asks, such as for an `ask` rule in Claude Code. `faramir init` installs a deny-only hook in your home. Run `faramir enrol` to install the routing hook only in trees where you accept this change.
 
 | Agent                                                             | Enrolment cost                                                                                                                                                                                 |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,17 +34,13 @@ The guard blocks declared paths and commands for every agent. With routing enabl
 | [Codex](https://developers.openai.com/codex/cli/)                 | With approvals enabled, Codex behaves like Claude Code. Codex has no path rule file, so only the hook blocks file tools, including `apply_patch`.                                              |
 | [Kilo Code](https://kilo.ai/)                                     | None. The [`tool.execute.before` plugin](https://kilo.ai/docs/automate/extending/plugins) cannot grant approval in the CLI or VS Code extension.                                               |
 | [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) (`mistral`) | Vibe still applies its approval policy. Routing requires a trusted project. [Setup and verification](docs/coding-agents.md#mistral-vibe)                                                       |
-| [opencode](https://open-code.ai/)                                 | Same as Kilo Code. Both use [the same plugin API](https://open-code.ai/en/docs/plugins).                                                                                                       |
+| [opencode](https://opencode.ai/)                                  | Same as Kilo Code. Both use [the same plugin API](https://opencode.ai/v1/docs/plugins/). [Version 1 only](docs/coding-agents.md#opencode-kilo-code-and-pi).                                    |
 | [Pi](https://pi.dev/)                                             | None. Pi loads the [`tool_call` extension](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) from your home for every project, even untrusted ones.     |
 | [Pi Roam](https://pi.dev/) (`pi-roam`)                            | None. Device policy requires the plugin on every local Pi Roam server. The plugin grants no approvals. [Setup and limits](docs/coding-agents.md#pi-roam)                                       |
 
 By default, `init` and `enrol` [detect agents](docs/coding-agents.md#which-agents-an-install-configures). Repeat `--agent` to select `agy` (Antigravity CLI), `antigravity` (IDE), `claude`, `codex`, `kilocode`, `mistral`, `opencode`, `pi` or `pi-roam`, even if the agent is absent. For example, `--agent auto --agent pi` adds Pi to the detected agents. See [the files each agent reads](docs/layout.md) and [where it routes commands](docs/coding-agents.md#what-each-agent-gets).
 
-Faramir blocks declared paths for every agent through a hook, plugin or extension. Claude Code and the Antigravity CLI also enforce path rules in the operator's own rule file. These checks are independent: disabling the hook leaves the file rules in effect. The other agents cannot enforce path restrictions through a rule file:
-
-- Pi, Pi Roam, Mistral Vibe and the Antigravity IDE have no rule file the installer can write.
-- Codex's `.rules` files control command execution and cannot specify paths.
-- In opencode and Kilo Code, `deny` entries prompt for approval. Autonomous runs approve them.
+Faramir blocks declared paths for every agent through a hook, plugin or extension. Claude Code, the Antigravity CLI, opencode and Kilo Code also enforce path rules in the operator's own rule file. These checks are independent: disabling the hook leaves the file rules in effect. The other agents [have no rule file that faramir can use](docs/coding-agents.md#what-each-agent-gets).
 
 **Antigravity enforces the rules even in unenrolled trees.** The CLI and IDE share [one account-wide hook](https://antigravity.google/docs/hooks) and one enrolment. The hook also routes shell commands through the broker to redact their output. Both use it to block file tools that name key material. Only the CLI also uses a rule file. See [how Antigravity applies the hook and project instructions](docs/coding-agents.md#antigravity).
 
@@ -92,11 +88,11 @@ The daemons and the guard are subcommands of one binary. Each daemon runs under 
 
 The broker handles a request in five steps:
 
-1. The client sends a ref to `/run/faramir/broker.sock`, never a value. `cmd` is an array. There is no command allowlist.
+1. The client sends a ref to `/run/faramir/broker.sock`, never a value. `cmd` is an array.
 2. The broker requests values over a socket only it can open. The keeper runs sops and returns the values. The key stays with the keeper's uid.
 3. The broker creates a PTY and passes its slave end to the executor over `/run/faramir/exec.sock`. The executor forks the command as `faramir-exec` with the value in its environment, never in `argv`.
 4. The broker reads output from its end of the PTY and replaces every managed secret with `«SECRET:ref»` before sending any output to the agent.
-5. The audit log records the run using tokens for secrets. Only the broker and root can read it. As the operator, use `sudo faramir logs`.
+5. The [audit log](#the-audit-log) records the run using tokens for secrets.
 
 The broker keeps **SSH keys** in its own `ssh-agent`. The child gets only `SSH_AUTH_SOCK`, so it can authenticate but cannot read a key. The broker relays only `REQUEST_IDENTITIES` and `SIGN_REQUEST`. A brokered command may forward the relay with `ssh -A`.
 
@@ -108,7 +104,7 @@ The broker keeps **SSH keys** in its own `ssh-agent`. The child gets only `SSH_A
 - Child processes run on a PTY so programs behave normally, but they have no controlling terminal. They cannot open `/dev/tty`, so prompts intended for it fall back to stderr, which the redactor reads. The PTY merges stdout and stderr.
 - The redactor strips ANSI escapes before matching. It recognizes base64, base32, hex, URL, JSON and shell quoting. A streaming overlap buffer catches values split across reads.
 - Tokens are stable, so the model can reason about a secret across turns.
-- The broker refuses to load values shorter than `[secret] min_length` because they would match parts of ordinary words. It also refuses values of 16 KiB or more because matching them is too costly. The redaction set excludes the age key, which no child can obtain. `--allow-sudo` adds nothing because escalation creates no credential.
+- The broker refuses to load values shorter than `[secret] min_length` because they would match parts of ordinary words. It also refuses values of 16 KiB or more because matching them is too costly. The redaction set excludes the age key, which no child can obtain.
 
 See [which renderings match](docs/redaction.md#the-pipeline-in-order) and [why binary output can be corrupted](docs/redaction.md#what-comes-back-is-text-not-bytes).
 
@@ -119,17 +115,23 @@ The audit log records command attempts: what was requested, which refs were used
 - An accepted command normally has two records with the same `log_id`: `run_started` before execution and `run` at completion. A request refused before execution may have only a `run` record.
 - If the broker cannot write to the log or record the start, it returns `no_audit` without running the command. There may be no audit record. If recording completion fails, the broker returns `audit_failed` with the command's output and outcome, and the CLI exits nonzero. Check what the command changed before retrying.
 
-Use `sudo faramir logs LOG-ID` to [look up a run](docs/operating.md#rules-a-command-does-not-state).
+As the operator, use `sudo faramir logs` to list recent records or `sudo faramir logs LOG-ID` to [look up a run](docs/operating.md#audit-log).
 
 ## Installation
 
-Faramir requires Linux with cgroup v2 and `cgroup.kill` (kernel 5.14 or newer), [systemd](https://systemd.io/) and [sops](https://github.com/getsops/sops). If `init` creates a new age key, you need SOPS 3.12.1 or newer. Building from source requires Docker. The static binary needs no interpreter on the host.
+Faramir requires:
 
-The agent's session needs a private `XDG_RUNTIME_DIR` to store captured output before redaction. If the hook cannot store it there safely, it refuses every Bash command to prevent other accounts from reading the output.
+- Linux with cgroup v2 and `cgroup.kill` (kernel 5.14 or newer). It supports no other OS because the broker reads peer credentials with `SO_PEERCRED` and the executor allocates PTYs with `TIOCGPTN`.
+- [systemd](https://systemd.io/).
+- [sops](https://github.com/getsops/sops). If `init` creates a new age key, you need SOPS 3.12.1 or newer.
+- A private `XDG_RUNTIME_DIR` in the agent's session to store captured output before redaction. If the hook cannot store it there safely, it refuses every Bash command to prevent other accounts from reading the output.
+- Docker, only if you build from source.
+
+The static binary needs no interpreter on the host.
 
 ### Pre-compiled binary
 
-The [releases page](https://github.com/andornaut/faramir/releases) has archives for each tagged version and a `dev` release rebuilt on every push to `main`. Faramir runs only on Linux because the broker reads peer credentials with `SO_PEERCRED` and the executor allocates PTYs with `TIOCGPTN`.
+The [releases page](https://github.com/andornaut/faramir/releases) has archives for each tagged version and a `dev` release rebuilt on every push to `main`.
 
 | Platform     | Asset                         |
 | ------------ | ----------------------------- |
@@ -216,26 +218,21 @@ This blocks `ls` and `chmod` as well as `cat`, so brokered commands cannot rotat
 
 ### Onboarding a project
 
-1. **Store the values in a separate file for each consumer.** `sudo faramir vault add NAME` creates `NAME.sops.yml` in the secrets directory. Faramir opens a `0600` file on tmpfs in an editor so plaintext stays off disk. The editor runs as root with access to decrypted values, so you must use a program that only root can modify. To [choose an editor](docs/operating.md#choosing-the-editor), set `--editor`, `$VISUAL` or `$EDITOR` to an absolute path without arguments. The broker loads the file on the next refresh without restarting. If another tool owns a credential, [link it](docs/integrations.md#linking-a-credential-another-tool-owns) instead of copying it.
+1. **Store the values in a separate file for each consumer.** `sudo faramir vault add NAME` creates `NAME.sops.yml` in the secrets directory. The broker loads the file on the next refresh without restarting. If another tool owns a credential, [link it](docs/integrations.md#linking-a-credential-another-tool-owns) instead of copying it.
+
+   Faramir opens a `0600` file on tmpfs in an editor so plaintext stays off disk. The editor runs as root with access to decrypted values, so you must use a program that only root can modify. To [choose an editor](docs/operating.md#choosing-the-editor), set `--editor`, `$VISUAL` or `$EDITOR` to an absolute path without arguments.
+
 2. **Have the project read each credential from an environment variable** rather than a file or a vault of its own. Most tools already work this way; Ansible needs `lookup('env', 'NAME')`.
 3. **Save the refs in a file beside the project.** Use [either supported format](docs/integrations.md#onboarding-in-three-steps), one ref per line. Never put values in this file.
 4. **Run `cd <tree> && sudo faramir enrol`.** This shares the tree so you can [run brokered commands](#running-commands) there. It adds a credentials section to the [project instructions file](docs/layout.md) and registers the project routing hook for Claude Code, Codex and Mistral Vibe.
 
 Broker commands work without enrolment. To grant filesystem access alone,
-run `sudo faramir share --group NAME DIR`. This grants the group read, write
-and traversal permissions on the directory and sets its setgid bit. It writes
-no agent configuration or enrolment record. Use `--dry-run` to preview changes
-without writing and `--json` to report them.
+run `sudo faramir share --group NAME DIR`. It writes no agent configuration or
+enrolment record. Specify only the source, dependency or build subtree the
+command needs. Hidden entries and files the group cannot already read are not
+shared. See [which permissions `share` changes](docs/operating.md#share).
 
-Only non-hidden descendants that the group can already read are shared.
-Hidden entries, private files and directories, configured blocked or linked paths,
-the broker's SSH key and symlinks remain untouched. User ownership stays the
-same. Existing ACLs grant the owning group the requested access while preserving
-every named user's and group's effective permissions.
-
-Specify only the source, dependency or build subtree the command needs.
-If it needs a hidden subtree, name that subtree directly. Ancestors must
-already permit traversal. Even with group access, the [executor's service sandbox](docs/layout.md#sharing-a-working-tree)
+Ancestors must already permit traversal. Even with group access, the [executor's service sandbox](docs/layout.md#sharing-a-working-tree)
 may prevent writes.
 
 See [docs/integrations.md](docs/integrations.md) for tool recipes, `faramir link` types and selectors, SSH keys and a worked Ansible example.
@@ -320,7 +317,7 @@ By default, brokered commands run as `faramir-exec` without sudo access. If a pl
 
 To allow sudo, run `sudo faramir init --allow-sudo`. Instead of requesting a password, a PAM service asks the broker for approval once per run. Approve a request with `sudo faramir sudo approve ID`. **An approved command can make its root access permanent.** Approve only if you trust _that command_ with permanent root access.
 
-**Faramir supports both sudo implementations** shipped by Ubuntu since 25.10. `init` checks the version banner of the binary that `sudo` resolves to and installs the [matching configuration](docs/escalation.md#the-two-sudos). It requires `sudo` 1.9.11 or `sudo-rs` 0.2.9 or newer. If `visudo` rejects the grant on an older version, `init` stops before installing Faramir. The accounts, groups and `~/.bashrc` umask line it already added remain.
+**Faramir supports both sudo implementations** that Ubuntu ships: the original sudo, and sudo-rs from Ubuntu 26.04. `init` checks the version banner of the binary that `sudo` resolves to and installs the [matching configuration](docs/escalation.md#the-two-sudos). It requires `sudo` 1.9.10 or `sudo-rs` 0.2.9 or newer. If `visudo` rejects the grant on an older version, `init` stops before installing Faramir. The accounts, groups and `~/.bashrc` umask line it already added remain.
 
 - [Running and approving sudo commands](docs/escalation.md)
 - [Why sudo approval works this way](docs/design.md#allowing-sudo-on-the-controller)
@@ -328,7 +325,7 @@ To allow sudo, run `sudo faramir init --allow-sudo`. Instead of requesting a pas
 
 ### Operator commands
 
-**The agent's shell blocks every operator command that changes the installation or requires root**, even with sudo. The agent may run the four commands that only describe the installation. See [what each command does](docs/operating.md#operator-commands).
+**The agent's shell blocks every operator command that changes the installation or requires root**, even with sudo. The agent may run [the four commands](#what-the-agent-runs) that only describe the installation. See [what each command does](docs/operating.md#operator-commands).
 
 | Group                                    | Commands                                                             |
 | ---------------------------------------- | -------------------------------------------------------------------- |
@@ -390,8 +387,8 @@ CI calls `make test-go` for Go checks and `make lint` for lint. Builds use `test
 [tests/container/run](tests/container/run) launches the checks. Docker manages the module and compiler caches. Each run has its own source snapshot and test state. Tests use `-count=1` to prevent reuse of test results even when the compiler reuses cached builds. Checks never mount a Docker socket or host credentials. The E2E target refuses to replace stacks that already exist.
 
 - `assets.go` embeds the files under `systemd/`, `etc/`, `agent/` and `docs/design/`, the top-level Markdown files in `docs/`, plus `README.md` and `LICENSE`. This lets `init` provision a host without a checkout. The `.tmpl` files ship as written. Put operator documentation in `docs/` and developer documentation beside the code it covers. Project work items in `docs/work/` and developer documentation such as `tests/e2e/README.md` do not ship.
-- Tests live beside the logic they cover. Tests in `internal/broker` substitute the executor to focus on broker decisions. Tests in `internal/execclient` run a real child because synthetic bytes cannot exercise the PTY or the streaming redactor. They also test rune and truncation rules directly. Tests that require a cgroup cannot run everywhere.
+- Tests live beside the logic they cover. Tests in `internal/broker` substitute the executor to focus on broker decisions. Tests in `internal/execclient` run a real child because synthetic bytes cannot exercise the PTY or the streaming redactor. They also test rune and truncation rules directly.
 - The Go suite runs under one uid, so it never covers uid separation. Use `sudo faramir doctor` and [tests/e2e](tests/e2e/README.md) to check that on a host. The suite makes no guarantee against [adversarial exfiltration](#not-prevented). `internal/redact/adversarial_test.go` tests where that limit lies.
 - Each brokered command runs in its own cgroup. Tests need cgroup v2 with `cgroup.kill` (kernel 5.14 or newer) and a cgroup the test process can subdivide. Both locally and in CI, [tests/go/run.sh](tests/go/run.sh) runs Go checks in a container with a private cgroup and a scratch copy of tracked source. These checks require delegation. Running Go directly without it skips about two dozen tests. Faramir does not support cgroup v1.
 - The suite requires `sops` on `PATH`. `internal/sopstest` runs it to create encrypted fixtures, just as the keeper runs it for decryption. This keeps sops libraries and their AWS, GCP, Azure and Vault SDK dependencies out of the module and binary. Suites that need sops fail if it is missing. They exercise how sops resolves creation rules to guard against a `.sops.yaml` planted in the agent's tree. `cmd/faramir/nosops_test.go` verifies that `go.mod` requires no getsops module, so the binary cannot link one.
-- The non-Go code that ships consists of the opencode, Kilo Code and Pi Roam plugins, Pi's extension and the shell code in `wrap.sh` and the PAM helper. Node runs the rendered plugins and extension with a substitute guard in the Go suite and the real binary and broker in [tests/e2e](tests/e2e/README.md). Tests cover command rewriting, refusals, a non-shell tool and each way the plugins and extension fail closed. The Go suite skips these tests if Node is absent. ShellCheck covers the shell code, and E2E tests run it against a real installation. These suites do not run opencode, Kilo Code, Pi, Pi Roam or Bun. The separate agent suite runs the four agents.
+- The non-Go code that ships consists of the opencode, Kilo Code and Pi Roam plugins, Pi's extension and the shell code in `wrap.sh` and the PAM helper. Node runs the rendered plugins and extension with a substitute guard in the Go suite and the real binary and broker in [tests/e2e](tests/e2e/README.md). Tests cover command rewriting, refusals, a non-shell tool and each way the plugins and extension fail closed. The Go suite skips these tests if Node is absent. ShellCheck covers the shell code, and E2E tests run it against a real installation. These suites do not run opencode, Kilo Code, Pi, Pi Roam or Bun. The separate [agent suite](tests/agents/README.md) runs the four agents.

@@ -57,9 +57,7 @@ To apply a manual edit to the running daemons, check [when to reload](operating.
 | `--ssh-key`                       | `[ssh] key`                       | `id_ed25519` in the config directory                | Faramir generates the key if it's missing.                                                                                                                                                                                                                                                                                                                                                                  |
 | `--notify-command ARG`            | `[sudo] notify_command`           | none                                                | Supply one argument per flag. Using this flag **replaces** the entire installed list. The command must include `{prompt}` or `{id}` to identify the question. You must pass `--allow-sudo` to write the `[sudo]` section. Omitting it on a later run removes both the grant and the notifier. The program must be installed. Even a previously configured notifier stops the run if its program is missing. |
 
-On hosts that grant sudo, Faramir also writes `[command.env]` variables to `/usr/local/libexec/faramir/sudo-env`. When a command runs `sudo`, `env_reset` clears the caller's environment. This file restores the variables from a location the caller cannot write.
-
-Sudo sets `HOME`, `PATH` and `SUDO_*` itself, so Faramir doesn't restore them. Faramir [warns and skips a variable](escalation.md#what-a-brokered-command-keeps-across-sudo) if its name is reserved or invalid, or its value contains a newline or a `#`.
+On hosts that grant sudo, Faramir also writes `[command.env]` variables to `/usr/local/libexec/faramir/sudo-env` so that a command keeps them when it runs `sudo`. See [which variables it omits](escalation.md#what-a-brokered-command-keeps-across-sudo).
 
 ### The two memory settings
 
@@ -73,7 +71,7 @@ Sudo sets `HOME`, `PATH` and `SUDO_*` itself, so Faramir doesn't restore them. F
 
 ### Why `--secret-min-length` has a floor of 6
 
-The minimum is low because missing a secret is more dangerous than redacting ordinary text. If the broker rejects a value as too short, the redactor cannot hide it in output. A false match only obscures some of the operator's text. Even the default of 8 can match ordinary words such as `password`, which is eight characters long. See [what the gate is for](redaction.md#the-pipeline-in-order).
+The minimum is low because missing a secret is more dangerous than redacting ordinary text. If the broker rejects a value as too short, the redactor cannot hide it in output. A false match only obscures some of the operator's text. Even the default of 8 can match ordinary words such as `password`, which is eight characters long. See [what the gate is for](redaction.md#length-limits).
 
 ## What is derived
 
@@ -127,13 +125,13 @@ type = "yaml"
 key  = "github.com/oauth_token"
 ```
 
-| Field    | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ref`    | Callers use this name to request the secret. Links share the sops store's namespace, so you can move a secret into the store later without changing its name or any `faramir.env` file that uses it. If the store already defines the ref, `link add` rejects the link before writing an entry.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `path`   | Use the shortest absolute path. Faramir opens the file and matches the deny rule using the path as written. For example, `/etc/./k` and `/etc/k` open the same file but produce different rules, one of which matches nothing. Faramir doesn't expand `~`. The broker runs under a separate account with a different home directory. Control characters are forbidden. A newline would split a single-line rule into two invalid expressions. You cannot use wildcards or `/`. A link must open a specific file on every load, so even a trailing `*` would generate a rule but leave the ref permanently unavailable. Otherwise [the same rules apply as for a blocked path](#what-each-form-accepts). Only the entry named in a refusal differs. |
-| `type`   | Use `text` or `base64` for the whole file. Use `json`, `yaml`, `toml` or `ini` to select one value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `key`    | The four structured types require a key. The two whole-file types reject it. The same control character restrictions apply as for `path` because `faramir link ls` prints the key to a terminal. Use `a/b/c` to select nested values as in a sops ref, or a number to index a list. For `ini`, supply the whole key. See [selectors, escaping and the per-tool recipes](integrations.md#linking-a-credential-another-tool-owns).                                                                                                                                                                                                                                                                                                                   |
-| `strict` | Set this optional field with `link add --strict` to block every brokered command that names the file, even if it wouldn't print the contents. The ref remains available. See [refusing every mention of an entry](#refusing-every-mention-of-an-entry).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Field    | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ref`    | Callers use this name to request the secret. Links share the sops store's namespace, so you can move a secret into the store later without changing its name or any `faramir.env` file that uses it. If the store already defines the ref, `link add` rejects the link before writing an entry.                                                                                                                                                 |
+| `path`   | [The same rules apply as for a blocked path](#what-each-form-accepts), except that you cannot use any wildcard. A link must open a specific file on every load, so even a trailing `*` would generate a rule but leave the ref permanently unavailable. Faramir doesn't expand `~` because the broker runs under a separate account with a different home directory. Only the entry named in a refusal differs.                                 |
+| `type`   | Use `text` or `base64` for the whole file. Use `json`, `yaml`, `toml` or `ini` to select one value.                                                                                                                                                                                                                                                                                                                                             |
+| `key`    | The four structured types require a key. The two whole-file types reject it. [Control characters are forbidden](#how-the-entries-behave), as in `path`, because `faramir link ls` prints the key to a terminal. Use `a/b/c` to select nested values as in a sops ref, or a number to index a list. For `ini`, supply the whole key. See [selectors, escaping and the per-tool recipes](integrations.md#linking-a-credential-another-tool-owns). |
+| `strict` | Set this optional field with `link add --strict` to block every brokered command that names the file, even if it wouldn't print the contents. The ref remains available. See [refusing every mention of an entry](#refusing-every-mention-of-an-entry).                                                                                                                                                                                         |
 
 ### The three commands are idempotent
 
@@ -234,7 +232,7 @@ The deny rules, guard patterns and broker checks all use the same entries. This 
 
 **Path entries:**
 
-- Write the shortest absolute path. Rules match the path as written, so `/etc/./k` and `/etc/k` produce different rules, one of which matches nothing.
+- Rules match the path as written, so `/etc/./k` and `/etc/k` produce different rules, one of which matches nothing.
 
 - For paths under the agent account's home directory, Faramir also blocks three shell forms: `~/`, `$HOME/` and `${HOME}/`. Don't put a bare `~` in the configuration. Faramir won't expand it.
 
@@ -252,7 +250,7 @@ The deny rules, guard patterns and broker checks all use the same entries. This 
 
 - Faramir rejects `/srv/keys/*`, `/srv/*/key` and `/srv/keys/*.key`. The first duplicates a directory rule. The other two leave the directory or set of files unspecified. A top-level prefix such as `/h*` is also invalid. Rules aren't anchored on the left, so without a literal parent directory the prefix could match paths under both `/home` and `/etc`.
 
-- Only `[[secret.block]]` accepts this form. A link must name a specific file to open. As with literal paths, Faramir rejects rules that would cover an enrolled tree. It compares the literal prefix, so you cannot block `~/pro*` if `~/project` is enrolled.
+- Only `[[secret.block]]` accepts this form. As with literal paths, Faramir rejects rules that would cover an enrolled tree. It compares the literal prefix, so you cannot block `~/pro*` if `~/project` is enrolled.
 
 **Command rules apply at executable positions.** The guard parses shell syntax. The broker keeps the argument boundaries it receives and parses scripts passed to a recognized shell. Both check nested commands, including command substitutions inside double quotes.
 
@@ -263,7 +261,7 @@ The deny rules, guard patterns and broker checks all use the same entries. This 
 | A wrapper such as `sudo`                                                                     | Faramir checks the command after a [recognized runner](operating.md#what-the-guard-refuses), by name or by path. An unknown wrapper can hide the command from this [accident-prevention check](design.md#three-layers). |
 | A heredoc or shell text the parser cannot read                                               | Faramir scans for possible commands. The receiving program can execute a heredoc even when its delimiter is quoted, so a document can trigger a refusal too.                                                            |
 
-Path rules still check quoted text. When documentation needs to quote a protected path or a blocked command, use an editing tool instead of a shell heredoc.
+**Path rules still check quoted text.** The guard sees only the text, so it cannot distinguish a reference in documentation from an attempt to use the path. Even an `echo`, a heredoc or a comment on the same line can trigger the rule. When documentation needs to quote a protected path or a blocked command, use an editing tool instead of a shell heredoc.
 
 ### How the entries behave
 
@@ -299,8 +297,6 @@ Path rules still check quoted text. When documentation needs to quote a protecte
 
   If you use a configuration manager, filter the results to `declared`. Otherwise it may treat derived entries as unwanted and remove them on every run.
 
-`init` reads the selected configuration before rewriting it and restores missing rules in agent settings.
-
 ### Symlink targets
 
 Faramir checks the final path component when you add an entry. If it creates a block for the other path, that block inherits the original entry's strictness. An existing explicit block keeps its own setting. `block ls` shows both rules.
@@ -325,8 +321,6 @@ For example, declare `/home/other/.ssh/id_rsa` on the agent's host to block `ssh
 
 With a strict entry, the guard blocks the agent's own command and the broker blocks the same command under `faramir run`. Without strict mode, the guard still blocks it, but the broker checks for [commands that could disclose the contents](#the-brokered-route).
 
-**The guard also blocks shell commands that quote a protected path.** It checks the text alone, so it cannot distinguish a reference in documentation from an attempt to use the path. Even an `echo`, a heredoc or a comment on the same line can trigger the rule. Use an editing tool to write files that quote protected paths.
-
 ### What a block does not cover
 
 **Path rules check names before execution.** Filesystem permissions control access when a process opens a file.
@@ -343,9 +337,9 @@ Faramir redacts known managed and linked values in output that passes through th
 
 ### The brokered route
 
-**The broker checks declared paths before running a command.** The agent's deny rules and guard cover its own file tools and shell. Brokered commands run under a different UID, so the broker checks the same entries itself. A refusal returns the [`blocked`](protocol.md) code and names the matching entry and its list.
+**The broker checks declared paths before running a command.** The agent's deny rules and guard cover its own file tools and shell. Brokered commands run under a different UID, so the broker checks the same entries itself. A refusal returns the [`blocked`](protocol.md#blocked-commands) code and names the matching entry and its list.
 
-The guard and broker share one rule catalogue and the same case handling. The guard combines paths into one pattern per kind because its pattern file cannot store messages. The broker keeps a separate rule for each entry so it can identify the match. The catalogue also covers Faramir's own commands. The executor isn't the operator, so the broker rejects `faramir run -- faramir vault ls` just as the guard rejects the direct shell command.
+The guard and broker share one [rule catalogue](design.md#three-layers) and the same case handling. The catalogue also covers Faramir's own commands. The executor isn't the operator, so the broker rejects `faramir run -- faramir vault ls` just as the guard rejects the direct shell command.
 
 The same protection applies to `[[secret.link]]` entries. The redactor replaces the selected value with a token wherever it appears, but the file may contain other, unredacted values. The installer and `doctor` check that the file mode denies access to the executor's UID. The broker checks the command again at runtime.
 
@@ -375,16 +369,14 @@ The rules check command text before execution. A configuration manager can still
 
 ### Refusing every mention of an entry
 
-The default lets brokered commands manage declared files. For example, rotating a keyfile may require `chmod`. If no brokered command should ever name a particular file, set `--strict` for that entry with `block add` or `link add`:
+The default lets brokered commands [manage declared files without printing them](#the-brokered-route). For example, rotating a keyfile may require `chmod`. If no brokered command should ever name a particular file, set `--strict` for that entry with `block add` or `link add`:
 
 ```sh
 sudo faramir block add --path ~/.private --strict
 sudo faramir link add --strict gh/token ~/.config/gh/hosts.yml --type yaml --key github.com/oauth_token
 ```
 
-The flag restricts only **brokered** commands. The agent's shell and file tools already reject any request naming the path. For those tools, only the first line of the refusal changes to identify the entry as strict.
-
-By default, a brokered command can manage the file without printing its contents. This includes `chmod`, `chown`, `rm`, `truncate`, output redirection, `mv`, `ln` and `gzip`. The command runs under a separate account on the operator's behalf and can move the file to a name outside the rule. The broker still rejects commands that print the contents, including less obvious reads such as `sed -n p`. With `--strict`, no brokered command may name the path for any reason.
+The flag restricts only **brokered** commands, which may then not name the path for any reason. The agent's shell and file tools already reject any request naming the path. For those tools, only the first line of the refusal changes to identify the entry as strict.
 
 **A brokered configuration manager cannot maintain a strict path by name.** Reserve this setting for files that only their own tool should manage. Avoid it for keys that brokered commands must rotate. `faramir block ls` identifies strict entries.
 

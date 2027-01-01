@@ -8,7 +8,7 @@
 | Grant project access or remove agent hooks     | [`share`, `enrol` and `unenrol`](#project-access)                                          |
 | Store, link or block a credential              | [Choose the right command](integrations.md#where-the-value-lives)                          |
 | Apply a change                                 | [When to reload](#when-a-reload-is-needed)                                                 |
-| Look up a run by `log_id`                      | [`sudo faramir logs LOG-ID`](#rules-a-command-does-not-state)                              |
+| Look up a run by `log_id`                      | [`sudo faramir logs LOG-ID`](#audit-log)                                                   |
 | Approve or reject a sudo request               | [Watch for requests](escalation.md#what-happens-when-a-command-runs-sudo)                  |
 | Prepare for key loss or host failure           | [Add a reader](#adding-a-reader) and [back up the installation](#backing-up-and-restoring) |
 
@@ -46,7 +46,10 @@ The report uses four statuses: `ok`, `warn`, `failed` and `n/a`. Checks that do 
 - **`agent rules` reads `<config-dir>/enrolled.json`.** A tree can depend on rules stored elsewhere even if the agent has no files in the home directory. Each entry lists all agents enrolled in that tree, so naming one agent preserves the others. If a tree is missing, the check warns and keeps the entry because the tree may be unmounted.
 - **`codex hook trust` fails for untrusted hooks.** Codex skips new or changed hooks until you trust them and directs you to `/hooks` at startup. The check compares the trust records in `~/.codex/config.toml` with the identity Codex computes for each hook on disk. If a release changes a trusted definition, you must review it again. In each affected project, open Codex and use `/hooks` to review and trust the account-wide and project hooks separately.
 - **`agent rule drift` lists extra rules without deleting them.** Each entry is a bare string or key, so a rule you wrote looks identical to an obsolete faramir rule for the same path. Extra refusals do not weaken protection.
-- **Three checks run brokered commands** instead of inspecting mode bits: `ssh agent`, `brokered command` and `redaction`. The last seals a synthetic value into the store, verifies that the output is exactly its token and removes the value. The first two skip the command if a managed file failed to load or two managed files define a ref differently. `brokered command` and `redaction` require root. The `ssh agent` check runs as the agent's account, via `runuser` for root or directly when that account runs `doctor`. Other callers see it as unasked. If `--check` read every managed file but the running broker refuses the command, the check fails. The daemon may have started before the files were written.
+- **Three checks run brokered commands** instead of inspecting mode bits. If `--check` read every managed file but the running broker refuses the command, the check fails. The daemon may have started before the files were written.
+  - `redaction` requires root. It seals a synthetic value into the store, verifies that the output is exactly its token and removes the value.
+  - `brokered command` requires root. It skips the command if a managed file failed to load or two managed files define a ref differently.
+  - `ssh agent` runs as the agent's account, via `runuser` for root or directly when that account runs `doctor`. Other callers see it as unasked. It skips the command under the same two conditions as `brokered command`.
 
 **Without sudo**, checks that require another uid appear together at the end as unchecked. A line below the totals gives the count. Since one account cannot test another's access, the report groups those checks into a single `boundaries` line with a count.
 
@@ -155,7 +158,7 @@ The command checks whether modes or ACLs allow traversal of every ancestor witho
 
 #### `enrol`
 
-Enrolment [shares the tree](layout.md) and writes one credentials section for all enabled harnesses in the canonical project instructions ([layout](layout.md)). For the two agents whose routing hooks also approve rewrites, it registers Claude Code's hook in `.claude/settings.local.json` and Codex's in `.codex/hooks.json`. `init` supplies the account-wide deny rules. Use `--agent` to [select agents](../README.md#supported-agents) and `--client-group` to override the configured group for sharing.
+Enrolment [shares the tree](layout.md) and writes one credentials section for all enabled harnesses in the canonical project instructions. For the two agents whose routing hooks also approve rewrites, it registers Claude Code's hook in `.claude/settings.local.json` and Codex's in `.codex/hooks.json`. `init` supplies the account-wide deny rules. Use `--agent` to [select agents](../README.md#supported-agents) and `--client-group` to override the configured group for sharing.
 
 `--dry-run` writes nothing. `--json` prints the report. Sharing visits every path and can take minutes with agent worktrees or `node_modules`. A `working` line reports the count every 5 seconds. Reruns change only unshared paths.
 
@@ -180,7 +183,7 @@ The command checks every record before a single guarded update. Lookup errors an
 
 #### `vault add`
 
-The command opens an empty file in your editor and encrypts what you save. The editor runs as root with access to the plaintext, so only root may write or replace it. Faramir checks the selected `--editor`, `$VISUAL` or `$EDITOR` path. It must be absolute and take no arguments. [How the editor is chosen](#choosing-the-editor). If encryption or writing fails, the error reports that faramir discarded the contents with the temporary file.
+The command opens an empty file in [your editor](#choosing-the-editor) and encrypts what you save. If encryption or writing fails, the error reports that faramir discarded the contents with the temporary file.
 
 Use `--from FILE` to encrypt an existing file instead. Faramir leaves `FILE` in place and warns that it is still cleartext on disk.
 
@@ -240,7 +243,7 @@ Managed and linked secrets share a ref namespace, so a ref can keep its name whe
 | `sudo faramir sudo approve ID`  | Approves the specified request. The required ID helps prevent approval of an unseen command.                                                                                                                                                                          |
 | `sudo faramir sudo reject [ID]` | Rejects the pending request. The ID is optional because only one request can be pending. If you omit it, the default output shows the rejected request.                                                                                                               |
 
-The four `sudo` commands use two broker operations. `ls` and `watch` request `escalations`. `approve` and `reject` send `answer` with different verdicts. The broker uses `SO_PEERCRED` to restrict `escalations`, `answer` and `escalate` to root, so the coding agent's account cannot answer its own requests. The sudo PAM helper calls `escalate` to determine whether a brokered command can run as root.
+The broker accepts these commands only from root, so the coding agent's account cannot answer its own requests. See [the broker operations they use](protocol.md#escalations).
 
 ### Installation
 
